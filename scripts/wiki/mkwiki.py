@@ -405,7 +405,7 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.4.0.\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.4.1.\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade"]
 ) + """## `forge list`
 
@@ -469,7 +469,7 @@ forge is designed so it's hard to lose work.
 | **Never overwrites** | If any file it wants to write already exists, `new`, `init` and `add` stop **before writing anything** and list the conflicts. Use `--force` only when you mean it. |
 | **Preview everything** | `--dry-run` prints the full plan and marks files that already exist. |
 | **No half-finished results** | Inputs are all checked first (name, type, license, component names), so a typo never leaves half a project behind. |
-| **Careful with git** | `git init` runs only for a folder that isn't already inside a git repository, and never commits for you. Skip it with `--no-git`. |
+| **Careful with git** | `git init` runs only for a folder that isn't already inside a git repository (if it is, forge names that repository), and never commits for you. Skip it with `--no-git`. |
 | **Works offline** | All templates are built into the program. forge never downloads anything or sends anything anywhere. |
 | **Safe names** | Project names can't contain `/` or start with `.`, so a project can't be written outside its folder. |
 

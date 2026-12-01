@@ -104,11 +104,15 @@ func generate(cmd *cobra.Command, name, dir string, g *generateFlags) error {
 	printFiles(out, files)
 
 	if !g.noGit {
-		switch initGit(dir) {
+		switch result, repo := initGit(dir); result {
 		case gitInitialized:
 			fmt.Fprintln(out, "\nInitialized a git repository (branch: main).")
 		case gitSkippedInRepo:
-			fmt.Fprintln(out, "\nSkipped git init: directory is already inside a git repository.")
+			if repo != "" {
+				fmt.Fprintf(out, "\nSkipped git init: directory is already inside the git repository at %s.\n", repo)
+			} else {
+				fmt.Fprintln(out, "\nSkipped git init: directory is already inside a git repository.")
+			}
 		case gitUnavailable:
 			fmt.Fprintln(out, "\nSkipped git init: git not found or failed.")
 		}
@@ -152,17 +156,26 @@ const (
 	gitUnavailable
 )
 
-func initGit(dir string) gitResult {
+// initGit runs "git init" in dir unless dir is already inside a git
+// repository. When it skips, it also returns the top-level directory of the
+// enclosing repository so the user can see which one was found (it is empty
+// when git can't name one, e.g. inside a .git directory).
+func initGit(dir string) (gitResult, string) {
 	if _, err := exec.LookPath("git"); err != nil {
-		return gitUnavailable
+		return gitUnavailable, ""
+	}
+	if out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output(); err == nil {
+		if top := strings.TrimSpace(string(out)); top != "" {
+			return gitSkippedInRepo, filepath.FromSlash(top)
+		}
 	}
 	if err := exec.Command("git", "-C", dir, "rev-parse", "--is-inside-work-tree").Run(); err == nil {
-		return gitSkippedInRepo
+		return gitSkippedInRepo, ""
 	}
 	if err := exec.Command("git", "-C", dir, "init", "-q", "-b", "main").Run(); err != nil {
-		return gitUnavailable
+		return gitUnavailable, ""
 	}
-	return gitInitialized
+	return gitInitialized, ""
 }
 
 func gitConfig(key string) string {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -39,6 +40,33 @@ func TestNewCreatesProject(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "demo", ".git")); err == nil {
 		t.Error("--no-git should not create .git")
+	}
+}
+
+func TestNewInsideRepoNamesTheRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	// Ask git for the top level itself so symlinked temp dirs compare equal.
+	top, err := exec.Command("git", "-C", repo, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.FromSlash(strings.TrimSpace(string(top)))
+
+	out, err := run(t, "new", "demo", "-o", repo, "-m", "example.com/demo")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "already inside the git repository at "+want+".") {
+		t.Errorf("output should name the enclosing repo %s:\n%s", want, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "demo", ".git")); err == nil {
+		t.Error("git init should be skipped inside an existing repository")
 	}
 }
 
