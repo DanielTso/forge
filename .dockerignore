@@ -1,0 +1,9 @@
+.git
+bin/
+dist/
+completions/
+docs/demo.gif
+docs/Claude-Master_IG.png
+HANDOVER.md
+CLAUDE.local.md
+*.test

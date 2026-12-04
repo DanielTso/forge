@@ -59,6 +59,12 @@ brew tap DanielTso/forge https://github.com/DanielTso/forge
 brew install --cask DanielTso/forge/forge
 ```
 
+With Docker (no local Go or Homebrew install needed):
+
+```sh
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge new my-app -t python
+```
+
 No Go toolchain? Download a prebuilt binary for Linux, macOS or Windows (amd64 / arm64) from the
 [latest release](https://github.com/DanielTso/forge/releases/latest), unpack it, and put `forge` on your `PATH`.
 Each release includes `checksums.txt` for verification.
@@ -76,6 +82,7 @@ forge completion fish > ~/.config/fish/completions/forge.fish              # fis
 ```sh
 forge list                                   # project types and licenses
 forge new                                    # interactive: asks for each option
+forge new --guide                            # beginner wizard: picks a type from what you are building
 forge new my-tool                            # Go CLI in ./my-tool (default type)
 forge new my-api -t go-service -m github.com/me/my-api
 forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, go-lib, generic
@@ -85,6 +92,7 @@ forge add                                    # list components
 forge add ci dockerfile                      # add pieces to an existing project
 forge upgrade --dry-run                      # update GitHub Actions and Dockerfile base image versions
 forge doctor                                 # audit missing components and outdated versions
+forge mcp                                    # run as a stdio MCP server for AI coding assistants
 ```
 
 ### Interactive mode
@@ -109,6 +117,7 @@ Go or Java module (Go and Java types), author and license, offering sensible def
 | `-o, --output` | parent directory (`new` only) |
 | `--name` | project name (`init` only; default: directory name) |
 | `-i`, `-y` | interactive / never prompt (see above) |
+| `--guide` | goal-based beginner wizard + file tour (`new` only) |
 | `--no-git` | skip `git init` |
 | `--force` | overwrite existing files |
 | `--dry-run` | print the plan, write nothing |
@@ -136,6 +145,7 @@ manifest (or `cmd/<name>`), then falls back to the directory name (`--name` over
 | `docs` | `docs/` index and architecture page |
 | `makefile` | Makefile with `help/test/check/...` targets |
 | `lint` | `.golangci.yml`, `rustfmt.toml` or `eslint.config.js` |
+| `agents` | `AGENTS.md` guide tailored to the language for AI coding assistants |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
 
@@ -160,6 +170,23 @@ Audits the current project directory without modifying any files:
 - Lists compatible components that are missing and prints the exact `forge add ...` command to add them.
 - Reports outdated GitHub Actions, workflow tool versions, and Dockerfile base images alongside `forge upgrade` and any manual advisories.
 - Pass `--json` for machine-readable output.
+
+### `forge mcp`
+
+Runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server so AI coding assistants (Claude Code, Cursor, Antigravity, Codex) can scaffold, audit, and upgrade projects directly using `forge`'s tested templates (`list_types`, `doctor`, `new_project`, `add_components`, `upgrade`).
+
+Example MCP server configuration:
+
+```json
+{
+  "mcpServers": {
+    "forge": {
+      "command": "forge",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
 ## Project types
 

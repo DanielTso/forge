@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
+### Added
+
+- `forge add agents`: generates a language-tailored `AGENTS.md` guide (exact build, test, lint, and format commands plus project layout) for AI coding assistants across all 13 project types.
+- `forge new --guide`: goal-based beginner wizard ("What are you building?" -> matching language -> scaffold) with a "What was created" file tour.
+- `forge mcp`: zero-dependency stdio Model Context Protocol (MCP) server exposing `list_types`, `doctor`, `new_project`, `add_components`, and `upgrade` as native tools for AI coding assistants.
+- Official multi-arch Docker image (`ghcr.io/danieltso/forge`, Alpine + `git`, non-root `65534:65534`) built and published automatically on `v*` release tags.
+
 ## [0.6.0] - 2026-12-03
 
 ### Added
@@ -147,7 +156,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/DanielTso/forge/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DanielTso/forge/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DanielTso/forge/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/DanielTso/forge/compare/v0.4.0...v0.4.1
