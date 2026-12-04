@@ -39,14 +39,14 @@ func TestGeneratedGoProjectsBuildAndPass(t *testing.T) {
 			}
 
 			// The generated CI runs golangci-lint, so the generated code must pass it.
-			if lint, err := exec.LookPath("golangci-lint"); err == nil {
-				c := exec.Command(lint, "run", "./...")
-				c.Dir = proj
-				if out, err := c.CombinedOutput(); err != nil {
-					t.Fatalf("golangci-lint failed on generated %s project: %v\n%s", typ, err, out)
-				}
-			} else {
-				t.Log("golangci-lint not installed; skipped lint check")
+			lint, err := exec.LookPath("golangci-lint")
+			if err != nil {
+				missingTool(t, "golangci-lint not installed")
+			}
+			c := exec.Command(lint, "run", "./...")
+			c.Dir = proj
+			if out, err := c.CombinedOutput(); err != nil {
+				t.Fatalf("golangci-lint failed on generated %s project: %v\n%s", typ, err, out)
 			}
 		})
 	}
@@ -80,7 +80,13 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		if _, err := exec.LookPath("node"); err != nil {
 			missingTool(t, "node not installed")
 		}
-		sh(t, gen(t, "node"), "node", "--test") // node:test needs no dependencies
+		if _, err := exec.LookPath("npm"); err != nil {
+			missingTool(t, "npm not installed")
+		}
+		dir := gen(t, "node")
+		sh(t, dir, "npm", "install", "--no-audit", "--no-fund")
+		sh(t, dir, "npm", "run", "lint")
+		sh(t, dir, "npm", "test")
 	})
 	t.Run("python", func(t *testing.T) {
 		if _, err := exec.LookPath("python3"); err != nil {
@@ -89,28 +95,24 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		dir := gen(t, "python")
 		sh(t, dir, "python3", "-m", "compileall", "-q", "src", "tests") // syntax check always
 
-		// Mirror the generated CI: ruff, mypy, pytest — each only if installed.
-		ran := 0
+		// Mirror the generated CI: ruff, mypy, pytest.
 		for _, step := range [][]string{
 			{"ruff", "check", "."},
 			{"ruff", "format", "--check", "."},
 			{"mypy"},
 			{"pytest", "-q"},
 		} {
-			if _, err := exec.LookPath(step[0]); err != nil {
-				t.Logf("%s not installed; skipped", step[0])
-				continue
-			}
-			c := exec.Command(step[0], step[1:]...)
-			c.Dir = dir
-			c.Env = append(os.Environ(), "PYTHONPATH="+filepath.Join(dir, "src"))
-			if out, err := c.CombinedOutput(); err != nil {
-				t.Fatalf("%v failed: %v\n%s", step, err, out)
-			}
-			ran++
-		}
-		if ran == 0 {
-			t.Log("no Python tools installed; ran syntax check only")
+			t.Run(strings.Join(step, " "), func(t *testing.T) {
+				if _, err := exec.LookPath(step[0]); err != nil {
+					missingTool(t, step[0]+" not installed")
+				}
+				c := exec.Command(step[0], step[1:]...)
+				c.Dir = dir
+				c.Env = append(os.Environ(), "PYTHONPATH="+filepath.Join(dir, "src"))
+				if out, err := c.CombinedOutput(); err != nil {
+					t.Fatalf("%v failed: %v\n%s", step, err, out)
+				}
+			})
 		}
 	})
 	t.Run("typescript", func(t *testing.T) {

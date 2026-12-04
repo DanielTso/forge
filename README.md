@@ -38,8 +38,9 @@ Added dockerfile to this go-cli project:
   Dockerfile
 ```
 
-Every generated project is tested in CI with its own toolchain (golangci-lint; ruff, mypy, pytest;
-`node --test`; cargo fmt, clippy, test), and every generated Dockerfile is built and run.
+Every generated project is tested in CI with its own toolchain via `make test` (golangci-lint; ruff, mypy, pytest;
+eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam and Zig), and
+`make test-docker` builds and runs every generated Dockerfile locally.
 
 ## Install
 
@@ -113,8 +114,9 @@ Existing files are **never** overwritten unless `--force` is given; on any confl
 ### `forge add`
 
 Adds individual components to the project in the current directory. The language is detected from
-`go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `package.json`
-or `Cargo.toml`, so content is tailored (override with `--type`). The project name is read from the
+`go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
+`bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
+TypeScript) or `Cargo.toml`, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 
 | Component | Adds |
@@ -187,8 +189,7 @@ Templates live in `internal/scaffold/templates/<set>/`, embedded into the binary
 
 - Files ending in `.tmpl` are rendered with `text/template` using `<%` `%>` delimiters
   (so `${{ }}` and Go braces need no escaping); the suffix is stripped. Other files are copied verbatim.
-- `__name__` and `__pkg__` in paths are replaced by the project name / Go package name.
-- `__name__`, `__pkg__` (Go package) and `__snake__` (Python package / Rust crate / Gleam module) in paths are replaced.
+- `__name__`, `__pkg__` (Go package), `__snake__` (Python package / Rust crate / Gleam module) and `__javapath__` (Java package directory) in paths are replaced.
 - Files that start with a `#!` line are written executable.
 - A project type is a list of template sets applied in order; later sets override earlier files.
 - Optional pieces live in `templates/extras/<name>/<lang>/`; `forge add` renders them on demand.

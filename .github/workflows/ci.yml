@@ -44,6 +44,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          install-only: true
       - run: go test -race -cover ./...
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"

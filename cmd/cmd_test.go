@@ -290,12 +290,24 @@ func TestBareInvocationPromptsOnlyOnTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	out, err = runWithInput(t, "\n7\n\n\n\n", "init", "--no-git") // name default, type 7 = generic, then defaults
+	out, err = runWithInput(t, "\n13\n\n\n\n", "init", "--no-git") // name default, type 13 = generic, then defaults
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if !strings.Contains(out, "Project name [inited]") {
 		t.Errorf("init should default the name to the directory:\n%s", out)
+	}
+	for _, unexpected := range []string{"go.mod", "package.json"} {
+		if _, err := os.Stat(unexpected); err == nil {
+			t.Errorf("generic init should not create %s", unexpected)
+		}
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatalf("read README.md: %v", err)
+	}
+	if !strings.HasPrefix(string(readme), "# inited") {
+		t.Errorf("README.md should start with %q, got:\n%s", "# inited", readme)
 	}
 
 	// A value flag opts out of bare-invocation prompting; with no name it is an error, not a prompt.

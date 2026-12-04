@@ -1,11 +1,15 @@
 package cmd
 
 import (
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestGeneratedDockerfilesBuildAndRun builds the Dockerfile of every project type that has one,
@@ -17,6 +21,28 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
 		t.Skipf("docker daemon not reachable: %v", err)
+	}
+
+	buildDockerImage := func(t *testing.T, dir, image string) {
+		t.Helper()
+		build := exec.Command("docker", "build", "-q", "-t", image,
+			"--build-arg", "VERSION=1.2.3", "--build-arg", "COMMIT=abc1234", ".")
+		build.Dir = dir
+		if out, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("docker build: %v\n%s", err, out)
+		}
+		t.Cleanup(func() { _ = exec.Command("docker", "rmi", "-f", image).Run() })
+	}
+
+	assertNonRootImage := func(t *testing.T, image string) {
+		t.Helper()
+		user, err := exec.Command("docker", "image", "inspect", "-f", "{{.Config.User}}", image).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u := strings.TrimSpace(string(user)); u == "" || u == "root" || u == "0" {
+			t.Errorf("image runs as root (User=%q)", u)
+		}
 	}
 
 	cases := []struct {
@@ -61,13 +87,7 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 			}
 
 			image := "forge-test/" + name
-			build := exec.Command("docker", "build", "-q", "-t", image,
-				"--build-arg", "VERSION=1.2.3", "--build-arg", "COMMIT=abc1234", ".")
-			build.Dir = dir
-			if out, err := build.CombinedOutput(); err != nil {
-				t.Fatalf("docker build: %v\n%s", err, out)
-			}
-			t.Cleanup(func() { _ = exec.Command("docker", "rmi", "-f", image).Run() })
+			buildDockerImage(t, dir, image)
 
 			out, err := exec.Command("docker", append([]string{"run", "--rm", image}, tc.args...)...).CombinedOutput()
 			if err != nil {
@@ -77,13 +97,74 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 				t.Errorf("output %q does not contain %q", out, tc.wantOut)
 			}
 
-			user, err := exec.Command("docker", "image", "inspect", "-f", "{{.Config.User}}", image).Output()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if u := strings.TrimSpace(string(user)); u == "" || u == "root" || u == "0" {
-				t.Errorf("image runs as root (User=%q)", u)
-			}
+			assertNonRootImage(t, image)
 		})
 	}
+
+	t.Run("go-service", func(t *testing.T) {
+		name := "dkr-go-service"
+		parent := t.TempDir()
+		if out, err := run(t, "new", name, "-t", "go-service", "-o", parent, "--no-git", "-y", "-m", "example.com/"+name); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		dir := filepath.Join(parent, name)
+
+		// go-service includes a Dockerfile by default; no `forge add dockerfile` needed.
+		image := "forge-test/" + name
+		buildDockerImage(t, dir, image)
+
+		out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::8080", image).CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker run: %v\n%s", err, out)
+		}
+		cid := strings.TrimSpace(string(out))
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", cid).Run() })
+
+		portOut, err := exec.Command("docker", "port", cid, "8080/tcp").CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker port: %v\n%s", err, portOut)
+		}
+		line := strings.TrimSpace(strings.Split(strings.TrimSpace(string(portOut)), "\n")[0])
+		_, port, err := net.SplitHostPort(line)
+		if err != nil {
+			t.Fatalf("parse docker port output %q: %v", line, err)
+		}
+
+		url := "http://127.0.0.1:" + port + "/healthz"
+		client := &http.Client{Timeout: 500 * time.Millisecond}
+		var lastErr error
+		var status int
+		var body string
+		for range 30 {
+			resp, err := client.Get(url)
+			if err != nil {
+				lastErr = err
+				time.Sleep(100 * time.Millisecond)
+				continue
+			}
+			b, readErr := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if readErr != nil {
+				lastErr = readErr
+				time.Sleep(100 * time.Millisecond)
+				continue
+			}
+			status = resp.StatusCode
+			body = strings.TrimSpace(string(b))
+			lastErr = nil
+			break
+		}
+		if lastErr != nil {
+			logs, _ := exec.Command("docker", "logs", cid).CombinedOutput()
+			t.Fatalf("GET %s failed: %v\nlogs:\n%s", url, lastErr, logs)
+		}
+		if status != http.StatusOK {
+			t.Errorf("GET %s status = %d, want %d (body=%q)", url, status, http.StatusOK, body)
+		}
+		if body != `{"status":"ok"}` {
+			t.Errorf("GET %s body = %q, want %q", url, body, `{"status":"ok"}`)
+		}
+
+		assertNonRootImage(t, image)
+	})
 }
