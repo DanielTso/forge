@@ -1,0 +1,206 @@
+package scaffold
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+)
+
+// ComponentStatus describes whether a compatible component is present in a project.
+type ComponentStatus struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Present     bool     `json:"present"`
+	Files       []string `json:"files"`
+}
+
+// DoctorReport is the result of auditing a project directory with Diagnose.
+type DoctorReport struct {
+	Detected   Detected          `json:"detected"`
+	Type       string            `json:"type"`
+	Compatible []ComponentStatus `json:"compatible"`
+	Missing    []string          `json:"missing"`
+	Upgrade    UpgradePlan       `json:"upgrade"`
+}
+
+// MarshalJSON serializes DoctorReport cleanly without UpgradePlan.Updated raw file bytes.
+func (r DoctorReport) MarshalJSON() ([]byte, error) {
+	type detectedJSON struct {
+		Type      string `json:"type"`
+		Name      string `json:"name,omitempty"`
+		Module    string `json:"module,omitempty"`
+		GoVersion string `json:"goVersion,omitempty"`
+	}
+	type actionChangeJSON struct {
+		File   string `json:"file"`
+		Line   int    `json:"line"`
+		Action string `json:"action"`
+		From   string `json:"from"`
+		To     string `json:"to"`
+	}
+	type upgradeJSON struct {
+		Changes     []actionChangeJSON `json:"changes"`
+		Workflows   int                `json:"workflows"`
+		Dockerfiles int                `json:"dockerfiles"`
+		Suggestions []string           `json:"suggestions,omitempty"`
+		Advisories  []string           `json:"advisories,omitempty"`
+	}
+	type reportJSON struct {
+		Detected   detectedJSON      `json:"detected"`
+		Type       string            `json:"type"`
+		Compatible []ComponentStatus `json:"compatible"`
+		Missing    []string          `json:"missing"`
+		Upgrade    upgradeJSON       `json:"upgrade"`
+	}
+
+	changes := make([]actionChangeJSON, len(r.Upgrade.Changes))
+	for i, c := range r.Upgrade.Changes {
+		changes[i] = actionChangeJSON(c)
+	}
+	compatible := r.Compatible
+	if compatible == nil {
+		compatible = []ComponentStatus{}
+	}
+	missing := r.Missing
+	if missing == nil {
+		missing = []string{}
+	}
+
+	return json.Marshal(reportJSON{
+		Detected:   detectedJSON(r.Detected),
+		Type:       r.Type,
+		Compatible: compatible,
+		Missing:    missing,
+		Upgrade: upgradeJSON{
+			Changes:     changes,
+			Workflows:   r.Upgrade.Workflows,
+			Dockerfiles: r.Upgrade.Dockerfiles,
+			Suggestions: r.Upgrade.Suggestions,
+			Advisories:  r.Upgrade.Advisories,
+		},
+	})
+}
+
+// Diagnose audits dir for missing compatible components and outdated workflow/Dockerfile versions.
+// If typeOverride is non-empty, it is validated and used instead of the detected project type.
+// Diagnose is strictly read-only and never modifies files on disk.
+func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
+	det, err := Detect(dir)
+	if err != nil {
+		return DoctorReport{}, err
+	}
+
+	projectType := det.Type
+	if typeOverride != "" {
+		if _, err := Lookup(typeOverride); err != nil {
+			return DoctorReport{}, err
+		}
+		projectType = typeOverride
+	}
+
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		absDir = dir
+	}
+	name := "app"
+	switch {
+	case det.Name != "" && ValidateName(det.Name) == nil:
+		name = det.Name
+	case ValidateName(filepath.Base(absDir)) == nil:
+		name = filepath.Base(absDir)
+	}
+
+	opts := Options{
+		Name:      name,
+		Type:      projectType,
+		Module:    det.Module,
+		GoVersion: det.GoVersion,
+		License:   "MIT",
+	}
+	if err := opts.Normalize(); err != nil {
+		if opts.Name == "app" {
+			return DoctorReport{}, err
+		}
+		opts.Name = "app"
+		if err := opts.Normalize(); err != nil {
+			return DoctorReport{}, err
+		}
+	}
+
+	upgrade, err := PlanUpgrade(dir)
+	if err != nil {
+		return DoctorReport{}, err
+	}
+
+	allFiles, err := Render(opts)
+	if err != nil {
+		return DoctorReport{}, err
+	}
+
+	report := DoctorReport{
+		Detected:   det,
+		Type:       projectType,
+		Compatible: []ComponentStatus{},
+		Missing:    []string{},
+		Upgrade:    upgrade,
+	}
+
+	for _, c := range Components() {
+		if slices.Contains(c.ExcludeTypes, projectType) {
+			continue
+		}
+
+		var files []File
+		if c.Extra != "" {
+			files, err = RenderExtra(opts, c.Extra)
+			if err != nil {
+				return DoctorReport{}, err
+			}
+		} else {
+			for _, f := range allFiles {
+				if matchesAny(c.Patterns, f.Path) {
+					files = append(files, f)
+				}
+			}
+		}
+		if len(files) == 0 {
+			continue
+		}
+
+		relPaths := make([]string, len(files))
+		for i, f := range files {
+			relPaths[i] = f.Path
+		}
+		sort.Strings(relPaths)
+
+		present := c.Name == "ci" && upgrade.Workflows > 0
+		if !present {
+			for _, rel := range relPaths {
+				_, statErr := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
+				if statErr == nil {
+					present = true
+					break
+				}
+				if !errors.Is(statErr, fs.ErrNotExist) {
+					return DoctorReport{}, statErr
+				}
+			}
+		}
+
+		report.Compatible = append(report.Compatible, ComponentStatus{
+			Name:        c.Name,
+			Description: c.Description,
+			Present:     present,
+			Files:       relPaths,
+		})
+		if !present {
+			report.Missing = append(report.Missing, c.Name)
+		}
+	}
+
+	return report, nil
+}

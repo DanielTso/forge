@@ -80,6 +80,7 @@ mkdir notes && cd notes && forge init -t generic     # scaffold in the current d
 forge add                                    # list components
 forge add ci dockerfile                      # add pieces to an existing project
 forge upgrade --dry-run                      # update GitHub Actions and Dockerfile base image versions
+forge doctor                                 # audit missing components and outdated versions
 ```
 
 ### Interactive mode
@@ -146,6 +147,15 @@ Works on any project, not only ones forge made.
 - Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, and Java versions are reported as advisories (moving to them can need code changes).
 - Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, and `maven` are reported as advisories.
 - Suggests `forge add dependabot` (and `ci` for non-generic projects) when they're missing. Dependabot then keeps the versions current.
+
+### `forge doctor`
+
+Audits the current project directory without modifying any files:
+
+- Detects the project type, name, module path, and Go version (override with `-t, --type`).
+- Lists compatible components that are missing and prints the exact `forge add ...` command to add them.
+- Reports outdated GitHub Actions, workflow tool versions, and Dockerfile base images alongside `forge upgrade` and any manual advisories.
+- Pass `--json` for machine-readable output.
 
 ## Project types
 

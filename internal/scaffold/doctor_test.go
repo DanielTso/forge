@@ -1,0 +1,199 @@
+package scaffold
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestDoctorFreshGoCLI(t *testing.T) {
+	dir := t.TempDir()
+	opts := Options{
+		Name:   "demo",
+		Type:   "go-cli",
+		Module: "example.com/demo",
+	}
+	if err := opts.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, files, false); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if report.Type != "go-cli" || report.Detected.Type != "go-cli" {
+		t.Errorf("Type = %q (detected %q), want go-cli", report.Type, report.Detected.Type)
+	}
+	if len(report.Upgrade.Changes) != 0 {
+		t.Errorf("expected 0 upgrade changes, got %+v", report.Upgrade.Changes)
+	}
+	if len(report.Upgrade.Advisories) != 0 {
+		t.Errorf("expected 0 upgrade advisories, got %+v", report.Upgrade.Advisories)
+	}
+	if !slices.Equal(report.Missing, []string{"dockerfile"}) {
+		t.Errorf("Missing = %v, want [dockerfile]", report.Missing)
+	}
+}
+
+func TestDoctorBareGoRepoAndCustomWorkflow(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/bare\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if report.Type != "go-cli" {
+		t.Errorf("Type = %q, want go-cli", report.Type)
+	}
+	for _, wantMissing := range []string{"ci", "dependabot", "license", "gitignore", "dockerfile"} {
+		if !slices.Contains(report.Missing, wantMissing) {
+			t.Errorf("expected %q in Missing (%v)", wantMissing, report.Missing)
+		}
+	}
+
+	// Custom workflow filename should still count CI as present.
+	wf := filepath.Join(dir, ".github", "workflows", "test.yml")
+	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wf, []byte("name: test\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err = Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose with custom workflow: %v", err)
+	}
+	if slices.Contains(report.Missing, "ci") {
+		t.Errorf("ci should not be missing when custom workflow exists: %v", report.Missing)
+	}
+	var ciFound bool
+	for _, c := range report.Compatible {
+		if c.Name == "ci" {
+			ciFound = true
+			if !c.Present {
+				t.Errorf("expected ci Present=true, got false")
+			}
+		}
+	}
+	if !ciFound {
+		t.Error("expected ci in Compatible")
+	}
+}
+
+func TestDoctorEmptyGenericExcludesLanguageComponents(t *testing.T) {
+	dir := t.TempDir()
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if report.Type != "generic" {
+		t.Errorf("Type = %q, want generic", report.Type)
+	}
+	for _, excluded := range []string{"ci", "dockerfile"} {
+		if slices.Contains(report.Missing, excluded) {
+			t.Errorf("%q should not be in Missing for generic: %v", excluded, report.Missing)
+		}
+		for _, c := range report.Compatible {
+			if c.Name == excluded {
+				t.Errorf("%q should not be in Compatible for generic", excluded)
+			}
+		}
+	}
+}
+
+func TestDoctorReportsOutdatedWorkflowAndDockerfile(t *testing.T) {
+	dir := t.TempDir()
+	wf := filepath.Join(dir, ".github", "workflows", "ci.yml")
+	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wf, []byte("jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM golang:1.22 AS build\nFROM python:3.11-slim\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if len(report.Upgrade.Changes) != 2 {
+		t.Fatalf("expected 2 upgrade changes (workflow + Dockerfile), got %+v", report.Upgrade.Changes)
+	}
+	if len(report.Upgrade.Advisories) != 1 {
+		t.Fatalf("expected 1 advisory, got %+v", report.Upgrade.Advisories)
+	}
+
+	raw, err := json.Marshal(report)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if strings.Contains(string(raw), `"updated"`) || strings.Contains(string(raw), `"Updated"`) {
+		t.Errorf("JSON output must not contain Updated raw file bytes:\n%s", raw)
+	}
+	var decoded DoctorReport
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	if len(decoded.Upgrade.Changes) != 2 || len(decoded.Upgrade.Advisories) != 1 {
+		t.Errorf("round-trip decoded upgrade mismatch: %+v", decoded.Upgrade)
+	}
+}
+
+func TestDoctorTypeOverrideAndInvalidType(t *testing.T) {
+	dir := t.TempDir()
+
+	report, err := Diagnose(dir, "python")
+	if err != nil {
+		t.Fatalf("Diagnose with override: %v", err)
+	}
+	if report.Detected.Type != "generic" {
+		t.Errorf("Detected.Type = %q, want generic", report.Detected.Type)
+	}
+	if report.Type != "python" {
+		t.Errorf("Type = %q, want python", report.Type)
+	}
+	if !slices.Contains(report.Missing, "ci") || !slices.Contains(report.Missing, "dockerfile") {
+		t.Errorf("python override should include ci and dockerfile in Missing: %v", report.Missing)
+	}
+
+	if _, err := Diagnose(dir, "cobol"); err == nil {
+		t.Error("expected error for unknown type override")
+	}
+}
+
+func TestDoctorWeirdDirectoryName(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "123 invalid name")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose should handle invalid directory name cleanly: %v", err)
+	}
+	if report.Type != "generic" {
+		t.Errorf("Type = %q, want generic", report.Type)
+	}
+	if len(report.Compatible) == 0 {
+		t.Error("expected compatible components even with weird directory name")
+	}
+}

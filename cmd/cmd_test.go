@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -637,5 +638,66 @@ func TestAddLicenseFlagCompletion(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("completion output missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestDoctorCommand(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/demo\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wf := filepath.Join(dir, ".github", "workflows", "ci.yml")
+	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wfBody := "jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v2\n"
+	if err := os.WriteFile(wf, []byte(wfBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	// Human-readable output.
+	out, err := run(t, "doctor")
+	if err != nil {
+		t.Fatalf("doctor: %v\n%s", err, out)
+	}
+	for _, want := range []string{"Project type: go-cli", "Module:       example.com/demo", "forge add ", "actions/checkout", "forge upgrade"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("doctor output missing %q:\n%s", want, out)
+		}
+	}
+	// Read-only guarantee.
+	if b, _ := os.ReadFile(wf); string(b) != wfBody {
+		t.Fatal("doctor modified workflow file")
+	}
+
+	// JSON output.
+	jsonOut, err := run(t, "doctor", "--json")
+	if err != nil {
+		t.Fatalf("doctor --json: %v\n%s", err, jsonOut)
+	}
+	if strings.Contains(jsonOut, `"updated"`) || strings.Contains(jsonOut, `"Updated"`) {
+		t.Errorf("doctor --json must not include raw Updated bytes:\n%s", jsonOut)
+	}
+	var report scaffold.DoctorReport
+	if err := json.Unmarshal([]byte(jsonOut), &report); err != nil {
+		t.Fatalf("invalid JSON from doctor --json: %v\n%s", err, jsonOut)
+	}
+	if report.Type != "go-cli" || report.Detected.Type != "go-cli" {
+		t.Errorf("JSON report type = %q (detected %q), want go-cli", report.Type, report.Detected.Type)
+	}
+	if len(report.Upgrade.Changes) != 1 || report.Upgrade.Changes[0].Action != "actions/checkout" {
+		t.Errorf("JSON report upgrade changes = %+v", report.Upgrade.Changes)
+	}
+	if len(report.Missing) == 0 {
+		t.Errorf("expected missing components in JSON report")
+	}
+
+	// Invalid --type returns an error.
+	if _, err := run(t, "doctor", "--type", "cobol"); err == nil {
+		t.Error("expected error for invalid --type")
 	}
 }
