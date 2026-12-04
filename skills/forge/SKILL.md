@@ -1,0 +1,54 @@
+---
+name: forge
+description: Scaffold new projects, audit existing repositories, add standard infrastructure components, and upgrade CI/Dockerfile pins using the forge CLI or MCP server. Use when creating a project, checking repo health, adding CI/Dockerfile/Makefile/lint/AGENTS.md, or updating workflow and base-image versions.
+---
+
+# forge
+
+Use `forge` to scaffold projects from tested templates, audit existing repositories, add missing infrastructure, and update CI or Dockerfile version pins.
+
+## When to Use
+
+- **Create a new project**: `forge new <name> -t <type> -y` (or `forge init -t <type> -y` in the current directory).
+- **Audit an existing repo (read-only)**: `forge doctor --json` to detect project type, missing components, and outdated CI/Dockerfile pins.
+- **Add infrastructure to an existing repo**: `forge add <component...>` (auto-detects language and name; override with `-t` or `--name`).
+- **Update workflow & Dockerfile pins**: `forge upgrade --dry-run` to preview GitHub Actions and safe base-image/tool updates, then `forge upgrade` to apply.
+
+## Non-Interactive & Safe Execution
+
+- **No prompts**: Pass `-y` (`--yes`) on `new`/`init`, pass explicit component names to `add` (never `-i`), and never pass `--guide`.
+- **Preview first**: Pass `--dry-run` on `new`, `init`, `add`, and `upgrade` before writing files when conflicts or updates are uncertain.
+- **Machine-readable audits**: Pass `--json` to `forge doctor`.
+- **Skip git init when needed**: Pass `--no-git` on `new`/`init` when scaffolding inside an existing repo or managed workspace.
+- **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict.
+- **Useful metadata flags**: `-m <module>` (Go module path or Java `github.com/<user>/<repo>`), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
+
+## Project Types (17)
+
+| Category | Types |
+| --- | --- |
+| Go | `go-cli` (default), `go-service`, `go-lib` |
+| JS / TS | `node`, `typescript`, `deno`, `bun` |
+| Systems & Native | `rust`, `zig`, `cpp`, `csharp` |
+| JVM & BEAM | `java`, `elixir`, `gleam` |
+| Scripting & Agnostic | `python`, `shell`, `generic` |
+
+## Addable Components (13)
+
+`ci`, `dockerfile`, `license`, `gitignore`, `editorconfig`, `changelog`, `contributing`, `dependabot`, `github`, `docs`, `makefile`, `lint`, `agents`
+
+- `agents` generates a language-tailored `AGENTS.md` guide for AI coding assistants.
+- `dockerfile` is excluded for `go-lib`, `gleam`, `zig`, `elixir`, and `generic`.
+- `lint` generates the language's linter/formatter config (`.golangci.yml`, `rustfmt.toml`, `eslint.config.js`, `.shellcheckrc`, `.clang-format`) where applicable.
+
+## Using `forge mcp`
+
+When `forge` is configured as an MCP server (`forge mcp`), prefer its native JSON tools over shelling out:
+
+1. `list_types` — list all 17 project types, 13 components, and bundled licenses.
+2. `doctor` — read-only audit of `dir` (optional `type` override).
+3. `new_project` — scaffold into `dir` (`dir`, `name`, `type`; optional `module`, `description`, `author`, `license`, `dry_run`, `force`).
+4. `add_components` — add `components[]` to `dir` (optional `type`, `name`, `module`, `author`, `license`, `dry_run`, `force`).
+5. `upgrade` — inspect or update workflow and Dockerfile pins in `dir` (`dir`, `dry_run`).
+
+Always call `new_project`, `add_components`, and `upgrade` with `dry_run: true` first when modifying an existing workspace, and never set `force: true` without user approval.

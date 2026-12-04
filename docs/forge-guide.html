@@ -125,11 +125,11 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
 <div class="wrap">
 
 <header>
-  <span class="eyebrow">forge v0.4.0 · field guide</span>
+  <span class="eyebrow">forge v0.8.0 · field guide</span>
   <h1>Start every project with the right bones</h1>
   <p class="lede">forge is a command you type once at the start of a project. In about a second it builds the folder structure, tests, docs, license and automatic checks that professional teams use, so you (and your AI assistant) build on a solid base instead of a pile of loose files.</p>
   <div class="facts">
-    <span>Go · Python · Node · Rust</span>
+    <span>17 project types</span>
     <span>never overwrites your files</span>
     <span>preview before it writes</span>
   </div>
@@ -149,14 +149,15 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="term-bar"><span>terminal</span><button class="copy" data-copy="go install github.com/DanielTso/forge@latest" type="button">Copy</button></div>
 <pre><span class="p">$ </span><span class="c">go install github.com/DanielTso/forge@latest</span>
 <span class="p">$ </span><span class="c">forge --version</span>
-<span class="d">forge v0.4.0</span>
+<span class="d">forge v0.8.0</span>
 <span class="p">$ </span><span class="c">forge list</span>
 <span class="d">TYPE        DESCRIPTION
 go-cli      Go command-line application …</span></pre>
   </div>
   <p class="note">If <code>forge</code> isn't found after installing, open a new terminal so it picks up Go's install folder (<code>~/go/bin</code>).</p>
   <p class="note">On a Mac (or Linux) with Homebrew: <code>brew tap DanielTso/forge https://github.com/DanielTso/forge</code> then <code>brew install --cask DanielTso/forge/forge</code>.</p>
-  <p class="note">No Go? Download a ready-made file for Windows, Mac or Linux from the <a href="https://github.com/DanielTso/forge/releases/latest">latest release page</a>, unzip it, and run it.</p>
+  <p class="note">Prefer Docker (no local Go or Homebrew install needed)? Run <code>docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge new my-app -t python</code>.</p>
+  <p class="note">No Go or Docker? Download a ready-made file for Windows, Mac or Linux from the <a href="https://github.com/DanielTso/forge/releases/latest">latest release page</a>, unzip it, and run it.</p>
 </section>
 
 <section>
@@ -177,6 +178,16 @@ go-lib      Go library with examples and CI
 python      Python package (src layout, pyproject.toml, pytest, ruff, mypy, CI)
 node        Node.js CLI/library (ESM, node:test, ESLint, CI)
 rust        Rust binary + library crate (cargo, rustfmt, clippy, CI)
+typescript  TypeScript on Node (strict tsconfig, node:test, typescript-eslint, CI)
+deno        Deno + TypeScript (built-in fmt, lint, check and test; no config)
+gleam       Gleam on the Erlang VM (gleeunit tests, formatter, CI)
+zig         Zig 0.17 executable + library module (zig build, tests, fmt, CI)
+bun         Bun + TypeScript (bun:test, built-in type-check, single-binary build)
+java        Java 25 with Maven (JUnit 6, runnable jar, CI)
+shell       Bash CLI with shellcheck, shfmt and bats tests
+elixir      Elixir Mix project with ExUnit and mix format
+csharp      .NET 9 C# project with xUnit and dotnet format
+cpp         C++20 CMake project with CTest and clang-format
 generic     Language-agnostic project: README, LICENSE, docs/, contributing guides
 
 Licenses: Apache-2.0, BSD-3-Clause, MIT, none</pre></div>
@@ -189,43 +200,45 @@ Licenses: Apache-2.0, BSD-3-Clause, MIT, none</pre></div>
 <pre><span class="p">$ </span><span class="c">forge new todo-app --dry-run</span>
 Would create go-cli project "todo-app" in ./todo-app:
   .editorconfig
-  .github/workflows/ci.yml
-  .gitignore
-  CHANGELOG.md
-  <span class="d">… 13 more files</span></pre></div>
+  .github/ISSUE_TEMPLATE/bug_report.md
+  .github/dependabot.yml
+  .github/pull_request_template.md
+  <span class="d">… 14 more files</span></pre></div>
     </div></li>
 
     <li><div class="step-body">
       <h3>Create it by answering a few questions</h3>
-      <p>Type just <code>forge new</code> and it asks you everything. Press Enter to accept the suggestion in [brackets].</p>
-      <div class="term"><div class="term-bar"><span>interactive</span><button class="copy" data-copy="forge new" type="button">Copy</button></div>
-<pre><span class="p">$ </span><span class="c">forge new</span>
-Let's set up your project (press Enter to accept the default).
-Project name: <span class="in">todo-app</span>
-Project type:
-  1) go-cli      Go command-line application (cmd/, internal/, Makefile, CI)
-  2) go-service  Go HTTP service with health check, graceful shutdown, Dockerfile
-  3) go-lib      Go library with examples and CI
-  4) python      Python package (src layout, pyproject.toml, pytest, ruff, mypy, CI)
-  5) node        Node.js CLI/library (ESM, node:test, ESLint, CI)
-  6) rust        Rust binary + library crate (cargo, rustfmt, clippy, CI)
-  7) generic     Language-agnostic project: README, LICENSE, docs/, contributing guides
+      <p>Not sure which stack to pick? Run <code>forge new --guide</code> for the beginner wizard — it asks what you are building, narrows down the languages, and finishes with a plain-English tour of the files it made. Or run <code>forge new</code> to pick a type directly.</p>
+      <div class="term"><div class="term-bar"><span>beginner wizard</span><button class="copy" data-copy="forge new --guide" type="button">Copy</button></div>
+<pre><span class="p">$ </span><span class="c">forge new --guide</span>
+What are you building?
+  1) Command-line tool             — terminal apps, utilities, and developer tools
+  2) Web API or service            — HTTP servers, backends, and microservices
+  3) Reusable library or package   — shared code or modules for other projects
+  4) Quick script or prototype     — small scripts, experiments, and automation
+  5) General / docs / notes project — documentation, notes, or language-agnostic repo
 Choose [1]: <span class="in">1</span>
-Description: <span class="in">A tiny to-do list app</span>
-Go module path [todo-app]: <span class="in">github.com/DanielTso/todo-app</span>
-Author [DanielTso]: <span class="d">⏎</span>
-License (Apache-2.0, BSD-3-Clause, MIT, none) [MIT]: <span class="d">⏎</span>
+
+Which language or stack fits best?
+  1) go-cli      Go command-line application (cmd/, internal/, Makefile, CI)
+  2) python      Python package (src layout, pyproject.toml, pytest, ruff, mypy, CI)
+  <span class="d">… 12 more matching types …</span>
+Choose [1]: <span class="in">1</span>
+Project name: <span class="in">todo-app</span>
+One-line description (optional): <span class="in">A tiny to-do list app</span>
+Go module path (e.g. github.com/you/todo-app) [todo-app]: <span class="in">github.com/DanielTso/todo-app</span>
 
 <span class="ok">Created go-cli project "todo-app"</span>
-<span class="d">  … 17 files listed …</span>
-
+<span class="d">  … 18 files listed …</span>
 <span class="ok">Initialized a git repository (branch: main).</span>
 
-Next steps:
-  cd todo-app
-  make test
-  make run</pre></div>
-      <p class="note">Prefer one line? <code>forge new todo-app -t python</code> skips the questions and uses sensible defaults.</p>
+What was created:
+  - Entry point: cmd/todo-app/main.go (CLI entry point) and internal/app/app.go (core logic)
+  - Tests: internal/app/app_test.go
+  - Build &amp; CI: Makefile gives shortcut commands (test, run, lint); .github/workflows/ci.yml checks pushes and PRs
+  - Docs &amp; repo files: README.md, docs/architecture.md, .gitignore, and LICENSE
+  - Next up: run "forge doctor" to check project health or "forge add -i" to add optional extras</pre></div>
+      <p class="note">Already know what you want? <code>forge new todo-app -t python</code> skips the questions and uses sensible defaults, or run bare <code>forge new</code> to choose from the full list.</p>
     </div></li>
 
     <li><div class="step-body">
@@ -236,6 +249,7 @@ Next steps:
 ├── .github/
 │   ├── ISSUE_TEMPLATE/bug_report.md   <span class="n"># form people fill in to report bugs</span>
 │   ├── workflows/ci.yml               <span class="n"># GitHub re-runs your tests on every push</span>
+│   ├── dependabot.yml                 <span class="n"># checks weekly for dependency and CI updates</span>
 │   └── pull_request_template.md       <span class="n"># checklist for proposed changes</span>
 ├── cmd/todo-app/main.go               <span class="n"># the "on" switch: starts the program</span>
 ├── docs/
@@ -254,7 +268,7 @@ Next steps:
 ├── README.md                          <span class="n"># the project's front page</span>
 └── go.mod                             <span class="n"># the project's name and Go version</span>
 
-<span class="d">9 directories, 17 files</span></pre></div>
+<span class="d">9 directories, 18 files</span></pre></div>
     </div></li>
 
     <li><div class="step-body">
@@ -272,16 +286,23 @@ Hello from todo-app!</pre></div>
 
     <li><div class="step-body">
       <h3>Add pieces later, safely</h3>
-      <p>Decided you want Docker, CI or a license after the fact? <code>forge add</code> drops in just that piece, matched to your language. Run it twice and it refuses rather than overwrite your work.</p>
-      <div class="term"><div class="term-bar"><span>forge add</span><button class="copy" data-copy="forge add dockerfile" type="button">Copy</button></div>
+      <p>Decided you want Docker, an AI assistant guide, or CI after the fact? <code>forge add</code> drops in just that piece, matched to your language — or run <code>forge add -i</code> to pick from missing pieces interactively. Run it twice and it refuses rather than overwrite your work.</p>
+      <div class="term"><div class="term-bar"><span>forge add &amp; forge doctor</span><button class="copy" data-copy="forge add dockerfile" type="button">Copy</button></div>
 <pre><span class="p">$ </span><span class="c">forge add dockerfile</span>
 <span class="ok">Added dockerfile to this go-cli project:</span>
   .dockerignore
   Dockerfile
 
 <span class="p">$ </span><span class="c">forge add dockerfile</span>
-<span class="err">Error: 2 file(s) already exist: .dockerignore, Dockerfile (use --force to overwrite)</span></pre></div>
-      <p class="note">Type <code>forge add</code> on its own to see all the pieces: ci, dockerfile, license, gitignore, editorconfig, changelog, contributing, github, docs, makefile, lint.</p>
+<span class="err">Error: 2 file(s) already exist: .dockerignore, Dockerfile (use --force to overwrite)</span>
+
+<span class="p">$ </span><span class="c">forge add -i</span>
+  1) agents        AGENTS.md guide for AI coding assistants
+Choose components (comma-separated numbers, "all", or blank to cancel): <span class="in">1</span>
+<span class="ok">Added agents to this go-cli project:</span>
+  AGENTS.md</pre></div>
+      <p class="note">Type <code>forge add</code> on its own to see all 13 pieces: ci, dockerfile, license, gitignore, editorconfig, changelog, contributing, dependabot, github, docs, makefile, lint, agents.</p>
+      <p class="note">Not sure what is missing or out of date in an existing folder? Run <code>forge doctor</code> for a read-only audit — it lists missing components with an exact <code>forge add</code> command and flags outdated GitHub Actions or Dockerfile base images.</p>
     </div></li>
   </ol>
 </section>
@@ -290,7 +311,7 @@ Hello from todo-app!</pre></div>
   <span class="eyebrow">Explore</span>
   <h2>What each project type looks like</h2>
   <p>Every type shares the same base (README, LICENSE, docs, CI, issue templates). The difference is where the code lives and which tools check it.</p>
-  <p class="note">There are 13 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
+  <p class="note">There are 17 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
   <div class="tabs" role="tablist" aria-label="Project type">
     <button class="tab" role="tab" id="tab-go-cli" aria-selected="true" data-type="go-cli" type="button">go-cli</button>
     <button class="tab" role="tab" id="tab-go-service" aria-selected="false" data-type="go-service" type="button">go-service</button>
@@ -306,9 +327,19 @@ Hello from todo-app!</pre></div>
 </section>
 
 <section>
-  <span class="eyebrow">Working with Claude</span>
-  <h2>Prompts you can paste</h2>
-  <p>forge is fastest when you let your AI assistant drive it. Copy one of these into Claude Code and change the words in capitals.</p>
+  <span class="eyebrow">Working with AI</span>
+  <h2>Give your AI assistant forge directly</h2>
+  <p>Run <code>forge add agents</code> to generate a language-tailored <code>AGENTS.md</code> with the exact build, test, and lint commands for your repo, or connect <code>forge mcp</code> so AI tools (Claude Code, Cursor, Antigravity, Codex) can call <code>list_types</code>, <code>doctor</code>, <code>new_project</code>, <code>add_components</code>, and <code>upgrade</code> directly over stdio MCP.</p>
+  <div class="term"><div class="term-bar"><span>MCP config</span><button class="copy" data-copy='{"mcpServers":{"forge":{"command":"forge","args":["mcp"]}}}' type="button">Copy</button></div>
+<pre>{
+  "mcpServers": {
+    "forge": {
+      "command": "forge",
+      "args": ["mcp"]
+    }
+  }
+}</pre></div>
+  <p>Or copy one of these prompts into your AI chat and change the words in capitals.</p>
   <div class="prompt">
     <div class="prompt-row"><span class="label">Start a new project</span><button class="copy" type="button" data-copy-from="p1">Copy</button></div>
     <p id="p1">Use forge to create a new python project called MY-APP with the description "WHAT IT DOES". Then build that feature inside src/, add tests in tests/ for every function you write, and run make check until it passes.</p>
@@ -329,14 +360,18 @@ Hello from todo-app!</pre></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Type this</th><th>What happens</th></tr></thead>
     <tbody>
+      <tr><td><code>forge new --guide</code></td><td>Beginner wizard: picks a language from what you're building and tours the files</td></tr>
       <tr><td><code>forge new</code></td><td>Asks you questions, then builds the project</td></tr>
       <tr><td><code>forge new my-app -t python</code></td><td>Builds a Python project in <code>./my-app</code> right away</td></tr>
       <tr><td><code>forge new my-app --dry-run</code></td><td>Shows what would be created; writes nothing</td></tr>
       <tr><td><code>forge init</code></td><td>Same as <code>new</code>, but fills the folder you're already in</td></tr>
-      <tr><td><code>forge add</code></td><td>Lists pieces you can add to an existing project</td></tr>
-      <tr><td><code>forge add ci license</code></td><td>Adds those pieces, matched to the project's language</td></tr>
-      <tr><td><code>forge upgrade --dry-run</code></td><td>Shows which GitHub Actions versions in an existing project are out of date; drop <code>--dry-run</code> to update them</td></tr>
-      <tr><td><code>forge list</code></td><td>Shows project types and licenses</td></tr>
+      <tr><td><code>forge add</code></td><td>Lists all 13 pieces you can add to an existing project</td></tr>
+      <tr><td><code>forge add -i</code></td><td>Interactive menu to pick missing pieces to add</td></tr>
+      <tr><td><code>forge add ci agents</code></td><td>Adds those pieces (CI, <code>AGENTS.md</code>, etc.), matched to the project's language</td></tr>
+      <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
+      <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
+      <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
+      <tr><td><code>forge list</code></td><td>Shows all 17 project types and licenses</td></tr>
       <tr><td><code>make help</code></td><td>Inside a project: lists its shortcuts (test, run, lint …)</td></tr>
       <tr><td><code>make check</code></td><td>Inside a project: format, lint and test in one go</td></tr>
     </tbody>
@@ -354,7 +389,7 @@ Hello from todo-app!</pre></div>
 </section>
 
 <footer>
-  forge v0.4.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · all terminal output on this page was recorded from real runs on 18 Nov 2026.
+  forge v0.8.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.8.0.
 </footer>
 </div>
 

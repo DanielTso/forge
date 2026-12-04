@@ -25,10 +25,10 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between Go, Python, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig… | [Project Types](Project-Types) |
-| Add CI, Docker or a license to an existing project | [Adding Components](Adding-Components) |
-| Update an existing project's GitHub Actions | [Upgrading Projects](Upgrading-Projects) |
-| Build with Claude or another AI assistant | [Using forge with AI](Using-forge-with-AI) |
+| Choose between 17 project types (Go, Python, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++…) | [Project Types](Project-Types) |
+| Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
+| Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
+| Build with Claude, Cursor, Codex or Antigravity (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
 | Look up a flag | [Command Reference](Command-Reference) |
 | Understand what forge will and won't touch | [How forge Keeps You Safe](How-forge-Keeps-You-Safe) |
 | Fix a problem | [Troubleshooting and FAQ](Troubleshooting-and-FAQ) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates every project type and runs that language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy and test). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 17 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -87,6 +87,14 @@ To check the download wasn't corrupted, compare it against `checksums.txt` from 
 sha256sum -c --ignore-missing checksums.txt
 ```
 
+## Option 4: Docker (no local install needed)
+
+Run the multi-arch container image (`ghcr.io/danieltso/forge`, Alpine + `git`, non-root `65534:65534`) directly against your current folder:
+
+```sh
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge new my-app -t python
+```
+
 ## Shell completion (optional)
 
 Lets you press <kbd>Tab</kbd> to complete commands, project types and licenses.
@@ -115,6 +123,10 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 | `rust` | Rust via [rustup](https://rustup.rs) |
 | `gleam` | [Gleam](https://gleam.run) and Erlang/OTP |
 | `zig` | [Zig](https://ziglang.org) 0.17.1 |
+| `shell` | Bash, [ShellCheck](https://www.shellcheck.net), [shfmt](https://github.com/mvdan/sh), and [bats-core](https://github.com/bats-core/bats-core) |
+| `elixir` | [Elixir](https://elixir-lang.org) 1.18+ and Erlang/OTP 28 |
+| `csharp` | [.NET 9 SDK](https://dotnet.microsoft.com) |
+| `cpp` | C++20 compiler, [CMake](https://cmake.org) (with CTest), and `clang-format` |
 | Any `Dockerfile` | Docker |
 
 Next: [Quick Start](Quick-Start)
@@ -178,6 +190,8 @@ Prefer one line? This does the same with defaults:
 forge new todo-app -d "A tiny to-do list app" -m github.com/you/todo-app
 ```
 
+Not sure which language or stack to pick? Run `forge new --guide` for a goal-based beginner wizard ("What are you building?" → matching stack → scaffold) followed by a tour of the files it created.
+
 ## 4. Look around
 
 ```text
@@ -207,7 +221,7 @@ git add -A && git commit -m "Initial scaffold from forge"
 gh repo create todo-app --public --source . --push
 ```
 
-The included CI workflow runs your tests on GitHub straight away.
+The included CI workflow runs your tests on GitHub straight away. You can also run `forge doctor` anytime to check for missing components or outdated CI/Dockerfile versions.
 
 Next: [Adding Components](Adding-Components) · [Using forge with AI](Using-forge-with-AI)
 """
@@ -225,9 +239,13 @@ notes = {
  "java": ("Java 25 with Maven.", "`App.java` holds the program and JUnit 6 tests live under `src/test/java`. `make run` builds a runnable jar. The Java package comes from the module path: `-m github.com/<user>/<repo>` gives `io.github.<user>.<name>`, otherwise `com.example.<name>`.", "make test · make check · make run"),
  "gleam": ("Gleam, a friendly type-safe language that runs on the Erlang VM.", "`src/<name>.gleam` holds the code, and tests in `test/` use gleeunit (public functions ending in `_test`). The formatter is part of the compiler, and dependencies come from Hex. Needs Gleam and Erlang/OTP installed.", "make run · make test · make check"),
  "zig": ("Zig, a fast systems language and a modern alternative to C.", "`src/root.zig` is the library (with its tests inline) and `src/main.zig` is the program. `build.zig` defines `zig build`, `zig build run` and `zig build test`. `build.zig.zon` holds the package name and a generated fingerprint that Zig requires. Targets Zig 0.17.1; Zig is pre-1.0, so expect template updates as it changes.", "make run · make test · make check · make build"),
+ "shell": ("A POSIX/Bash command-line script with tests and linting.", "`bin/<name>` is the CLI script (`set -euo pipefail`); `tests/<name>.bats` runs automated Bats tests. Includes `.shellcheckrc` for ShellCheck and `shfmt` formatting rules.", "make run · make test · make lint · make fmt · make check"),
+ "elixir": ("An Elixir Mix project with ExUnit tests.", "`lib/<snake>.ex` defines the `<Pascal>` module and `test/<snake>_test.exs` runs ExUnit tests. `mix format` checks formatting, and CI runs via `erlef/setup-beam`.", "make run · make test · make fmt · make check"),
+ "csharp": ("A .NET 9 C# project with xUnit tests.", "`src/<Pascal>/` holds `Program.cs` and `Greeter.cs`, `tests/<Pascal>.Tests/` runs xUnit tests, and `<Pascal>.sln` ties the solution together. Includes NuGet Dependabot and `dotnet format`.", "make build · make run · make test · make fmt · make check"),
+ "cpp": ("A C++20 CMake project with CTest and clang-format.", "`include/<snake>/greeter.hpp` and `src/` hold the library and executable, `tests/greeter_test.cpp` runs via CTest, and `CMakePresets.json` configures the `default` preset.", "make build · make run · make test · make fmt · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nPick the type with `-t` / `--type` (default `go-cli`), or choose from the menu in `forge new`.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.8.0 supports 17 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -248,12 +266,12 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java` or `rust` projects: `forge add dockerfile`. See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp` or `cpp` projects: `forge add dockerfile` (`go-service` already includes one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
 
-`forge add` drops individual pieces into a project that **already exists**, whether forge made it or not. Run it from the project folder.
+`forge add` drops any of 13 individual pieces into a project that **already exists**, whether forge made it or not. Run it from the project folder.
 
 ```console
 $ forge add
@@ -266,20 +284,37 @@ forge looks at the folder to work out the language:
 
 | Found | Treated as |
 |---|---|
-| `go.mod` and a `cmd/` folder | `go-cli` (the project name comes from `cmd/<name>` if there's exactly one) |
-| `go.mod`, no `cmd/` | `go-lib` |
+| `go.mod` and a `cmd/` folder (or root `main.go`) | `go-cli` (the project name comes from `cmd/<name>` if there's one, or module base) |
+| `go.mod`, no `cmd/` or root `main.go` | `go-lib` |
 | `pyproject.toml` | `python` (name read from `[project]`) |
-| `package.json` | `node` (name read from `"name"`) |
-| `Cargo.toml` | `rust` (name read from `[package]`) |
-| `deno.json` | `deno` |
-| `bun.lock`, `bunfig.toml`, or `"packageManager": "bun@…"` in package.json | `bun` |
-| `pom.xml` | `java` |
-| `gleam.toml` | `gleam` (name read from the top-level `name`) |
+| `deno.json` or `deno.jsonc` | `deno` (name read from `"name"`) |
+| `bun.lock`, `bun.lockb`, `bunfig.toml`, or `"packageManager": "bun@…"` / `@types/bun` in `package.json` | `bun` (name read from `"name"`) |
+| `pom.xml` | `java` (name read from `<artifactId>`) |
+| `gleam.toml` | `gleam` (name read from top-level `name`) |
 | `build.zig` | `zig` (name read from `build.zig.zon`) |
 | `package.json` and `tsconfig.json` | `typescript` (name read from `"name"`) |
+| `package.json` | `node` (name read from `"name"`) |
+| `Cargo.toml` | `rust` (name read from `[package]`) |
+| `mix.exs` | `elixir` (app name read from `mix.exs`) |
+| `*.csproj` or `*.sln` | `csharp` |
+| `CMakeLists.txt` | `cpp` (name read from `project(...)`) |
+| `.shellcheckrc` | `shell` |
 | none of these | `generic` |
 
 So `forge add ci` gives a Python project a workflow that runs ruff, mypy and pytest, and a Rust project one that runs rustfmt, clippy and cargo test. Override detection with `--type`, and the name with `--name`.
+
+## Interactive picker (`forge add -i`)
+
+Run `forge add -i` (or `--interactive`) to pick from the missing compatible components for the current project interactively:
+
+```console
+$ forge add -i
+  1) dependabot    Dependabot config: weekly dependency and CI action updates
+  2) agents        AGENTS.md guide for AI coding assistants
+Choose components (comma-separated numbers, "all", or blank to cancel): 1,2
+```
+
+Accepts comma- or space-separated numbers, `all`, or blank to cancel. (`-i` cannot be combined with explicit component arguments.)
 
 ## Examples
 
@@ -295,6 +330,7 @@ Added dockerfile to this python project:
   .dockerignore
   Dockerfile
 
+$ forge add agents                           # tailored AGENTS.md for AI assistants
 $ forge add license --license Apache-2.0 --author "Jane Doe"
 $ forge add dependabot github                # keep deps current + issue/PR templates
 ```
@@ -303,63 +339,93 @@ $ forge add dependabot github                # keep deps current + issue/PR temp
 
 - **Nothing is overwritten** unless you pass `--force`. If even one file already exists, forge writes nothing and lists the conflicts.
 - **All-or-nothing:** a typo in any component name (`forge add docs nope`) aborts before anything is written.
-- **Some pieces don't fit some types:** `dockerfile` is refused for libraries, `gleam`, `zig` and `generic` projects; `ci` needs a language.
+- **Some pieces don't fit some types:** `dockerfile` is refused for `go-lib`, `gleam`, `zig`, `elixir` and `generic` projects; `ci` and `makefile` need a language (not `generic`); `lint` applies to languages with a separate linter config (`go-*`, `rust`, `node`, `typescript`, `shell`, `cpp`).
 """
 
 P["Upgrading-Projects"] = """# Upgrading Projects
 
-GitHub Actions publish new major versions regularly (`actions/checkout@v4`, `@v5`, … `@v7`). Old pins
-keep working for a while, then start printing deprecation warnings, and eventually break. `forge upgrade`
-moves an existing project's workflows to the versions forge's templates use today.
+GitHub Actions, workflow runtimes, and Docker base images publish new versions regularly (`actions/checkout@v4` → `@v7`, `golang:1.22` → `golang:1.27`). Old pins keep working for a while, then start printing deprecation warnings or miss security fixes. `forge upgrade` moves an existing project's workflows and `Dockerfile` to the versions forge's templates use today, and `forge doctor` audits the whole project read-only.
 
 ```console
 $ forge upgrade --dry-run
-Would update 2 action pin(s):
+Would update 3 version(s):
   .github/workflows/ci.yml:18  actions/checkout  v4 -> v7
   .github/workflows/ci.yml:19  actions/setup-python  v5 -> v7
+  Dockerfile:2  python  3.11-slim -> 3.13-slim (advisory)
 
 Suggested: forge add dependabot
 
 $ forge upgrade
-Updated 2 action pin(s):
+Updated 2 version(s):
   ...
 ```
-
-*(Real output from a project made by forge v0.1.2.)*
 
 ## What it changes, and what it never touches
 
 | Changes | Leaves alone |
 |---|---|
-| The version after `@` on a `uses:` line, when it's an older major version (`@v4`, `@v5.0.1`) of an action forge's templates use | Everything else in the file: steps, comments, quotes, indentation |
-| | Pins that are already as new or newer (it never downgrades) |
-| | Pins to a commit SHA (`@0123abc…`) or a branch (`@main`) |
-| | Actions forge's templates don't use, local actions (`./my-action`) |
+| The version after `@` on a `uses:` line, when it's an older major version (`@v4`, `@v5.0.1`) of an action forge's templates use | Everything else in the file: steps, comments, quotes, indentation, `--platform`, `AS` stage names |
+| Compatible workflow tool versions (`deno-version`, `bun-version`, `gleam-version`) within the same major version | Pins that are already as new or newer (it never downgrades) |
+| Compatible `Dockerfile` `FROM` base images (`golang`, `denoland/deno`, `oven/bun`) within the same major version | Pins to a commit SHA (`@0123abc…`), `@sha256:` digest, `:latest`, a branch, or mismatched image suffixes |
+| | Unknown actions and base images, local actions (`./my-action`) |
 
-It works on **any** project with `.github/workflows/`, whether or not forge made it. Run it twice and the
-second run reports *up to date*.
+It works on **any** project with `.github/workflows/` or a `Dockerfile`, whether or not forge made it. Run it twice and the second run reports *Everything in N file(s) is up to date.*
 
 ## Tool versions
 
-Some actions take a tool version in their `with:` block. `forge upgrade` treats them by how safe the update is:
+Some actions take a tool version in their `with:` block (or a strategy `matrix`). `forge upgrade` treats them by how safe the update is:
 
-| Setting | What upgrade does |
-|---|---|
-| `gleam-version` (erlef/setup-beam) | Updates it within the same major version (1.x), which Gleam keeps compatible |
-| `otp-version` (erlef/setup-beam) | Reports the newer version only |
-| `version` (mlugg/setup-zig) | Reports the newer version only: Zig's standard library changes every release |
-| `java-version` (actions/setup-java) | Reports the newer version only |
+| Setting | Action | What upgrade does |
+|---|---|---|
+| `gleam-version` | `erlef/setup-beam` | Updates within the same major version (1.x) |
+| `deno-version` | `denoland/setup-deno` | Updates within the same major version |
+| `bun-version` | `oven-sh/setup-bun` | Updates within the same major version |
+| `go-version` | `actions/setup-go` | Reports the newer version as an advisory only |
+| `node-version` | `actions/setup-node` | Reports the newer version as an advisory only |
+| `python-version` | `actions/setup-python` | Reports the newer version as an advisory only |
+| `otp-version` | `erlef/setup-beam` | Reports the newer version as an advisory only |
+| `version` | `mlugg/setup-zig` | Reports the newer version as an advisory only: Zig's stdlib changes every release |
+| `java-version` | `actions/setup-java` | Reports the newer version as an advisory only |
 
 ```console
 Newer versions available (not changed):
   .github/workflows/ci.yml:12  mlugg/setup-zig version 0.16.0 -> 0.17.1 is available; update it by hand (it can need code changes)
 ```
 
+## Dockerfile base images
+
+`forge upgrade` applies the same safe-update policy to `FROM` lines in `Dockerfile`:
+
+| Image | Policy |
+|---|---|
+| `golang`, `denoland/deno`, `oven/bun` | Updated within the same major version |
+| `python`, `node`, `eclipse-temurin`, `maven` | Reported as advisories only (major/minor bumps can need code or dependency changes) |
+
+Digests (`@sha256:...`), `:latest`, non-numeric tags, and mismatched suffixes (such as `-alpine` when forge uses `-slim`) are never modified.
+
+## Auditing with `forge doctor`
+
+Before upgrading or adding components, run `forge doctor` for a read-only report of the current directory:
+
+```console
+$ forge doctor
+Project type: go-cli
+Name:         my-tool
+Module:       github.com/you/my-tool
+Go version:   1.27
+
+Components (11/12 present):
+  Missing: agents
+  Run:     forge add agents
+```
+
+- Pass `--type <type>` (`-t`) to override project detection.
+- Pass `--json` for machine-readable output (suitable for scripts and AI tools).
+- `forge doctor` never modifies any files.
+
 ## Keeping current afterwards
 
-If the project has no `.github/dependabot.yml`, `forge upgrade` suggests `forge add dependabot`. Dependabot then
-opens a pull request whenever an action (or a dependency) has a new version, so you rarely need `forge upgrade`
-again. Each forge release also updates its own templates, so `forge upgrade` with a newer forge brings newer pins.
+If the project has no `.github/dependabot.yml`, `forge upgrade` suggests `forge add dependabot` (and `ci` for non-generic projects with no workflows). Dependabot then opens a pull request whenever an action (or a dependency) has a new version, so you rarely need `forge upgrade` again. Each forge release also updates its own templates, so `forge upgrade` with a newer forge brings newer pins.
 """
 
 P["Interactive-Mode"] = """# Interactive Mode
@@ -371,18 +437,20 @@ forge can ask you questions instead of making you remember flags.
 | You run | What happens |
 |---|---|
 | `forge new` or `forge init` in a terminal, with no project name and no value flags | Asks for **every** option |
+| `forge new --guide` | Beginner goal-based wizard ("What are you building?") + file tour after creation |
 | any `new` / `init` command with `-i` / `--interactive` | Asks only for what you **didn't** give as a flag |
+| `forge add -i` / `--interactive` | Numbered multi-select picker over missing compatible components |
 | any command with `-y` / `--yes` | Never asks; uses flags and defaults (use this in scripts) |
 | input piped from a file or another program | Never asks unless you pass `-i` |
 
-Behaviour-only flags like `--no-git`, `--force` and `--dry-run` don't stop it asking; flags that set values (`-t`, `-m`, `-d`, `-a`, `-l`, `--name`, `-o`) do.
+Behaviour-only flags like `--no-git`, `--force` and `--dry-run` don't stop it asking; flags that set values (`-t`, `-m`, `-d`, `-a`, `-l`, `--name`, `-o`) do. (`--guide` and `-y` are mutually exclusive.)
 
 ## The questions
 
 1. **Project name**: letters, digits, `.`, `_`, `-`; must start with a letter. (`forge init` suggests the folder name.)
 2. **Project type**: type the number or the name.
 3. **Description**: one line; goes into the README, package metadata and code comments.
-4. **Go module path** (Go types only), e.g. `github.com/you/my-app`.
+4. **Module path** (Go and Java types only), e.g. `github.com/you/my-app`.
 5. **Author**: defaults to your `git config user.name`.
 6. **License**: `MIT`, `Apache-2.0`, `BSD-3-Clause` or `none` (not case-sensitive).
 
@@ -393,7 +461,7 @@ Project name: 1bad
   invalid project name "1bad": must start with a letter and contain only letters, digits, '.', '_' or '-'
 Project name: good-name
 Choose [1]: 99
-  enter a number between 1 and 13, or a type name
+  enter a number between 1 and 17, or a type name
 ```
 
 ## Example: mix flags and questions
@@ -405,11 +473,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.4.1.\n\n" + "".join(
-    f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade"]
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.8.0 (17 project types, 13 components).\n\n" + "".join(
+    f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints project types and licenses. No flags.
+Prints all 17 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -427,10 +495,39 @@ P["Using-forge-with-AI"] = """# Using forge with AI (vibe coding)
 
 AI assistants write better code into a good structure. Without one, an AI invents a new layout every time, skips tests, and nothing catches it when a change breaks something. Starting with forge gives the AI:
 
-- **A known layout** to follow, described in `docs/architecture.md`.
+- **A known layout** to follow, described in `docs/architecture.md` and `AGENTS.md`.
 - **A working test to copy**, so new code comes with tests in the same style.
 - **One command to check everything**, `make check`, which the AI can run after each change.
 - **CI on GitHub** as a safety net for anything that slips through.
+
+## Generate `AGENTS.md` for an existing project
+
+Run `forge add agents` inside any project to write a language-tailored `AGENTS.md` (covering exact build, test, lint, and format commands plus project layout) for AI assistants such as Claude Code, Cursor, Antigravity, Codex, and Copilot.
+
+## Run as an MCP server (`forge mcp`)
+
+`forge mcp` runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server (JSON-RPC 2.0) exposing five native tools:
+
+| Tool | What it does |
+|---|---|
+| `list_types` | Lists all 17 project types, descriptions, and supported licenses |
+| `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
+| `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
+| `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
+| `upgrade` | Checks or upgrades GitHub Actions, workflow tool versions, and Dockerfile base images |
+
+Add it to your MCP client configuration (Claude Code, Cursor, Antigravity, Codex):
+
+```json
+{
+  "mcpServers": {
+    "forge": {
+      "command": "forge",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
 ## Prompts you can paste into Claude Code
 
@@ -457,7 +554,7 @@ Replace the words in CAPITALS.
 - **Keep `make check` green.** Ask the AI to run it after every change; it's the fastest way to catch a broken edit.
 - **Let CI be the referee.** If CI fails on GitHub, paste the failing log into the chat and ask for a fix.
 - **Read the Dependabot PRs.** Each one updates a single dependency; if CI passes on the PR, it's usually safe to merge.
-- **Use `--dry-run`** whenever you're unsure what a forge command will do.
+- **Use `--dry-run`** whenever you're unsure what a forge command will do, or run **`forge doctor --json`** for a structured audit of a repo.
 """
 
 P["How-forge-Keeps-You-Safe"] = """# How forge Keeps You Safe
@@ -467,16 +564,19 @@ forge is designed so it's hard to lose work.
 | Guarantee | Details |
 |---|---|
 | **Never overwrites** | If any file it wants to write already exists, `new`, `init` and `add` stop **before writing anything** and list the conflicts. Use `--force` only when you mean it. |
+| **Atomic & symlink-safe writes** | `new`, `init`, `add` and `upgrade` write via temporary files and refuse to write through symlinks. |
+| **Read-only audit** | `forge doctor` never modifies any files. |
 | **Preview everything** | `--dry-run` prints the full plan and marks files that already exist. |
 | **No half-finished results** | Inputs are all checked first (name, type, license, component names), so a typo never leaves half a project behind. |
 | **Careful with git** | `git init` runs only for a folder that isn't already inside a git repository (if it is, forge names that repository), and never commits for you. Skip it with `--no-git`. |
 | **Works offline** | All templates are built into the program. forge never downloads anything or sends anything anywhere. |
 | **Safe names** | Project names can't contain `/` or start with `.`, so a project can't be written outside its folder. |
+| **Conservative upgrades** | `forge upgrade` never downgrades and never touches commit SHAs, `@sha256:` digests, `:latest`, branches, or mismatched image suffixes. |
 
 ## What the generated projects do for safety
 
 - `.gitignore` excludes `.env` files and secrets, plus WSL/Windows `:Zone.Identifier` files.
-- Dockerfiles run as a **non-root** user, and the Go service shuts down cleanly on SIGTERM.
+- Dockerfiles (and forge's own `ghcr.io/danieltso/forge` container image) run as a **non-root** user (`65534:65534` in the forge image), and the Go service shuts down cleanly on SIGTERM.
 - CI workflows run with read-only repository permissions (`contents: read`).
 - Dependabot keeps dependencies patched.
 """
@@ -493,7 +593,7 @@ forge refused to overwrite your files, and nothing was written. Either pick a ne
 Names must start with a letter and use only letters, digits, `.`, `_`, `-`. Rust projects can't use `.`. With `forge init` or `forge add`, the folder name is used by default; pass `--name` if the folder name isn't valid (e.g. `001`).
 
 ### `component "dockerfile" does not apply to project type "go-lib"`
-Libraries aren't run on their own, so they don't get a Dockerfile. If forge guessed the type wrong (e.g. a Go program without a `cmd/` folder), pass `--type go-cli`.
+Libraries and certain runtimes (`go-lib`, `gleam`, `zig`, `elixir`, `generic`) don't get a Dockerfile. If forge guessed the type wrong (e.g. a Go program without a `cmd/` folder), pass `--type go-cli`.
 
 ### `a project name is required`
 You ran `forge new` without a name somewhere it can't ask questions (a script or a pipe). Give a name (`forge new my-app`) or force questions with `-i`.
@@ -505,10 +605,13 @@ Use WSL, or install make (e.g. `winget install GnuWin32.Make`), or run the under
 Run `make install` first; it creates `.venv` and installs the dev tools there.
 
 ### `forge --version` shows no commit
-Builds from `go install` include the version but not the commit. Release downloads show both, e.g. `forge 0.1.3 (b877ce6)`.
+Builds from `go install` include the version but not the commit. Release downloads show both, e.g. `forge v0.8.0 (b877ce6)`.
 
 ### Can I use forge on an existing project?
-Yes: `forge init` fills the current folder (never overwriting), and `forge add` adds single pieces.
+Yes: `forge doctor` audits what's missing or outdated, `forge init` fills the current folder (never overwriting), and `forge add` (or `forge add -i`) adds single pieces.
+
+### Can I run forge without installing Go or Homebrew?
+Yes: use the official Docker image (`docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge ...`) or download a prebuilt binary from [Releases](https://github.com/DanielTso/forge/releases/latest).
 
 ### Does forge need internet?
 No. The generated projects' tools (npm, pip, cargo, Docker) may download dependencies when you use them.
@@ -525,13 +628,18 @@ internal/scaffold/
 ├── templates/
 │   ├── common/            # files every project type gets
 │   ├── go-common/         # shared by all Go types (go.mod, CI, golangci config)
-│   ├── go-cli/  go-service/  go-lib/  python/  node/  rust/
-│   ├── extras/dockerfile/<lang>/   # optional pieces rendered on demand
+│   ├── go-cli/  go-service/  go-lib/  python/  node/  typescript/  deno/  bun/
+│   ├── java/  rust/  gleam/  zig/  shell/  elixir/  csharp/  cpp/
+│   ├── extras/
+│   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
+│   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of project types
-├── components.go          # registry of `forge add` components
-├── detect.go              # language detection for `forge add`
-└── scaffold.go            # rendering and safe writing
+├── types.go               # registry of all 17 project types
+├── components.go          # registry of all 13 `forge add` components
+├── detect.go              # language detection for `forge add` / `forge doctor`
+├── doctor.go              # read-only project health diagnostics
+├── upgrade.go             # GitHub Actions, workflow tool, and Dockerfile upgrades
+└── scaffold.go            # rendering and safe atomic writing
 ```
 
 Templates are compiled into the binary with `go:embed`.
@@ -539,9 +647,9 @@ Templates are compiled into the binary with `go:embed`.
 ## Template rules
 
 - Files ending in `.tmpl` are rendered with Go's `text/template` using **`<%` `%>`** delimiters (so GitHub's `${{ }}` and code braces need no escaping); the suffix is removed. Other files are copied as-is.
-- In paths, `__name__` becomes the project name, `__pkg__` the Go package name and `__snake__` the Python/Rust identifier.
-- Files starting with `#!` are written executable.
-- Available values: `.Name .Pkg .Snake .Module .Description .Author .License .Type .GoVersion .Year`, plus `.IsGo .IsPython .IsNode .IsRust .HasMakefile .NpmName`.
+- In paths, `__name__` becomes the project name, `__pkg__` the Go package name, `__snake__` the snake_case identifier, `__pascal__` the PascalCase identifier, and `__javapath__` the Java package directory.
+- `.sh` files and files starting with `#!` are written executable (`0755`).
+- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath`.
 - **Whitespace:** `-%>` also removes the *next line's indentation*. In YAML or indented JSON, put the dash on the left (`<%- if … %>`) instead.
 
 ## Add a project type

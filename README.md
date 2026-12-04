@@ -188,6 +188,10 @@ Example MCP server configuration:
 }
 ```
 
+### Agent skill
+
+AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.md) as an Agent Skill for non-interactive CLI flags, all 17 project types and 13 components, and `forge mcp` usage conventions. Copy or symlink `skills/forge/` into your agent's skills directory (for example `.agents/skills/forge`).
+
 ## Project types
 
 | Type | Generates |
