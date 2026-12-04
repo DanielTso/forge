@@ -12,6 +12,10 @@ so every project starts from the same solid baseline. Go, Python, Node, TypeScri
 
 ## Quick look
 
+![forge CLI demo](docs/demo.gif)
+
+*Recorded from [`docs/demo.tape`](docs/demo.tape) with [VHS](https://github.com/charmbracelet/vhs).*
+
 ```console
 $ forge new todo-app -m github.com/you/todo-app
 Created go-cli project "todo-app" in ./todo-app
