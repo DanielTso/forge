@@ -79,8 +79,10 @@ func TestUpgradeChangesOnlyOldMajorPins(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("unexpected result:\n%s\nwant:\n%s", got, want)
 	}
-	if info, _ := os.Stat(p); info.Mode().Perm() != 0o600 {
-		t.Errorf("file mode changed to %v", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if info, _ := os.Stat(p); info.Mode().Perm() != 0o600 {
+			t.Errorf("file mode changed to %v", info.Mode().Perm())
+		}
 	}
 
 	// A second run finds nothing to do.
@@ -545,8 +547,10 @@ func TestUpgradeDockerfiles(t *testing.T) {
 	if got != wantDF {
 		t.Errorf("unexpected Dockerfile:\n%q\nwant:\n%q", got, wantDF)
 	}
-	if info, _ := os.Stat(dfPath); info.Mode().Perm() != 0o600 {
-		t.Errorf("file mode changed to %v", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		if info, _ := os.Stat(dfPath); info.Mode().Perm() != 0o600 {
+			t.Errorf("file mode changed to %v", info.Mode().Perm())
+		}
 	}
 
 	// Idempotent: second plan has 0 changes and same 4 advisories.

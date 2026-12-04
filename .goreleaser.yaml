@@ -4,6 +4,7 @@ version: 2
 before:
   hooks:
     - go mod tidy
+    - sh scripts/completions.sh
 
 builds:
   - id: forge
@@ -28,6 +29,7 @@ archives:
       - LICENSE
       - README.md
       - CHANGELOG.md
+      - completions/*
 
 checksum:
   name_template: checksums.txt
@@ -53,6 +55,10 @@ homebrew_casks:
     license: MIT
     binaries:
       - forge
+    completions:
+      bash: completions/forge.bash
+      zsh: completions/forge.zsh
+      fish: completions/forge.fish
     commit_author:
       name: goreleaserbot
       email: bot@goreleaser.com

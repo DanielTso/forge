@@ -1,0 +1,19 @@
+name: Docker
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: FORGE_DOCKER_TESTS=1 go test -count=1 -v -run TestGeneratedDockerfilesBuildAndRun ./cmd
