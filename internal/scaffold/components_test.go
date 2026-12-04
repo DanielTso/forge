@@ -63,11 +63,36 @@ func TestDetect(t *testing.T) {
 			Detected{Type: "python", Name: "webapp"}},
 		{"rust", map[string]string{"Cargo.toml": "[package]\nname = 'rustname'\n[dependencies]\nname = \"nope\"\n"},
 			Detected{Type: "rust", Name: "rustname"}},
+		{"go.mod directory ignored", map[string]string{"go.mod/": ""}, Detected{Type: "generic"}},
+		{"go cli root main.go", map[string]string{"go.mod": "module github.com/me/my-cli\n", "main.go": "// comment\n/* block */\npackage main\nfunc main() {}\n"},
+			Detected{Type: "go-cli", Name: "my-cli", Module: "github.com/me/my-cli"}},
+		{"go cli root main.go v2 suffix skipped", map[string]string{"go.mod": "module github.com/me/my-cli/v2\n", "main.go": "package main\n"},
+			Detected{Type: "go-cli", Name: "", Module: "github.com/me/my-cli/v2"}},
+		{"go cli root main.go v-prefixed host and name", map[string]string{"go.mod": "module vercel.com/me/vault\n", "main.go": "package main\n"},
+			Detected{Type: "go-cli", Name: "vault", Module: "vercel.com/me/vault"}},
+		{"go cli root main.go invalid module base skipped", map[string]string{"go.mod": "module github.com/me/123bad\n", "main.go": "package main\n"},
+			Detected{Type: "go-cli", Name: "", Module: "github.com/me/123bad"}},
+		{"go lib root main.go non-main package", map[string]string{"go.mod": "module github.com/me/lib\n", "main.go": "package lib\n"},
+			Detected{Type: "go-lib", Name: "", Module: "github.com/me/lib"}},
+		{"java pom with parent", map[string]string{"pom.xml": `<project xmlns="http://maven.apache.org/POM/4.0.0"><parent><artifactId>spring-boot-starter-parent</artifactId></parent><artifactId>orders-api</artifactId></project>`},
+			Detected{Type: "java", Name: "orders-api"}},
+		{"python inline comment", map[string]string{"pyproject.toml": "[project] # metadata\nname = \"pyapp\" # inline comment\n"},
+			Detected{Type: "python", Name: "pyapp"}},
+		{"python hash in quoted name", map[string]string{"pyproject.toml": "[project]\nname = \"py#app\" # comment\n"},
+			Detected{Type: "python", Name: "py#app"}},
+		{"deno.jsonc with comments and trailing comma", map[string]string{"deno.jsonc": "{\n  // line comment\n  /* block comment */\n  \"name\": \"@me/deno-tool\",\n}\n"},
+			Detected{Type: "deno", Name: "deno-tool"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			for n, c := range tt.files {
+				if strings.HasSuffix(n, "/") {
+					if err := os.MkdirAll(filepath.Join(dir, n), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
 				write(t, dir, n, c)
 			}
 			got, err := Detect(dir)

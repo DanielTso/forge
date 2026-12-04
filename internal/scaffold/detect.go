@@ -3,9 +3,11 @@ package scaffold
 import (
 	"bufio"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -25,7 +27,7 @@ func Detect(dir string) (Detected, error) {
 	d := Detected{Type: "generic"}
 
 	switch {
-	case exists(dir, "go.mod"):
+	case fileExists(dir, "go.mod"):
 		mod, goVer, err := readGoMod(filepath.Join(dir, "go.mod"))
 		if err != nil {
 			return d, err
@@ -37,40 +39,45 @@ func Detect(dir string) (Detected, error) {
 			if len(cmds) == 1 {
 				d.Name = cmds[0]
 			}
+		} else if hasRootMainGo(dir) {
+			d.Type = "go-cli"
+			if base := path.Base(d.Module); d.Module != "" && !isMajorVersionSegment(base) && ValidateName(base) == nil {
+				d.Name = base
+			}
 		}
 	// Python comes before the JS/TS runtimes: a Python app with a TypeScript or Deno frontend is a
 	// Python project (and was detected as one before those types existed).
-	case exists(dir, "pyproject.toml"):
+	case fileExists(dir, "pyproject.toml"):
 		d.Type = "python"
 		d.Name = tomlName(filepath.Join(dir, "pyproject.toml"), "project")
-	case exists(dir, "deno.json") || exists(dir, "deno.jsonc"):
+	case fileExists(dir, "deno.json") || fileExists(dir, "deno.jsonc"):
 		d.Type = "deno"
-		// deno.jsonc may hold comments, which the JSON reader declines; the name is then left unset.
 		for _, f := range []string{"deno.json", "deno.jsonc"} {
 			if n := packageJSONName(filepath.Join(dir, f)); n != "" {
 				d.Name = n
 				break
 			}
 		}
-	case exists(dir, "bun.lock") || exists(dir, "bun.lockb") || exists(dir, "bunfig.toml") ||
+	case fileExists(dir, "bun.lock") || fileExists(dir, "bun.lockb") || fileExists(dir, "bunfig.toml") ||
 		usesBun(filepath.Join(dir, "package.json")):
 		d.Type = "bun"
 		d.Name = packageJSONName(filepath.Join(dir, "package.json"))
-	case exists(dir, "pom.xml"):
+	case fileExists(dir, "pom.xml"):
 		d.Type = "java"
-	case exists(dir, "gleam.toml"):
+		d.Name = pomArtifactID(filepath.Join(dir, "pom.xml"))
+	case fileExists(dir, "gleam.toml"):
 		d.Type = "gleam"
 		d.Name = tomlName(filepath.Join(dir, "gleam.toml"), "")
-	case exists(dir, "build.zig"):
+	case fileExists(dir, "build.zig"):
 		d.Type = "zig"
 		d.Name = zonName(filepath.Join(dir, "build.zig.zon"))
-	case exists(dir, "package.json") && exists(dir, "tsconfig.json"):
+	case fileExists(dir, "package.json") && fileExists(dir, "tsconfig.json"):
 		d.Type = "typescript"
 		d.Name = packageJSONName(filepath.Join(dir, "package.json"))
-	case exists(dir, "package.json"):
+	case fileExists(dir, "package.json"):
 		d.Type = "node"
 		d.Name = packageJSONName(filepath.Join(dir, "package.json"))
-	case exists(dir, "Cargo.toml"):
+	case fileExists(dir, "Cargo.toml"):
 		d.Type = "rust"
 		d.Name = tomlName(filepath.Join(dir, "Cargo.toml"), "package")
 	}
@@ -89,7 +96,10 @@ func tomlName(file, section string) string {
 	in := section == "" // "" means the top-level table, before any [section]
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+		line := strings.TrimSpace(stripTOMLComment(sc.Text()))
+		if line == "" {
+			continue
+		}
 		if strings.HasPrefix(line, "[") {
 			in = line == "["+section+"]"
 			continue
@@ -102,6 +112,31 @@ func tomlName(file, section string) string {
 		}
 	}
 	return ""
+}
+
+// stripTOMLComment removes any `# ...` comment outside single- or double-quoted strings.
+func stripTOMLComment(line string) string {
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if quote != 0 {
+			if quote == '"' && c == '\\' && i+1 < len(line) {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			quote = c
+		case '#':
+			return line[:i]
+		}
+	}
+	return line
 }
 
 // zonName returns the package name from a build.zig.zon (`.name = .foo,`), or "".
@@ -150,7 +185,7 @@ func packageJSONName(file string) string {
 	var pkg struct {
 		Name string `json:"name"`
 	}
-	if json.Unmarshal(b, &pkg) != nil {
+	if json.Unmarshal(stripJSONC(b), &pkg) != nil {
 		return ""
 	}
 	// A scoped name ("@me/tool") is not a valid project name; its last part is.
@@ -160,9 +195,165 @@ func packageJSONName(file string) string {
 	return pkg.Name
 }
 
-func exists(dir, name string) bool {
-	_, err := os.Stat(filepath.Join(dir, name))
-	return err == nil
+// stripJSONC strips // line comments, /* ... */ block comments, and trailing commas before } or ]
+// outside quoted JSON strings.
+func stripJSONC(b []byte) []byte {
+	noComments := make([]byte, 0, len(b))
+	inString := false
+	for i := 0; i < len(b); i++ {
+		if inString {
+			noComments = append(noComments, b[i])
+			if b[i] == '\\' && i+1 < len(b) {
+				i++
+				noComments = append(noComments, b[i])
+			} else if b[i] == '"' {
+				inString = false
+			}
+			continue
+		}
+		if b[i] == '"' {
+			inString = true
+			noComments = append(noComments, b[i])
+			continue
+		}
+		if b[i] == '/' && i+1 < len(b) {
+			if b[i+1] == '/' {
+				i += 2
+				for i < len(b) && b[i] != '\n' {
+					i++
+				}
+				if i < len(b) {
+					noComments = append(noComments, '\n')
+				}
+				continue
+			}
+			if b[i+1] == '*' {
+				i += 2
+				for i+1 < len(b) && (b[i] != '*' || b[i+1] != '/') {
+					i++
+				}
+				if i+1 < len(b) {
+					i++
+				} else {
+					i = len(b)
+				}
+				noComments = append(noComments, ' ')
+				continue
+			}
+		}
+		noComments = append(noComments, b[i])
+	}
+
+	out := make([]byte, 0, len(noComments))
+	inString = false
+	for i := 0; i < len(noComments); i++ {
+		if inString {
+			out = append(out, noComments[i])
+			if noComments[i] == '\\' && i+1 < len(noComments) {
+				i++
+				out = append(out, noComments[i])
+			} else if noComments[i] == '"' {
+				inString = false
+			}
+			continue
+		}
+		if noComments[i] == '"' {
+			inString = true
+			out = append(out, noComments[i])
+			continue
+		}
+		if noComments[i] == ',' {
+			j := i + 1
+			for j < len(noComments) && (noComments[j] == ' ' || noComments[j] == '\t' || noComments[j] == '\r' || noComments[j] == '\n') {
+				j++
+			}
+			if j < len(noComments) && (noComments[j] == '}' || noComments[j] == ']') {
+				continue
+			}
+		}
+		out = append(out, noComments[i])
+	}
+	return out
+}
+
+func pomArtifactID(file string) string {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return ""
+	}
+	var pom struct {
+		ArtifactID string `xml:"artifactId"`
+	}
+	if xml.Unmarshal(b, &pom) != nil {
+		return ""
+	}
+	return strings.TrimSpace(pom.ArtifactID)
+}
+
+func fileExists(dir, name string) bool {
+	info, err := os.Stat(filepath.Join(dir, name))
+	return err == nil && !info.IsDir()
+}
+
+// isMajorVersionSegment reports whether s is a Go module major-version path
+// suffix such as "v2" or "v10" (not a regular name like "vault").
+func isMajorVersionSegment(s string) bool {
+	if len(s) < 2 || s[0] != 'v' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// hasRootMainGo reports whether dir/main.go exists and declares `package main`.
+func hasRootMainGo(dir string) bool {
+	if !fileExists(dir, "main.go") {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "main.go"))
+	if err != nil {
+		return false
+	}
+	s := string(b)
+	i := 0
+	for i < len(s) {
+		switch {
+		case s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n':
+			i++
+		case strings.HasPrefix(s[i:], "//"):
+			if nl := strings.IndexByte(s[i:], '\n'); nl >= 0 {
+				i += nl + 1
+			} else {
+				return false
+			}
+		case strings.HasPrefix(s[i:], "/*"):
+			end := strings.Index(s[i+2:], "*/")
+			if end < 0 {
+				return false
+			}
+			i += 2 + end + 2
+		default:
+			rest := s[i:]
+			if !strings.HasPrefix(rest, "package") {
+				return false
+			}
+			rest = rest[len("package"):]
+			if len(rest) == 0 || (rest[0] != ' ' && rest[0] != '\t') {
+				return false
+			}
+			rest = strings.TrimLeft(rest, " \t")
+			if !strings.HasPrefix(rest, "main") {
+				return false
+			}
+			after := rest[len("main"):]
+			return len(after) == 0 || after[0] == ' ' || after[0] == '\t' || after[0] == '\r' || after[0] == '\n' || after[0] == ';' || after[0] == '/'
+		}
+	}
+	return false
 }
 
 // cmdDirs lists the subdirectories of dir/cmd.
