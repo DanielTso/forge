@@ -1,5 +1,3 @@
-JAR := target/<% .NpmName %>-0.1.0.jar
-
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -13,7 +11,9 @@ build: ## Compile, test and package the jar
 .PHONY: run
 run: ## Build (without tests) and run the jar
 	mvn -B -q package -DskipTests
-	java -jar $(JAR)
+	jar=$$(find target -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name 'original-*' | head -n 1); \
+	test -s "$$jar" || { echo "no runnable jar found in target/" >&2; exit 1; }; \
+	java -jar "$$jar"
 
 .PHONY: test
 test: ## Run tests

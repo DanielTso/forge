@@ -45,6 +45,20 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 			if out, err := run(t, "add", "dockerfile"); err != nil {
 				t.Fatalf("%v\n%s", err, out)
 			}
+			if tc.typ == "java" {
+				pomPath := filepath.Join(dir, "pom.xml")
+				pom, err := os.ReadFile(pomPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				updated := strings.Replace(string(pom), "<version>0.1.0</version>", "<version>0.2.0</version>", 1)
+				if updated == string(pom) {
+					t.Fatalf("pom.xml did not contain <version>0.1.0</version>")
+				}
+				if err := os.WriteFile(pomPath, []byte(updated), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
 
 			image := "forge-test/" + name
 			build := exec.Command("docker", "build", "-q", "-t", image,

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -151,7 +152,25 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		if _, err := exec.LookPath("mvn"); err != nil {
 			missingTool(t, "maven (mvn) not installed")
 		}
-		sh(t, gen(t, "java"), "mvn", "-B", "-q", "verify") // downloads JUnit and plugins from Maven Central
+		dir := gen(t, "java")
+		pomPath := filepath.Join(dir, "pom.xml")
+		pom, err := os.ReadFile(pomPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		updated := strings.Replace(string(pom), "<version>0.1.0</version>", "<version>0.2.0</version>", 1)
+		if updated == string(pom) {
+			t.Fatalf("pom.xml did not contain <version>0.1.0</version>")
+		}
+		if err := os.WriteFile(pomPath, []byte(updated), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sh(t, dir, "mvn", "-B", "-q", "verify") // downloads JUnit and plugins from Maven Central
+		if _, err := exec.LookPath("make"); err == nil {
+			sh(t, dir, "make", "run")
+		} else {
+			t.Log("make not installed; skipped make run check")
+		}
 	})
 	t.Run("bun", func(t *testing.T) {
 		if _, err := exec.LookPath("bun"); err != nil {

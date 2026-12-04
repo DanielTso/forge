@@ -403,3 +403,59 @@ func TestWriteIsAtomicOnConflict(t *testing.T) {
 		t.Errorf("nothing else should have been written, found %d entries", len(entries))
 	}
 }
+
+func TestGoDockerfileExposeAndGoSum(t *testing.T) {
+	c, err := LookupComponent("dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cliFiles, err := RenderComponent(newOpts(t, "go-cli"), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cliDF := string(paths(cliFiles)["Dockerfile"].Content)
+	if !strings.Contains(cliDF, "COPY go.mod go.sum* ./") {
+		t.Errorf("go-cli Dockerfile missing go.sum* copy:\n%s", cliDF)
+	}
+	if strings.Contains(cliDF, "EXPOSE 8080") {
+		t.Errorf("go-cli Dockerfile should not contain EXPOSE 8080:\n%s", cliDF)
+	}
+	if strings.Contains(cliDF, "\n\nENTRYPOINT") {
+		t.Errorf("go-cli Dockerfile should not have extra blank line before ENTRYPOINT:\n%s", cliDF)
+	}
+
+	svcFiles, err := RenderComponent(newOpts(t, "go-service"), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svcDF := string(paths(svcFiles)["Dockerfile"].Content)
+	if !strings.Contains(svcDF, "COPY go.mod go.sum* ./") {
+		t.Errorf("go-service Dockerfile missing go.sum* copy:\n%s", svcDF)
+	}
+	if !strings.Contains(svcDF, "EXPOSE 8080") {
+		t.Errorf("go-service Dockerfile should contain EXPOSE 8080:\n%s", svcDF)
+	}
+}
+
+func TestEditorconfigLanguageIndent(t *testing.T) {
+	files, err := Render(newOpts(t, "generic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ec := string(paths(files)[".editorconfig"].Content)
+	idx := strings.Index(ec, "indent_size = 4")
+	if idx == -1 {
+		t.Fatalf(".editorconfig missing indent_size = 4:\n%s", ec)
+	}
+	headerStart := strings.LastIndex(ec[:idx], "[")
+	if headerStart == -1 {
+		t.Fatalf(".editorconfig has indent_size = 4 without section header:\n%s", ec)
+	}
+	section := ec[headerStart : idx+len("indent_size = 4")]
+	for _, ext := range []string{"py", "rs", "java", "zig"} {
+		if !strings.Contains(section, ext) {
+			t.Errorf(".editorconfig 4-space rule missing %q:\n%s", ext, section)
+		}
+	}
+}

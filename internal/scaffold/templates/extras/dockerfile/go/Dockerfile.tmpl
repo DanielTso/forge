@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM golang:<% .GoVersion %> AS build
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
 # Version info for binaries that define main.version / main.commit (ignored otherwise).
@@ -12,5 +12,7 @@ RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=${VERSION} -X main.co
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/<% .Name %> /<% .Name %>
+<%- if eq .Type "go-service" %>
 EXPOSE 8080
+<%- end %>
 ENTRYPOINT ["/<% .Name %>"]
