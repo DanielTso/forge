@@ -27,8 +27,9 @@ func newAddCmd() *cobra.Command {
 		Use:   "add [component...]",
 		Short: "Add standard pieces (CI, Dockerfile, ...) to an existing project",
 		Long: `Add individual components to the project in the current directory. The project
-type is detected from its files (go.mod, pyproject.toml, package.json, Cargo.toml)
-unless --type is given, so each component is tailored to the language.
+type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
+bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig) unless --type
+is given, so each component is tailored to the language.
 
 Existing files are never overwritten unless --force is passed; if any would be,
 nothing is written. Run "forge add" with no arguments to list the components.`,
@@ -127,6 +128,9 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 	f.BoolVar(&dryRun, "dry-run", false, "print what would be added without writing anything")
 	_ = cmd.RegisterFlagCompletionFunc("type", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return scaffold.TypeIDs(), cobra.ShellCompDirectiveNoFileComp
+	})
+	_ = cmd.RegisterFlagCompletionFunc("license", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+		return append(scaffold.Licenses(), "none"), cobra.ShellCompDirectiveNoFileComp
 	})
 	return cmd
 }

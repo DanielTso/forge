@@ -6,8 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/DanielTso/forge/internal/scaffold"
 )
 
 func run(t *testing.T, args ...string) (string, error) {
@@ -473,5 +476,104 @@ func TestUpgradeCommand(t *testing.T) {
 	out, _ = run(t, "upgrade")
 	if !strings.Contains(out, "up to date") {
 		t.Errorf("second run should report up to date:\n%s", out)
+	}
+}
+
+func TestInteractiveJavaAsksModuleAndSetsPackage(t *testing.T) {
+	javaIdx := ""
+	for i, pt := range scaffold.Types() {
+		if pt.ID == "java" {
+			javaIdx = strconv.Itoa(i + 1)
+			break
+		}
+	}
+	if javaIdx == "" {
+		t.Fatal("java type not found in scaffold.Types()")
+	}
+
+	dir := t.TempDir()
+	// name, type (java), description, module, author, license
+	in := "hello-java\n" + javaIdx + "\n\ngithub.com/octocat/hello-java\n\n\n"
+	out, err := runWithInput(t, in, "new", "-i", "-o", dir, "--no-git")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	proj := filepath.Join(dir, "hello-java")
+	pom, err := os.ReadFile(filepath.Join(proj, "pom.xml"))
+	if err != nil {
+		t.Fatalf("read pom.xml: %v", err)
+	}
+	if !strings.Contains(string(pom), "<groupId>io.github.octocat</groupId>") {
+		t.Errorf("pom.xml missing expected groupId:\n%s", pom)
+	}
+	appJava := filepath.Join(proj, "src/main/java/io/github/octocat/hellojava/App.java")
+	if _, err := os.Stat(appJava); err != nil {
+		t.Errorf("expected %s: %v", appJava, err)
+	}
+}
+
+func TestChooseTypeAlignment(t *testing.T) {
+	types := scaffold.Types()
+	if len(types) < 10 {
+		t.Fatalf("expected at least 10 types, got %d", len(types))
+	}
+
+	dir := t.TempDir()
+	out, err := runWithInput(t, "align-app\n1\n\n\n\n\n", "new", "-i", "-o", dir, "--no-git")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	if !strings.Contains(out, "\n  1) go-cli      ") {
+		t.Errorf("expected padded 1st entry:\n%s", out)
+	}
+	if !strings.Contains(out, "\n 10) zig         ") {
+		t.Errorf("expected padded 10th entry:\n%s", out)
+	}
+
+	var line1, line10 string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, " 1) "+types[0].ID) {
+			line1 = line
+		}
+		if strings.Contains(line, "10) "+types[9].ID) {
+			line10 = line
+		}
+	}
+	if line1 == "" || line10 == "" {
+		t.Fatalf("missing type lines: line1=%q line10=%q", line1, line10)
+	}
+	if strings.Index(line1, types[0].ID) != strings.Index(line10, types[9].ID) {
+		t.Errorf("type names misaligned: %q vs %q", line1, line10)
+	}
+	if strings.Index(line1, types[0].Description) != strings.Index(line10, types[9].Description) {
+		t.Errorf("descriptions misaligned: %q vs %q", line1, line10)
+	}
+}
+
+func TestNextStepsQuotesPathsWithSpaces(t *testing.T) {
+	tmp := t.TempDir()
+	t.Chdir(tmp)
+	outDir := filepath.Join(tmp, "my projects")
+
+	out, err := run(t, "new", "app", "-o", outDir, "--no-git")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, `cd "my projects/app"`) {
+		t.Errorf("expected quoted cd command in output:\n%s", out)
+	}
+}
+
+func TestAddLicenseFlagCompletion(t *testing.T) {
+	out, err := run(t, "__complete", "add", "--license", "")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, want := range []string{"MIT", "Apache-2.0", "BSD-3-Clause", "none"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("completion output missing %q:\n%s", want, out)
+		}
 	}
 }

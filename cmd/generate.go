@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -131,13 +132,20 @@ func printFiles(w io.Writer, files []scaffold.File) {
 func printNextSteps(w io.Writer, opts scaffold.Options, dir string) {
 	fmt.Fprintln(w, "\nNext steps:")
 	if rel, err := filepath.Rel(mustGetwd(), dir); err == nil && rel != "." {
-		fmt.Fprintf(w, "  cd %s\n", rel)
+		fmt.Fprintf(w, "  cd %s\n", quoteShellArg(rel))
 	}
 	if pt, err := scaffold.Lookup(opts.Type); err == nil {
 		for _, step := range pt.NextSteps {
 			fmt.Fprintf(w, "  %s\n", step)
 		}
 	}
+}
+
+func quoteShellArg(s string) string {
+	if strings.ContainsAny(s, " \t\"'\\$`()") {
+		return strconv.Quote(s)
+	}
+	return s
 }
 
 func mustGetwd() string {

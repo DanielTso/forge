@@ -100,7 +100,7 @@ func (p *prompter) chooseType(def string) (string, error) {
 	fmt.Fprintln(p.w, "Project type:")
 	defIdx := "1"
 	for i, t := range types {
-		fmt.Fprintf(p.w, "  %d) %-11s %s\n", i+1, t.ID, t.Description)
+		fmt.Fprintf(p.w, " %2d) %-11s %s\n", i+1, t.ID, t.Description)
 		if t.ID == def {
 			defIdx = strconv.Itoa(i + 1)
 		}
@@ -152,12 +152,16 @@ func promptProject(cmd *cobra.Command, g *generateFlags, name string) (string, e
 	if err != nil {
 		return "", err
 	}
-	if pt.Lang == "go" && !changed("module") {
+	if (pt.Lang == "go" || pt.Lang == "java") && !changed("module") {
+		label := "Go module path"
+		if pt.Lang == "java" {
+			label = "Java module path (e.g. github.com/you/" + name + ")"
+		}
 		def := g.module
 		if def == "" {
 			def = name
 		}
-		if g.module, err = p.ask("Go module path", def, nil); err != nil {
+		if g.module, err = p.ask(label, def, nil); err != nil {
 			return "", err
 		}
 	}
