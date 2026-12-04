@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -458,4 +459,74 @@ func TestEditorconfigLanguageIndent(t *testing.T) {
 			t.Errorf(".editorconfig 4-space rule missing %q:\n%s", ext, section)
 		}
 	}
+}
+
+func TestRenderUnnormalizedInvalidLicenseReturnsError(t *testing.T) {
+	for _, lic := range []string{"WTFPL", ""} {
+		_, err := Render(Options{Name: "app", Type: "generic", License: lic})
+		if err == nil {
+			t.Errorf("Render with unnormalized invalid license %q = nil, want error", lic)
+		}
+	}
+}
+
+func TestWriteForceRejectsSymlinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks require elevated privileges on windows")
+	}
+
+	files, err := Render(newOpts(t, "generic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("symlinked target file", func(t *testing.T) {
+		outside := filepath.Join(t.TempDir(), "outside.txt")
+		if err := os.WriteFile(outside, []byte("keep"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if err := os.Symlink(outside, filepath.Join(dir, "README.md")); err != nil {
+			t.Fatal(err)
+		}
+		if err := Write(dir, files, true); err == nil {
+			t.Fatal("Write(..., true) succeeded through symlinked target, want error")
+		}
+		got, err := os.ReadFile(outside)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != "keep" {
+			t.Fatalf("outside file modified: got %q, want %q", got, "keep")
+		}
+	})
+
+	t.Run("symlinked parent directory", func(t *testing.T) {
+		outsideDir := t.TempDir()
+		outsideDoc := filepath.Join(outsideDir, "README.md")
+		if err := os.WriteFile(outsideDoc, []byte("keep"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if err := os.Symlink(outsideDir, filepath.Join(dir, "docs")); err != nil {
+			t.Fatal(err)
+		}
+		if err := Write(dir, files, true); err == nil {
+			t.Fatal("Write(..., true) succeeded through symlinked directory, want error")
+		}
+		got, err := os.ReadFile(outsideDoc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != "keep" {
+			t.Fatalf("outside file modified: got %q, want %q", got, "keep")
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 {
+			t.Errorf("Write wrote %d entries before failing pre-validation, want only the symlink", len(entries))
+		}
+	})
 }

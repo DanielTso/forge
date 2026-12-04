@@ -270,7 +270,14 @@ func Render(opts Options) ([]File, error) {
 	}
 
 	if opts.License != "none" {
-		content, err := renderTemplate("license", mustRead(path.Join("templates", "licenses", opts.License+".tmpl")), opts)
+		src, err := fs.ReadFile(templateFS, path.Join("templates", "licenses", opts.License+".tmpl"))
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("unknown license %q (available: %s, none)", opts.License, strings.Join(Licenses(), ", "))
+			}
+			return nil, err
+		}
+		content, err := renderTemplate("license", src, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -347,14 +354,6 @@ func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func mustRead(p string) []byte {
-	b, err := fs.ReadFile(templateFS, p)
-	if err != nil {
-		panic(err) // embedded files are verified by tests
-	}
-	return b
-}
-
 // Conflicts returns the paths in files that already exist under dir.
 func Conflicts(dir string, files []File) ([]string, error) {
 	var conflicts []string
@@ -371,6 +370,68 @@ func Conflicts(dir string, files []File) ([]string, error) {
 	return conflicts, nil
 }
 
+// rejectSymlinksUnder rejects any symlink along the path segments of rel under dir.
+func rejectSymlinksUnder(dir, rel string) error {
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == "." || clean == "" || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("invalid relative path %q", rel)
+	}
+	cur := dir
+	for _, seg := range strings.Split(clean, string(filepath.Separator)) {
+		if seg == "" || seg == "." {
+			continue
+		}
+		cur = filepath.Join(cur, seg)
+		info, err := os.Lstat(cur)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing to write through symlink %q", cur)
+		}
+	}
+	return nil
+}
+
+// writeFileAtomic writes content to dir/rel via a temp file in the target directory and rename.
+func writeFileAtomic(dir, rel string, content []byte, mode fs.FileMode) error {
+	if err := rejectSymlinksUnder(dir, rel); err != nil {
+		return err
+	}
+	target := filepath.Join(dir, filepath.FromSlash(rel))
+	parent := filepath.Dir(target)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(parent, ".forge-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(content); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, target); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
+}
+
 // Write writes files beneath dir, creating directories as needed. Existing files are
 // never overwritten unless force is true; otherwise Write fails before touching anything.
 func Write(dir string, files []File, force bool) error {
@@ -384,15 +445,16 @@ func Write(dir string, files []File, force bool) error {
 		}
 	}
 	for _, f := range files {
-		target := filepath.Join(dir, filepath.FromSlash(f.Path))
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		if err := rejectSymlinksUnder(dir, f.Path); err != nil {
 			return err
 		}
-		if err := os.WriteFile(target, f.Content, f.Mode); err != nil {
-			return err
+	}
+	for _, f := range files {
+		mode := f.Mode
+		if mode == 0 {
+			mode = 0o644
 		}
-		// WriteFile doesn't change the mode of an existing file.
-		if err := os.Chmod(target, f.Mode); err != nil {
+		if err := writeFileAtomic(dir, f.Path, f.Content, mode); err != nil {
 			return err
 		}
 	}

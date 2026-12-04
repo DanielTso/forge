@@ -258,13 +258,25 @@ func ApplyUpgrade(dir string, plan UpgradePlan) error {
 		files = append(files, f)
 	}
 	sort.Strings(files)
+
+	modes := make(map[string]fs.FileMode, len(files))
 	for _, f := range files {
-		target := filepath.Join(dir, filepath.FromSlash(f))
-		info, err := os.Stat(target)
-		if err != nil {
+		if err := rejectSymlinksUnder(dir, f); err != nil {
 			return err
 		}
-		if err := os.WriteFile(target, plan.Updated[f], info.Mode().Perm()); err != nil {
+		mode := fs.FileMode(0o644)
+		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(f)))
+		if err != nil {
+			if !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		} else if p := info.Mode().Perm(); p != 0 {
+			mode = p
+		}
+		modes[f] = mode
+	}
+	for _, f := range files {
+		if err := writeFileAtomic(dir, f, plan.Updated[f], modes[f]); err != nil {
 			return fmt.Errorf("writing %s: %w", f, err)
 		}
 	}
