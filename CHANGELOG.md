@@ -6,6 +6,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
+### Added
+
+- `forge upgrade` now upgrades and advises on `Dockerfile` `FROM` base images (`golang`, `denoland/deno`, and `oven/bun` bumped within the same major version; `python`, `node`, `eclipse-temurin`, and `maven` reported as advisories; `@sha256:` digests, `:latest`, and mismatched suffixes left untouched).
+- `forge upgrade` now tracks workflow tool versions for Go (`setup-go`), Node (`setup-node`), Python (`setup-python`), Deno (`setup-deno`), and Bun (`setup-bun`) in addition to Gleam, Zig, Erlang/OTP, and Java.
+- `TestTemplateAndCIVersionsInSync` locks `.github/workflows/ci.yml` action pins and runtime versions against the embedded templates.
+
+### Changed
+
+- Interactive `forge new` / `forge init` now prompts for the module path on `java` projects (so Maven `groupId` can be derived interactively) and aligns type menu rows 10–13.
+- `forge add` now registers shell completion for `--license` and documents all detected manifest files.
+- `Next steps` `cd` hints quote paths containing spaces or shell metacharacters safely across POSIX and Windows.
+- `Write` and `ApplyUpgrade` now write files atomically via temp files and refuse to write through symlinks.
+
+### Fixed
+
+- Go `Dockerfile` now copies `go.sum*` before `go mod download` and only emits `EXPOSE 8080` for `go-service` (not `go-cli`).
+- Java `Dockerfile` and `Makefile` resolve the built JAR dynamically instead of hardcoding `-0.1.0.jar`.
+- `.editorconfig` now sets `indent_size = 4` for `*.py`, `*.rs`, `*.java`, and `*.zig`.
+- `Render` returns an error instead of panicking on an unnormalized invalid license.
+- `Detect` ignores directories named like manifests (e.g. `go.mod/`), detects root `main.go` Go CLIs, parses `<artifactId>` from `pom.xml`, strips inline `#` comments in TOML, and strips comments/trailing commas in `deno.jsonc`.
+- `forge upgrade` preserves step scope across nested YAML lists under `with:`, checks tool versions on SHA-pinned actions, and no longer suggests `forge add ci` on `generic` projects.
+
 ## [0.4.1] - 2026-11-30
 
 ### Changed
@@ -114,7 +138,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/DanielTso/forge/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/DanielTso/forge/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/DanielTso/forge/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DanielTso/forge/compare/v0.2.1...v0.3.0
