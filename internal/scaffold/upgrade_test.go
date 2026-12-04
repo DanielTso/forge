@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -122,15 +123,29 @@ func TestUpgradeSuggestions(t *testing.T) {
 }
 
 func TestFreshProjectsAreAlreadyCurrent(t *testing.T) {
-	// Every project forge generates today must need no upgrade.
+	dfComp, err := LookupComponent("dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every project forge generates today (including optional Dockerfile) must need no upgrade.
 	for _, pt := range Types() {
 		dir := t.TempDir()
-		files, err := Render(newOpts(t, pt.ID))
+		opts := newOpts(t, pt.ID)
+		files, err := Render(opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := Write(dir, files, false); err != nil {
 			t.Fatal(err)
+		}
+		if !slices.Contains(dfComp.ExcludeTypes, pt.ID) {
+			dfFiles, err := RenderComponent(opts, dfComp)
+			if err != nil {
+				t.Fatalf("%s: RenderComponent(dockerfile): %v", pt.ID, err)
+			}
+			if err := Write(dir, dfFiles, true); err != nil {
+				t.Fatal(err)
+			}
 		}
 		plan, err := PlanUpgrade(dir)
 		if err != nil {
@@ -425,5 +440,124 @@ func TestUpgradeWorkflowAllToolchains(t *testing.T) {
 		if !strings.Contains(got, wantLine) {
 			t.Errorf("updated workflow missing %q:\n%s", wantLine, got)
 		}
+	}
+}
+
+func TestImagePinsFromTemplates(t *testing.T) {
+	pins, err := ImagePins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ImagePin{
+		{Image: "denoland/deno", Version: "2.9.8", Suffix: ""},
+		{Image: "eclipse-temurin", Version: "25", Suffix: "-jre"},
+		{Image: "golang", Version: DefaultGoVersion(), Suffix: ""},
+		{Image: "maven", Version: "25", Suffix: ""},
+		{Image: "node", Version: "24", Suffix: "-slim"},
+		{Image: "oven/bun", Version: "1.4.4", Suffix: ""},
+		{Image: "python", Version: "3.13", Suffix: "-slim"},
+	}
+	if len(pins) != len(want) {
+		t.Fatalf("ImagePins() returned %d pins: %+v, want %d: %+v", len(pins), pins, len(want), want)
+	}
+	for i := range want {
+		if pins[i] != want[i] {
+			t.Errorf("ImagePins()[%d] = %+v, want %+v", i, pins[i], want[i])
+		}
+	}
+}
+
+func TestUpgradeDockerfiles(t *testing.T) {
+	dir := t.TempDir()
+	df := strings.Join([]string{
+		"# syntax=docker/dockerfile:1",
+		"FROM --platform=$BUILDPLATFORM golang:1.22 AS build # go builder",
+		"FROM denoland/deno:2.1.0",
+		"FROM oven/bun:1.1.0 AS runtime",
+		"FROM python:3.11-slim",
+		"FROM node:20-slim",
+		"FROM eclipse-temurin:21-jre",
+		"FROM maven:3-eclipse-temurin-21 AS java-build",
+		// Must be ignored:
+		"FROM golang:1.22@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		"FROM denoland/deno:latest",
+		"FROM python:3.11-alpine",
+		"FROM rust:1 AS rust-build",
+		"FROM golang:1.99",
+		"FROM node:99-slim",
+		"FROM maven:3-eclipse-temurin-99",
+		"FROM golang:1",
+		"",
+	}, "\r\n")
+
+	dfPath := filepath.Join(dir, "Dockerfile")
+	if err := os.WriteFile(dfPath, []byte(df), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Dockerfiles != 1 {
+		t.Fatalf("plan.Dockerfiles = %d, want 1", plan.Dockerfiles)
+	}
+	if len(plan.Changes) != 3 {
+		t.Fatalf("want 3 changes (golang, deno, bun), got %+v", plan.Changes)
+	}
+	wantChanges := []ActionChange{
+		{File: "Dockerfile", Line: 2, Action: "golang", From: "1.22", To: DefaultGoVersion()},
+		{File: "Dockerfile", Line: 3, Action: "denoland/deno", From: "2.1.0", To: "2.9.8"},
+		{File: "Dockerfile", Line: 4, Action: "oven/bun", From: "1.1.0", To: "1.4.4"},
+	}
+	for i, w := range wantChanges {
+		if plan.Changes[i] != w {
+			t.Errorf("change[%d] = %+v, want %+v", i, plan.Changes[i], w)
+		}
+	}
+
+	if len(plan.Advisories) != 4 {
+		t.Fatalf("want 4 advisories (python, node, eclipse-temurin, maven), got %q", plan.Advisories)
+	}
+	wantAdvisories := []string{
+		"Dockerfile:5  python 3.11-slim -> 3.13-slim",
+		"Dockerfile:6  node 20-slim -> 24-slim",
+		"Dockerfile:7  eclipse-temurin 21-jre -> 25-jre",
+		"Dockerfile:8  maven 3-eclipse-temurin-21 -> 3-eclipse-temurin-25",
+	}
+	for i, sub := range wantAdvisories {
+		if !strings.Contains(plan.Advisories[i], sub) {
+			t.Errorf("advisory[%d] = %q, want substring %q", i, plan.Advisories[i], sub)
+		}
+	}
+
+	if err := ApplyUpgrade(dir, plan); err != nil {
+		t.Fatal(err)
+	}
+	gotBytes, err := os.ReadFile(dfPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(gotBytes)
+	wantDF := strings.Replace(df, "golang:1.22 AS build # go builder", "golang:"+DefaultGoVersion()+" AS build # go builder", 1)
+	wantDF = strings.Replace(wantDF, "denoland/deno:2.1.0", "denoland/deno:2.9.8", 1)
+	wantDF = strings.Replace(wantDF, "oven/bun:1.1.0 AS runtime", "oven/bun:1.4.4 AS runtime", 1)
+	if got != wantDF {
+		t.Errorf("unexpected Dockerfile:\n%q\nwant:\n%q", got, wantDF)
+	}
+	if info, _ := os.Stat(dfPath); info.Mode().Perm() != 0o600 {
+		t.Errorf("file mode changed to %v", info.Mode().Perm())
+	}
+
+	// Idempotent: second plan has 0 changes and same 4 advisories.
+	again, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again.Changes) != 0 {
+		t.Errorf("not idempotent: %+v", again.Changes)
+	}
+	if len(again.Advisories) != 4 {
+		t.Errorf("second plan advisories = %d, want 4", len(again.Advisories))
 	}
 }

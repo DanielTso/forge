@@ -62,18 +62,21 @@ type ActionChange struct {
 // UpgradePlan is everything `forge upgrade` would do in a project.
 type UpgradePlan struct {
 	Changes []ActionChange
-	// Updated maps each workflow file that changes to its new content.
+	// Updated maps each file that changes to its new content.
 	Updated map[string][]byte
 	// Workflows is how many workflow files were inspected.
 	Workflows int
+	// Dockerfiles is how many Dockerfiles were inspected (0 or 1).
+	Dockerfiles int
 	// Suggestions name components the project lacks, e.g. "dependabot".
 	Suggestions []string
-	// Advisories describe newer tool versions that upgrade reports but does not apply.
+	// Advisories describe newer tool or base image versions that upgrade reports but does not apply.
 	Advisories []string
 }
 
-// PlanUpgrade inspects the workflows under dir/.github/workflows and works out which action pins
-// are older than forge's templates. It reads only; ApplyUpgrade writes.
+// PlanUpgrade inspects the workflows under dir/.github/workflows and any Dockerfile at the
+// project root, working out which action, tool, or base image pins are older than forge's
+// templates. It reads only; ApplyUpgrade writes.
 func PlanUpgrade(dir string) (UpgradePlan, error) {
 	plan := UpgradePlan{Updated: map[string][]byte{}}
 	pins, err := ActionPins()
@@ -81,6 +84,10 @@ func PlanUpgrade(dir string) (UpgradePlan, error) {
 		return plan, err
 	}
 	tools, err := ToolPins()
+	if err != nil {
+		return plan, err
+	}
+	imagePins, err := ImagePins()
 	if err != nil {
 		return plan, err
 	}
@@ -107,6 +114,23 @@ func PlanUpgrade(dir string) (UpgradePlan, error) {
 			plan.Changes = append(plan.Changes, changes...)
 			plan.Updated[rel] = out
 		}
+	}
+
+	dfPath := filepath.Join(dir, "Dockerfile")
+	if info, err := os.Stat(dfPath); err == nil && !info.IsDir() {
+		plan.Dockerfiles++
+		src, err := os.ReadFile(dfPath)
+		if err != nil {
+			return plan, err
+		}
+		out, changes, advice := upgradeDockerfile("Dockerfile", src, imagePins)
+		plan.Advisories = append(plan.Advisories, advice...)
+		if len(changes) > 0 {
+			plan.Changes = append(plan.Changes, changes...)
+			plan.Updated["Dockerfile"] = out
+		}
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return plan, err
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, ".github", "dependabot.yml")); errors.Is(err, fs.ErrNotExist) {
@@ -144,13 +168,112 @@ var toolKeys = map[string]map[string]toolPolicy{
 }
 
 var (
-	stepStartRe    = regexp.MustCompile(`^\s*-\s`)
-	anyUsesRe      = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
-	withKeyRe      = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)(["']?)(\s*(?:#.*)?)$`)
-	matrixKeyRe    = regexp.MustCompile(`^\s+(node-version|python-version):\s*\[([^\]]+)\]`)
-	versionTokenRe = regexp.MustCompile(`\d+(?:\.\d+)*`)
-	dockerFromRe   = regexp.MustCompile(`(?m)^FROM\s+([^\s:]+):(\d+(?:\.\d+)*)`)
+	stepStartRe      = regexp.MustCompile(`^\s*-\s`)
+	anyUsesRe        = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
+	withKeyRe        = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)(["']?)(\s*(?:#.*)?)$`)
+	matrixKeyRe      = regexp.MustCompile(`^\s+(node-version|python-version):\s*\[([^\]]+)\]`)
+	versionTokenRe   = regexp.MustCompile(`\d+(?:\.\d+)*`)
+	dockerFromRe     = regexp.MustCompile(`(?m)^FROM\s+([^\s:]+):(\d+(?:\.\d+)*)`)
+	dockerFromLineRe = regexp.MustCompile(`^(\s*(?i:FROM)\s+(?:--[A-Za-z0-9_-]+=\S+\s+)*)([^\s#]+)(.*)$`)
+	numericVersionRe = regexp.MustCompile(`^\d+(?:\.\d+)*$`)
+	mavenTagRe       = regexp.MustCompile(`^(\d+(?:\.\d+)*)-eclipse-temurin-(\d+)$`)
 )
+
+// ImagePin is the base image version forge's Dockerfile templates pin to.
+type ImagePin struct {
+	Image   string // e.g. "golang", "python", "maven"
+	Version string // e.g. "1.27", "3.13", "25"
+	Suffix  string // e.g. "", "-slim", "-jre"
+}
+
+type imagePolicy struct {
+	policy toolPolicy
+	suffix string
+	maven  bool
+}
+
+var imagePolicies = map[string]imagePolicy{
+	"golang":          {policy: toolBump, suffix: ""},
+	"denoland/deno":   {policy: toolBump, suffix: ""},
+	"oven/bun":        {policy: toolBump, suffix: ""},
+	"python":          {policy: toolAdvise, suffix: "-slim"},
+	"node":            {policy: toolAdvise, suffix: "-slim"},
+	"eclipse-temurin": {policy: toolAdvise, suffix: "-jre"},
+	"maven":           {policy: toolAdvise, maven: true},
+}
+
+func parseImageTag(pol imagePolicy, tag string) (ver, mavenPrefix string, ok bool) {
+	if pol.maven {
+		m := mavenTagRe.FindStringSubmatch(tag)
+		if m == nil {
+			return "", "", false
+		}
+		return m[2], m[1] + "-eclipse-temurin-", true
+	}
+	if pol.suffix != "" && !strings.HasSuffix(tag, pol.suffix) {
+		return "", "", false
+	}
+	ver = strings.TrimSuffix(tag, pol.suffix)
+	if !numericVersionRe.MatchString(ver) {
+		return "", "", false
+	}
+	return ver, "", true
+}
+
+// ImagePins returns a deterministically sorted slice of tracked Dockerfile base image pins
+// parsed from forge's Dockerfile templates.
+func ImagePins() ([]ImagePin, error) {
+	byImage := map[string]ImagePin{}
+	err := fs.WalkDir(templateFS, "templates/extras/dockerfile", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, "/Dockerfile.tmpl") {
+			return err
+		}
+		b, err := fs.ReadFile(templateFS, p)
+		if err != nil {
+			return err
+		}
+		text := strings.ReplaceAll(string(b), "<% .GoVersion %>", DefaultGoVersion())
+		for _, line := range strings.Split(text, "\n") {
+			m := dockerFromLineRe.FindStringSubmatch(line)
+			if m == nil {
+				continue
+			}
+			ref := m[2]
+			if strings.Contains(ref, "@") {
+				continue
+			}
+			image, tag, ok := strings.Cut(ref, ":")
+			if !ok {
+				continue
+			}
+			pol, ok := imagePolicies[image]
+			if !ok {
+				continue
+			}
+			ver, _, ok := parseImageTag(pol, tag)
+			if !ok {
+				continue
+			}
+			if cur, exists := byImage[image]; !exists || compareVersions(ver, cur.Version) > 0 {
+				byImage[image] = ImagePin{Image: image, Version: ver, Suffix: pol.suffix}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	images := make([]string, 0, len(byImage))
+	for img := range byImage {
+		images = append(images, img)
+	}
+	sort.Strings(images)
+	out := make([]ImagePin, 0, len(images))
+	for _, img := range images {
+		out = append(out, byImage[img])
+	}
+	return out, nil
+}
 
 var matrixToolActions = map[string]string{
 	"node-version":   "actions/setup-node",
@@ -343,6 +466,72 @@ func upgradeWorkflow(rel string, src []byte, pins map[string]ActionPin, tools ma
 			continue
 		}
 		advice = append(advice, fmt.Sprintf("%s:%d  %s %s -> %s is available; update it by hand (it can need code changes)", rel, i+1, label, m[5], want))
+	}
+	if !modified {
+		return src, nil, advice
+	}
+	return []byte(strings.Join(lines, "\n")), changes, advice
+}
+
+// upgradeDockerfile rewrites compatible base image pins in a Dockerfile, preserving flags,
+// stage aliases, comments, and line endings. Incompatible or advisory images are reported
+// without modifying the file.
+func upgradeDockerfile(rel string, src []byte, pins []ImagePin) ([]byte, []ActionChange, []string) {
+	pinByImage := make(map[string]ImagePin, len(pins))
+	for _, p := range pins {
+		pinByImage[p.Image] = p
+	}
+
+	var (
+		changes  []ActionChange
+		advice   []string
+		lines    = strings.Split(string(src), "\n")
+		modified bool
+	)
+	for i, line := range lines {
+		m := dockerFromLineRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		ref := m[2]
+		if strings.Contains(ref, "@") {
+			continue
+		}
+		image, tag, ok := strings.Cut(ref, ":")
+		if !ok {
+			continue
+		}
+		pol, ok := imagePolicies[image]
+		if !ok {
+			continue
+		}
+		pin, ok := pinByImage[image]
+		if !ok || pin.Version == "" {
+			continue
+		}
+		ver, mavenPrefix, ok := parseImageTag(pol, tag)
+		if !ok {
+			continue
+		}
+		// Never touch single-major floating tags (e.g. golang:1) when the template pins a minor/patch.
+		if !strings.Contains(ver, ".") && strings.Contains(pin.Version, ".") && ver == strings.SplitN(pin.Version, ".", 2)[0] {
+			continue
+		}
+		if compareVersions(ver, pin.Version) >= 0 {
+			continue
+		}
+		if pol.policy == toolBump && strings.SplitN(ver, ".", 2)[0] == strings.SplitN(pin.Version, ".", 2)[0] {
+			newTag := pin.Version + pin.Suffix
+			changes = append(changes, ActionChange{File: rel, Line: i + 1, Action: image, From: tag, To: newTag})
+			lines[i] = m[1] + image + ":" + newTag + m[3]
+			modified = true
+			continue
+		}
+		wantTag := pin.Version + pin.Suffix
+		if pol.maven {
+			wantTag = mavenPrefix + pin.Version
+		}
+		advice = append(advice, fmt.Sprintf("%s:%d  %s %s -> %s is available; update it by hand (it can need code changes)", rel, i+1, image, tag, wantTag))
 	}
 	if !modified {
 		return src, nil, advice

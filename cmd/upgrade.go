@@ -15,16 +15,17 @@ func newUpgradeCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "upgrade",
-		Short: "Update an existing project's GitHub Actions (and safe tool versions) to forge's current ones",
-		Long: `Update the GitHub Actions pinned in the current project's .github/workflows/ to the
-versions forge's templates use today (for example actions/checkout@v4 -> @v7).
+		Short: "Update an existing project's GitHub Actions, safe tool versions, and Dockerfile base images",
+		Long: `Update the GitHub Actions pinned in .github/workflows/ and base images in Dockerfile
+to the versions forge's templates use today (for example actions/checkout@v4 -> @v7 or
+golang:1.22 -> golang:1.27).
 
-Only the version on each "uses:" line changes; the rest of every workflow stays as you
-wrote it. A pin that is already as new or newer is left alone, and pins to a commit SHA
-or a branch are never touched. Tool versions set for an action are updated when the
-update is compatible (gleam-version within 1.x); otherwise (Zig, Erlang/OTP, Java)
-upgrade only reports the newer version, since moving to it can need code changes.
-It also points out missing pieces you can add with
+Only the version on each "uses:" or "FROM" line changes; the rest of every file stays as
+you wrote it. Pins that are already as new or newer, commit SHAs, branches, image digests
+(@sha256:...), and :latest tags are never touched. Compatible tool and base image updates
+(such as Go, Deno, Bun, or Gleam within the same major version) are applied automatically;
+others (Node, Python, Java, Zig, Erlang/OTP) are reported as advisories since moving to
+them can need code changes. It also points out missing pieces you can add with
 "forge add" (such as Dependabot, which keeps these versions current from then on).`,
 		Example: `  forge upgrade --dry-run   # show what would change
   forge upgrade`,
@@ -41,10 +42,10 @@ It also points out missing pieces you can add with
 			}
 
 			switch {
-			case plan.Workflows == 0:
-				fmt.Fprintln(out, "No GitHub Actions workflows found in .github/workflows/.")
+			case plan.Workflows == 0 && plan.Dockerfiles == 0:
+				fmt.Fprintln(out, "No GitHub Actions workflows or Dockerfile found.")
 			case len(plan.Changes) == 0:
-				fmt.Fprintf(out, "Everything in %d workflow file(s) is up to date.\n", plan.Workflows)
+				fmt.Fprintf(out, "Everything in %d file(s) is up to date.\n", plan.Workflows+plan.Dockerfiles)
 			default:
 				verb := "Updated"
 				if dryRun {

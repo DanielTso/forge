@@ -479,6 +479,48 @@ func TestUpgradeCommand(t *testing.T) {
 	}
 }
 
+func TestUpgradeCommandDockerfile(t *testing.T) {
+	dir := t.TempDir()
+	df := filepath.Join(dir, "Dockerfile")
+	body := "FROM golang:1.22 AS build\nFROM python:3.11-slim\n"
+	if err := os.WriteFile(df, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	out, err := run(t, "upgrade", "--dry-run")
+	if err != nil || !strings.Contains(out, "Would update 1 version") || !strings.Contains(out, "Dockerfile:1") || !strings.Contains(out, "python 3.11-slim -> 3.13-slim") {
+		t.Fatalf("dry run: %v\n%s", err, out)
+	}
+	if b, _ := os.ReadFile(df); string(b) != body {
+		t.Fatal("--dry-run wrote Dockerfile")
+	}
+
+	out, err = run(t, "upgrade")
+	if err != nil || !strings.Contains(out, "Updated 1 version") {
+		t.Fatalf("upgrade: %v\n%s", err, out)
+	}
+	b, _ := os.ReadFile(df)
+	if !strings.Contains(string(b), "FROM golang:"+scaffold.DefaultGoVersion()+" AS build") {
+		t.Errorf("golang image not updated:\n%s", b)
+	}
+	if !strings.Contains(string(b), "FROM python:3.11-slim") {
+		t.Errorf("python advisory image should not be modified:\n%s", b)
+	}
+
+	out, err = run(t, "upgrade")
+	if err != nil || !strings.Contains(out, "Everything in 1 file(s) is up to date.") {
+		t.Errorf("second run should report 1 file up to date: err=%v\n%s", err, out)
+	}
+
+	emptyDir := t.TempDir()
+	t.Chdir(emptyDir)
+	out, err = run(t, "upgrade")
+	if err != nil || !strings.Contains(out, "No GitHub Actions workflows or Dockerfile found.") {
+		t.Errorf("empty dir output: err=%v\n%s", err, out)
+	}
+}
+
 func TestInteractiveJavaAsksModuleAndSetsPackage(t *testing.T) {
 	javaIdx := ""
 	for i, pt := range scaffold.Types() {
