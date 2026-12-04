@@ -79,13 +79,13 @@ forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
 forge add                                    # list components
 forge add ci dockerfile                      # add pieces to an existing project
-forge upgrade --dry-run                      # update an existing project's GitHub Actions versions
+forge upgrade --dry-run                      # update GitHub Actions and Dockerfile base image versions
 ```
 
 ### Interactive mode
 
 A bare `forge new` or `forge init` in a terminal prompts for the project name, type, description,
-Go module (Go types), author and license, offering sensible defaults (Enter accepts them).
+Go or Java module (Go and Java types), author and license, offering sensible defaults (Enter accepts them).
 
 - `-i, --interactive` prompts for every value you did **not** give as a flag (works with piped input too).
 - `-y, --yes` never prompts; flags and defaults only (use in scripts).
@@ -96,7 +96,7 @@ Go module (Go types), author and license, offering sensible defaults (Enter acce
 | Flag | Meaning |
 | --- | --- |
 | `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `generic` |
-| `-m, --module` | Go module path (default: project name) |
+| `-m, --module` | Go or Java module path (default: project name) |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
 | `-l, --license` | `MIT` (default), `Apache-2.0`, `BSD-3-Clause`, `none` |
@@ -136,15 +136,16 @@ All components are validated before anything is written, and `--dry-run` / `--fo
 
 ### `forge upgrade`
 
-Updates the GitHub Actions pinned in an existing project's `.github/workflows/` to the versions forge's
-templates use today (for example `actions/checkout@v4` → `@v7`). Works on any project, not only ones forge made.
+Updates GitHub Actions pins in `.github/workflows/` and `FROM` base image versions in `Dockerfile` to the
+versions forge's templates use today (for example `actions/checkout@v4` → `@v7` or `golang:1.22` → `golang:1.27`).
+Works on any project, not only ones forge made.
 
-- Only the version on each `uses:` line changes; comments, quotes and everything else stay as written.
-- Never downgrades; pins to a commit SHA or a branch are left alone; actions forge doesn't use are left alone.
+- Only the version on each matched `uses:`, `with:`, or `FROM` line changes; comments, quotes, `--platform`, `AS` stages and everything else stay as written.
+- Never downgrades; pins to a commit SHA, `@sha256:` digest, `:latest`, a branch, or mismatched image suffixes are left alone; unknown actions and images are left alone.
 - `--dry-run` lists every change with its file and line. Running it twice changes nothing the second time.
-- Tool versions inside a step's `with:` are handled too: `gleam-version` is updated within 1.x; Zig, Erlang/OTP
-  and Java versions are only reported (moving to them can need code changes).
-- Suggests `forge add dependabot` (and `ci`) when they're missing. Dependabot then keeps the versions current.
+- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, and Java versions are reported as advisories (moving to them can need code changes).
+- Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, and `maven` are reported as advisories.
+- Suggests `forge add dependabot` (and `ci` for non-generic projects) when they're missing. Dependabot then keeps the versions current.
 
 ## Project types
 

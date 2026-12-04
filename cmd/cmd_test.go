@@ -603,8 +603,28 @@ func TestNextStepsQuotesPathsWithSpaces(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, `cd "my projects/app"`) {
-		t.Errorf("expected quoted cd command in output:\n%s", out)
+	want := `cd "` + filepath.Join("my projects", "app") + `"`
+	if !strings.Contains(out, want) {
+		t.Errorf("expected %q in output:\n%s", want, out)
+	}
+}
+
+func TestQuoteShellArgForOS(t *testing.T) {
+	tests := []struct {
+		goos string
+		in   string
+		want string
+	}{
+		{"linux", "app", "app"},
+		{"linux", "my projects/app", `"my projects/app"`},
+		{"linux", "dir$HOME/app", `'dir$HOME/app'`},
+		{"windows", `sub\app`, `sub\app`},
+		{"windows", `my projects\app`, `"my projects\app"`},
+	}
+	for _, tt := range tests {
+		if got := quoteShellArgForOS(tt.in, tt.goos); got != tt.want {
+			t.Errorf("quoteShellArgForOS(%q, %q) = %q, want %q", tt.in, tt.goos, got, tt.want)
+		}
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
+	"runtime"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -142,10 +142,23 @@ func printNextSteps(w io.Writer, opts scaffold.Options, dir string) {
 }
 
 func quoteShellArg(s string) string {
-	if strings.ContainsAny(s, " \t\"'\\$`()") {
-		return strconv.Quote(s)
+	return quoteShellArgForOS(s, runtime.GOOS)
+}
+
+func quoteShellArgForOS(s, goos string) string {
+	if goos == "windows" {
+		if strings.ContainsAny(s, " \t\"&|<>^%") {
+			return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+		}
+		return s
 	}
-	return s
+	if !strings.ContainsAny(s, " \t\"'\\$`()&;|<>?*[]{}#!") {
+		return s
+	}
+	if !strings.ContainsAny(s, "\"\\$`") {
+		return `"` + s + `"`
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func mustGetwd() string {
