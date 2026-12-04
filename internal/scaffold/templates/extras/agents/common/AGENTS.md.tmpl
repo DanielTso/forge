@@ -1,0 +1,231 @@
+# AGENTS.md
+
+Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copilot) working on **<% .Name %>**.
+
+## Project Overview
+
+- **Name:** `<% .Name %>`
+- **Type:** `<% .Type %>`
+<%- if .Lang %>
+- **Language:** `<% .Lang %>`
+<%- end %>
+<%- if eq .Lang "go" %>
+- **Module:** `<% .Module %>` (Go `<% .GoVersion %>`)
+<%- if eq .Type "go-lib" %>
+- **Package:** `<% .Pkg %>`
+<%- end %>
+<%- else if eq .Type "python" %>
+- **Package:** `<% .Snake %>`
+<%- else if or (eq .Type "node") (eq .Type "typescript") (eq .Type "bun") %>
+- **Package:** `<% .NpmName %>`
+<%- else if eq .Type "java" %>
+- **Package:** `<% .JavaPackage %>`
+<%- else if eq .Type "rust" %>
+- **Crate:** `<% .Name %>`
+<%- else if or (eq .Type "gleam") (eq .Type "zig") %>
+- **Module:** `<% .Snake %>`
+<%- end %>
+
+## Commands
+<%- if eq .Lang "go" %>
+
+```sh
+<%- if eq .Type "go-lib" %>
+make build   # go build ./...
+<%- else %>
+make build   # go build -o bin/<% .Name %> ./cmd/<% .Name %>
+make run     # go run ./cmd/<% .Name %>
+<%- end %>
+make test    # go test -race -cover ./...
+make fmt     # gofmt -s -w .
+make vet     # go vet ./...
+make lint    # golangci-lint run
+make check   # fmt, vet, and test
+<%- if eq .Type "go-service" %>
+make docker  # docker build
+<%- end %>
+```
+<%- else if eq .Type "python" %>
+
+```sh
+make install    # create .venv and pip install -e ".[dev]"
+make run        # .venv/bin/python -m <% .Snake %>
+make test       # .venv/bin/python -m pytest
+make fmt        # ruff format . && ruff check --fix .
+make lint       # ruff check . && ruff format --check .
+make typecheck  # .venv/bin/python -m mypy
+make check      # lint, typecheck, and test
+```
+<%- else if eq .Type "node" %>
+
+```sh
+make install  # npm install
+make run      # npm start --silent
+make test     # npm test (node --test)
+make lint     # npm run lint (eslint)
+make check    # lint and test
+```
+<%- else if eq .Type "typescript" %>
+
+```sh
+make install    # npm install
+make build      # npm run build (tsc -> dist/)
+make run        # npm start --silent
+make test       # npm test (compile and run node --test)
+make lint       # npm run lint (eslint)
+make typecheck  # npm run typecheck (tsc --noEmit)
+make check      # lint, typecheck, and test
+```
+<%- else if eq .Type "deno" %>
+
+```sh
+make run    # deno run main.ts
+make test   # deno test
+make fmt    # deno fmt
+make lint   # deno lint
+make check  # deno task check (fmt --check, lint, check, test)
+make build  # deno compile --output bin/<% .Name %> main.ts
+```
+<%- else if eq .Type "bun" %>
+
+```sh
+make install    # bun install
+make run        # bun run src/cli.ts
+make test       # bun test
+make typecheck  # bun check
+make check      # typecheck and test
+make build      # bun run build (compile binary into bin/)
+```
+<%- else if eq .Type "java" %>
+
+```sh
+make build  # mvn -B -q package
+make run    # build jar (-DskipTests) and run java -jar target/*.jar
+make test   # mvn -B -q test
+make check  # mvn -B -q verify
+make clean  # mvn -B -q clean
+```
+<%- else if eq .Type "rust" %>
+
+```sh
+make build  # cargo build --release
+make run    # cargo run --quiet
+make test   # cargo test
+make fmt    # cargo fmt
+make lint   # cargo clippy --all-targets -- -D warnings
+make check  # cargo fmt --check, lint, and test
+```
+<%- else if eq .Type "gleam" %>
+
+```sh
+make deps   # gleam deps download
+make build  # gleam build
+make run    # gleam run
+make test   # gleam test
+make fmt    # gleam format src test
+make check  # gleam format --check src test && gleam test
+```
+<%- else if eq .Type "zig" %>
+
+```sh
+make build  # zig build --release=safe
+make run    # zig build run
+make test   # zig build test --summary all
+make fmt    # zig fmt .
+make check  # zig fmt --check . && zig build test
+```
+<%- else %>
+
+No build or test runner is configured yet for this language-agnostic (`<% .Type %>`) project. Document project-specific build, test, lint, and format commands here as tooling is added.
+<%- end %>
+
+## Key Directories & Entry Points
+<%- if eq .Type "go-cli" %>
+
+- `cmd/<% .Name %>/main.go` — CLI entry point (flags, build info, exit codes)
+- `internal/app/` — application logic and unit tests
+- `docs/` — documentation and architecture decision records
+- `Makefile` — standard developer tasks (`make help`)
+<%- else if eq .Type "go-service" %>
+
+- `cmd/<% .Name %>/main.go` — service entry point (config, logging, graceful shutdown)
+- `internal/server/` — HTTP handlers, routing (`GET /healthz`), and tests
+- `Dockerfile` — multi-stage container build
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "go-lib" %>
+
+- `<% .Pkg %>.go` — public library API (package `<% .Pkg %>`)
+- `<% .Pkg %>_test.go`, `example_test.go` — unit tests and runnable godoc examples
+- `examples/basic/` — standalone example program
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "python" %>
+
+- `src/<% .Snake %>/` — package source (`src/<% .Snake %>/cli.py` is the CLI entry point)
+- `tests/` — `pytest` test suite
+- `pyproject.toml` — packaging, dependencies, and tool config (`ruff`, `mypy`, `pytest`)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "node" %>
+
+- `src/index.js` — public ES module API
+- `bin/<% .Name %>.js` — CLI entry point
+- `test/` — `node:test` test suite
+- `eslint.config.js` — ESLint flat configuration
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "typescript" %>
+
+- `src/index.ts` — public ES module API
+- `src/cli.ts` — CLI entry point
+- `test/` — `node:test` tests (run against compiled `dist/`)
+- `tsconfig.json`, `eslint.config.js` — TypeScript and ESLint configuration
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "deno" %>
+
+- `main.ts` — CLI entry point (`main_test.ts` for entry-point tests)
+- `src/` — library modules and co-located `*_test.ts` tests
+- `deno.json` — tasks, imports, and formatter settings
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "bun" %>
+
+- `src/index.ts` — public API
+- `src/cli.ts` — CLI entry point
+- `src/*.test.ts` — tests using `bun:test`
+- `package.json`, `tsconfig.json` — scripts, Bun version, and TypeScript config
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "java" %>
+
+- `src/main/java/<% .JavaPath %>/App.java` — main entry point (`<% .JavaPackage %>`)
+- `src/test/java/<% .JavaPath %>/` — JUnit test suite
+- `pom.xml` — Maven build configuration (Java 25, JUnit, runnable jar)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "rust" %>
+
+- `src/lib.rs` — library crate (core logic and unit tests)
+- `src/main.rs` — thin binary entry point
+- `tests/` — integration tests
+- `Cargo.toml`, `rustfmt.toml` — crate manifest and formatting config
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "gleam" %>
+
+- `src/<% .Snake %>.gleam` — main module (`main` entry point)
+- `test/` — `gleeunit` test suite (`*_test` functions)
+- `gleam.toml` — package manifest and Hex dependencies
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "zig" %>
+
+- `src/main.zig` — executable entry point
+- `src/root.zig` — library module (`<% .Snake %>`) and unit tests
+- `build.zig`, `build.zig.zon` — Zig build graph and package manifest
+- `docs/` — documentation and architecture decision records
+<%- else %>
+
+- `README.md` — project overview and usage
+- `docs/` — documentation and architecture decision records (`docs/architecture.md`)
+- `CONTRIBUTING.md` — contribution guidelines
+<%- end %>
+
+## Conventions
+
+- Run the project's full check suite (`make check` or equivalent) before committing changes.
+- Keep changes small, focused, and accompanied by tests for new or modified behavior.
+- Never commit secrets, credentials, API keys, or `.env` files.
+- Follow existing code style, formatting, and directory structure.

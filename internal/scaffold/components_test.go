@@ -163,3 +163,75 @@ func TestDockerfileIsLanguageSpecific(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentsComponentRendersForAllTypes(t *testing.T) {
+	c, err := LookupComponent("agents")
+	if err != nil {
+		t.Fatalf("LookupComponent(agents): %v", err)
+	}
+
+	wantKeywords := map[string]string{
+		"go-cli":     "go test",
+		"go-service": "go test",
+		"go-lib":     "go test",
+		"python":     "pytest",
+		"node":       "npm test",
+		"typescript": "npm test",
+		"deno":       "deno test",
+		"bun":        "bun test",
+		"java":       "mvn",
+		"rust":       "cargo test",
+		"gleam":      "gleam test",
+		"zig":        "zig build",
+		"generic":    "my-proj",
+	}
+
+	for _, pt := range Types() {
+		t.Run(pt.ID, func(t *testing.T) {
+			files, err := RenderComponent(newOpts(t, pt.ID), c)
+			if err != nil {
+				t.Fatalf("RenderComponent(agents, %s): %v", pt.ID, err)
+			}
+			got := paths(files)
+			agentsFile, ok := got["AGENTS.md"]
+			if !ok {
+				t.Fatalf("missing AGENTS.md for %s (got %v)", pt.ID, files)
+			}
+			body := string(agentsFile.Content)
+			if strings.TrimSpace(body) == "" {
+				t.Fatalf("AGENTS.md is empty for %s", pt.ID)
+			}
+			for _, bad := range []string{"<%", "%>", "__name__", "__pkg__", "__snake__", "__javapath__"} {
+				if strings.Contains(body, bad) {
+					t.Errorf("AGENTS.md for %s contains unrendered marker %q", pt.ID, bad)
+				}
+			}
+			kw, ok := wantKeywords[pt.ID]
+			if !ok {
+				t.Fatalf("no keyword assertion configured for project type %s", pt.ID)
+			}
+			if !strings.Contains(body, kw) {
+				t.Errorf("AGENTS.md for %s missing expected keyword %q", pt.ID, kw)
+			}
+		})
+	}
+}
+
+func TestRenderExtraFallbackAndError(t *testing.T) {
+	// Type with no language-specific agents dir falls back to common.
+	files, err := RenderExtra(newOpts(t, "generic"), "agents")
+	if err != nil {
+		t.Fatalf("RenderExtra(generic, agents): %v", err)
+	}
+	if _, ok := paths(files)["AGENTS.md"]; !ok {
+		t.Errorf("expected AGENTS.md from common fallback, got %v", files)
+	}
+
+	// Extra with neither language variant nor common returns an error.
+	if _, err := RenderExtra(newOpts(t, "gleam"), "dockerfile"); err == nil {
+		t.Error("expected error when neither language variant nor common exists for dockerfile/gleam")
+	}
+	if _, err := RenderExtra(newOpts(t, "go-cli"), "does-not-exist"); err == nil {
+		t.Error("expected error for unknown extra")
+	}
+}

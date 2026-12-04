@@ -33,6 +33,7 @@ var components = []Component{
 	{Name: "docs", Description: "docs/ index and architecture page", Patterns: []string{"docs/*"}},
 	{Name: "makefile", Description: "Makefile with standard developer tasks", Patterns: []string{"Makefile"}},
 	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js"}},
+	{Name: "agents", Description: "AGENTS.md guide for AI coding assistants", Extra: "agents"},
 }
 
 // Components returns all components that can be added to a project.

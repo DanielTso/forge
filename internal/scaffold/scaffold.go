@@ -292,14 +292,21 @@ func Render(opts Options) ([]File, error) {
 	return out, nil
 }
 
-// RenderExtra renders an optional extra (e.g. "dockerfile") for the language of opts.
-// opts must already be normalized. It returns nil if the extra has no variant for the language.
+// RenderExtra renders an optional extra (e.g. "dockerfile", "agents") for the language of opts,
+// falling back to the "common" variant when no language-specific template exists.
+// opts must already be normalized.
 func RenderExtra(opts Options, name string) ([]File, error) {
-	set := path.Join("extras", name, opts.Lang())
-	if _, err := fs.Stat(templateFS, path.Join("templates", set)); err != nil {
-		return nil, nil
+	if lang := opts.Lang(); lang != "" {
+		set := path.Join("extras", name, lang)
+		if _, err := fs.Stat(templateFS, path.Join("templates", set)); err == nil {
+			return renderSet(set, opts)
+		}
 	}
-	return renderSet(set, opts)
+	common := path.Join("extras", name, "common")
+	if _, err := fs.Stat(templateFS, path.Join("templates", common)); err != nil {
+		return nil, fmt.Errorf("extra %q is not available for project type %q: %w", name, opts.Type, err)
+	}
+	return renderSet(common, opts)
 }
 
 func renderSet(set string, opts Options) ([]File, error) {

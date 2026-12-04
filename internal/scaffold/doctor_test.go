@@ -40,8 +40,8 @@ func TestDoctorFreshGoCLI(t *testing.T) {
 	if len(report.Upgrade.Advisories) != 0 {
 		t.Errorf("expected 0 upgrade advisories, got %+v", report.Upgrade.Advisories)
 	}
-	if !slices.Equal(report.Missing, []string{"dockerfile"}) {
-		t.Errorf("Missing = %v, want [dockerfile]", report.Missing)
+	if !slices.Equal(report.Missing, []string{"dockerfile", "agents"}) {
+		t.Errorf("Missing = %v, want [dockerfile agents]", report.Missing)
 	}
 }
 
