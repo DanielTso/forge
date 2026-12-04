@@ -1,0 +1,171 @@
+package scaffold
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+var bunPackageManagerRe = regexp.MustCompile(`"packageManager":\s*"bun@([^"]+)"`)
+
+func TestTemplateAndCIVersionsInSync(t *testing.T) {
+	ciPath := filepath.Join("..", "..", ".github", "workflows", "ci.yml")
+	ciBytes, err := os.ReadFile(ciPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", ciPath, err)
+	}
+	ciContent := strings.ReplaceAll(string(ciBytes), "\r\n", "\n")
+
+	actionPins, err := ActionPins()
+	if err != nil {
+		t.Fatalf("ActionPins(): %v", err)
+	}
+	usesMatches := usesRe.FindAllStringSubmatch(ciContent, -1)
+	if len(usesMatches) == 0 {
+		t.Fatalf("no uses: action pins found in %s", ciPath)
+	}
+	for _, m := range usesMatches {
+		action, ref := m[2], m[3]
+		major, _ := strconv.Atoi(m[4])
+		pin, ok := actionPins[action]
+		if !ok {
+			continue
+		}
+		if major != pin.Major {
+			t.Errorf("%s pins %s@%s (major v%d), but template ActionPins() pins %s@%s (major v%d)",
+				ciPath, action, ref, major, action, pin.Ref, pin.Major)
+		}
+	}
+
+	toolPins, err := ToolPins()
+	if err != nil {
+		t.Fatalf("ToolPins(): %v", err)
+	}
+	ciWith := parseWorkflowWithKeys(ciContent)
+
+	checks := []struct {
+		action string
+		key    string
+	}{
+		{"actions/setup-python", "python-version"},
+		{"erlef/setup-beam", "gleam-version"},
+		{"erlef/setup-beam", "otp-version"},
+		{"mlugg/setup-zig", "version"},
+		{"actions/setup-java", "java-version"},
+		{"oven-sh/setup-bun", "bun-version"},
+	}
+	for _, c := range checks {
+		want := toolPins[c.action][c.key]
+		if want == "" {
+			t.Errorf("ToolPins()[%q][%q] is empty", c.action, c.key)
+			continue
+		}
+		gotList := ciWith[c.action][c.key]
+		if len(gotList) == 0 {
+			t.Errorf("%s is missing %s %s (ToolPins() wants %q)", ciPath, c.action, c.key, want)
+			continue
+		}
+		for _, got := range gotList {
+			if got != want {
+				t.Errorf("%s %s %s = %q, want %q from ToolPins()", ciPath, c.action, c.key, got, want)
+			}
+		}
+	}
+
+	bunPkgBytes, err := fs.ReadFile(templateFS, "templates/bun/package.json.tmpl")
+	if err != nil {
+		t.Fatalf("read templates/bun/package.json.tmpl: %v", err)
+	}
+	bunMatch := bunPackageManagerRe.FindSubmatch(bunPkgBytes)
+	if bunMatch == nil {
+		t.Fatalf("templates/bun/package.json.tmpl missing \"packageManager\": \"bun@<ver>\"")
+	}
+	wantBun := toolPins["oven-sh/setup-bun"]["bun-version"]
+	if gotBun := string(bunMatch[1]); gotBun != wantBun {
+		t.Errorf("templates/bun/package.json.tmpl packageManager = bun@%s, want bun@%s from ToolPins()", gotBun, wantBun)
+	}
+
+	ciNodeVersions := ciWith["actions/setup-node"]["node-version"]
+	if len(ciNodeVersions) == 0 {
+		t.Fatalf("%s is missing actions/setup-node node-version", ciPath)
+	}
+	for _, tmplPath := range []string{
+		"templates/node/.github/workflows/ci.yml",
+		"templates/typescript/.github/workflows/ci.yml",
+	} {
+		matrixVers := readMatrixVersions(t, tmplPath, "node-version")
+		for _, ciNode := range ciNodeVersions {
+			if !slices.Contains(matrixVers, ciNode) {
+				t.Errorf("%s matrix node-version %v does not include %s node-version %q",
+					tmplPath, matrixVers, ciPath, ciNode)
+			}
+		}
+	}
+}
+
+func parseWorkflowWithKeys(src string) map[string]map[string][]string {
+	out := map[string]map[string][]string{}
+	action := ""
+	stepIndent := -1
+	for _, line := range strings.Split(src, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		ind := leadingIndent(line)
+		if stepStartRe.MatchString(line) {
+			if stepIndent < 0 || ind <= stepIndent {
+				stepIndent = ind
+				action = ""
+			}
+		} else if stepIndent >= 0 && ind <= stepIndent {
+			action = ""
+			stepIndent = -1
+		}
+		if m := anyUsesRe.FindStringSubmatch(line); m != nil {
+			action = m[1]
+			if stepIndent < 0 {
+				stepIndent = ind
+			}
+			continue
+		}
+		if action == "" {
+			continue
+		}
+		m := withKeyRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		if out[action] == nil {
+			out[action] = map[string][]string{}
+		}
+		out[action][m[2]] = append(out[action][m[2]], m[5])
+	}
+	return out
+}
+
+func readMatrixVersions(t *testing.T, tmplPath, key string) []string {
+	t.Helper()
+	b, err := fs.ReadFile(templateFS, tmplPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", tmplPath, err)
+	}
+	content := strings.ReplaceAll(string(b), "\r\n", "\n")
+	for _, line := range strings.Split(content, "\n") {
+		mm := matrixKeyRe.FindStringSubmatch(line)
+		if mm != nil && mm[1] == key {
+			vers := versionTokenRe.FindAllString(mm[2], -1)
+			if len(vers) == 0 {
+				t.Fatalf("%s has empty matrix for %s", tmplPath, key)
+			}
+			return vers
+		}
+	}
+	t.Fatalf("%s is missing matrix key %s", tmplPath, key)
+	return nil
+}
