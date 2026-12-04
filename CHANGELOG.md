@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- `forge doctor`: read-only repository audit that reports detected project type and metadata, missing compatible components with an exact `forge add` command, and outdated workflow actions, tool versions, or Dockerfile base images (`-t/--type` override and `--json` output supported).
+- Interactive `forge add -i` / `--interactive`: numbered multi-select picker over missing compatible components (`1,3,5`, `all`, or blank to cancel).
+- Release archives and the Homebrew cask now bundle shell completion scripts (`bash`, `zsh`, `fish`).
+- CI now runs unit tests across `ubuntu-latest`, `macos-latest`, and `windows-latest`, splits integration tests into parallel `integration-core` and `integration-runtimes` jobs, and adds a weekly and manual Docker workflow (`.github/workflows/docker.yml`).
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
@@ -138,7 +147,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/DanielTso/forge/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DanielTso/forge/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/DanielTso/forge/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/DanielTso/forge/compare/v0.3.0...v0.4.0
