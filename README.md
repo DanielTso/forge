@@ -133,7 +133,7 @@ manifest (or `cmd/<name>`), then falls back to the directory name (`--name` over
 | `makefile` | Makefile with `help/test/check/...` targets |
 | `lint` | `.golangci.yml`, `rustfmt.toml` or `eslint.config.js` |
 
-All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
+Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
 
 ### `forge upgrade`
 

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ func newAddCmd() *cobra.Command {
 		license     string
 		force       bool
 		dryRun      bool
+		interactive bool
 	)
 
 	cmd := &cobra.Command{
@@ -34,13 +36,48 @@ is given, so each component is tailored to the language.
 Existing files are never overwritten unless --force is passed; if any would be,
 nothing is written. Run "forge add" with no arguments to list the components.`,
 		Example: `  forge add ci
+  forge add -i
   forge add dockerfile docs --dry-run
   forge add license --license Apache-2.0 --author "Jane Doe"`,
 		ValidArgs: scaffold.ComponentNames(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
-			if len(args) == 0 {
+			if interactive && len(args) > 0 {
+				return errors.New("--interactive cannot be combined with component arguments")
+			}
+			if !interactive && len(args) == 0 {
 				return printComponents(cmd)
+			}
+
+			dir, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+
+			if interactive {
+				report, err := scaffold.Diagnose(dir, projectType)
+				if err != nil {
+					return err
+				}
+				var missing []scaffold.ComponentStatus
+				for _, c := range report.Compatible {
+					if !c.Present {
+						missing = append(missing, c)
+					}
+				}
+				if len(missing) == 0 {
+					fmt.Fprintln(out, "All compatible components are already present.")
+					return nil
+				}
+				selected, err := promptComponents(cmd.InOrStdin(), out, missing)
+				if err != nil {
+					return err
+				}
+				if len(selected) == 0 {
+					fmt.Fprintln(out, "Cancelled.")
+					return nil
+				}
+				args = selected
 			}
 
 			// Resolve all components first so a typo doesn't leave a half-applied add.
@@ -53,10 +90,6 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				comps = append(comps, c)
 			}
 
-			dir, err := os.Getwd()
-			if err != nil {
-				return err
-			}
 			det, err := scaffold.Detect(dir)
 			if err != nil {
 				return err
@@ -126,6 +159,7 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 	f.StringVarP(&license, "license", "l", "MIT", "license for the license component")
 	f.BoolVarP(&force, "force", "f", false, "overwrite files that already exist")
 	f.BoolVar(&dryRun, "dry-run", false, "print what would be added without writing anything")
+	f.BoolVarP(&interactive, "interactive", "i", false, "interactively choose missing components to add")
 	_ = cmd.RegisterFlagCompletionFunc("type", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return scaffold.TypeIDs(), cobra.ShellCompDirectiveNoFileComp
 	})

@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -194,4 +195,70 @@ func promptProject(cmd *cobra.Command, g *generateFlags, name string) (string, e
 	}
 	fmt.Fprintln(p.w)
 	return name, nil
+}
+
+// promptComponents shows a numbered list of missing compatible components and asks the user to choose.
+// It accepts comma- or space-separated 1-based numbers, "all" (case-insensitive), or blank to cancel.
+func promptComponents(in io.Reader, out io.Writer, missing []scaffold.ComponentStatus) ([]string, error) {
+	r := bufio.NewReader(in)
+	for i, c := range missing {
+		fmt.Fprintf(out, " %2d) %-13s %s\n", i+1, c.Name, c.Description)
+	}
+
+	for {
+		fmt.Fprint(out, `Choose components (comma-separated numbers, "all", or blank to cancel): `)
+		line, err := r.ReadString('\n')
+		eof := errors.Is(err, io.EOF)
+		if err != nil && !eof {
+			return nil, err
+		}
+		if eof {
+			fmt.Fprintln(out)
+		}
+
+		val := strings.TrimSpace(line)
+		if val == "" {
+			return nil, nil
+		}
+		if strings.EqualFold(val, "all") {
+			names := make([]string, len(missing))
+			for i, c := range missing {
+				names[i] = c.Name
+			}
+			return names, nil
+		}
+
+		tokens := strings.FieldsFunc(val, func(ch rune) bool {
+			return ch == ',' || unicode.IsSpace(ch)
+		})
+		selected, parseErr := parseComponentSelection(tokens, missing)
+		if parseErr != nil {
+			if eof {
+				return nil, parseErr
+			}
+			fmt.Fprintf(out, "  %v\n", parseErr)
+			continue
+		}
+		return selected, nil
+	}
+}
+
+func parseComponentSelection(tokens []string, missing []scaffold.ComponentStatus) ([]string, error) {
+	if len(tokens) == 0 {
+		return nil, fmt.Errorf("enter numbers between 1 and %d, \"all\", or blank to cancel", len(missing))
+	}
+	selected := make([]string, 0, len(tokens))
+	seen := make(map[string]bool, len(tokens))
+	for _, tok := range tokens {
+		n, err := strconv.Atoi(tok)
+		if err != nil || n < 1 || n > len(missing) {
+			return nil, fmt.Errorf("invalid selection %q: enter numbers between 1 and %d", tok, len(missing))
+		}
+		name := missing[n-1].Name
+		if !seen[name] {
+			seen[name] = true
+			selected = append(selected, name)
+		}
+	}
+	return selected, nil
 }

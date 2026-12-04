@@ -446,6 +446,118 @@ func TestAddDryRunAndErrors(t *testing.T) {
 	}
 }
 
+func TestAddInteractiveSelectsMissingComponents(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/demo\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	// Diagnose first so we pick ci and license by their exact 1-based positions.
+	report, err := scaffold.Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	var ciIdx, licIdx int
+	idx := 0
+	for _, c := range report.Compatible {
+		if c.Present {
+			continue
+		}
+		idx++
+		switch c.Name {
+		case "ci":
+			ciIdx = idx
+		case "license":
+			licIdx = idx
+		}
+	}
+	if ciIdx == 0 || licIdx == 0 {
+		t.Fatalf("expected ci and license to be missing, got ci=%d license=%d", ciIdx, licIdx)
+	}
+
+	// Include an invalid attempt first to verify re-prompting, then duplicate/space-comma selection.
+	in := "999\n" + strconv.Itoa(ciIdx) + ", " + strconv.Itoa(licIdx) + "," + strconv.Itoa(ciIdx) + "\n"
+	out, err := runWithInput(t, in, "add", "-i", "--name", "demo", "-a", "Tester")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Choose components") {
+		t.Errorf("expected interactive prompt in output:\n%s", out)
+	}
+	for _, want := range []string{".github/workflows/ci.yml", "LICENSE"} {
+		if _, err := os.Stat(filepath.Join(dir, want)); err != nil {
+			t.Errorf("expected selected component file %s: %v", want, err)
+		}
+	}
+	for _, unwanted := range []string{"Dockerfile", "CHANGELOG.md", "CONTRIBUTING.md"} {
+		if _, err := os.Stat(filepath.Join(dir, unwanted)); err == nil {
+			t.Errorf("unselected component file %s should not have been created", unwanted)
+		}
+	}
+}
+
+func TestAddInteractiveAllAndCancel(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/demo\n\ngo 1.24\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	// Blank input cancels cleanly without writing any files.
+	out, err := runWithInput(t, "\n", "add", "-i", "--name", "demo", "-a", "Tester")
+	if err != nil {
+		t.Fatalf("cancel failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Cancelled.") {
+		t.Errorf("expected Cancelled. in output:\n%s", out)
+	}
+	for _, f := range []string{"LICENSE", ".github/workflows/ci.yml", "Dockerfile"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
+			t.Errorf("cancel should not write %s", f)
+		}
+	}
+
+	// "all" adds every missing compatible component.
+	out, err = runWithInput(t, "all\n", "add", "-i", "--name", "demo", "-a", "Tester")
+	if err != nil {
+		t.Fatalf("add -i all failed: %v\n%s", err, out)
+	}
+	for _, want := range []string{".github/workflows/ci.yml", "Dockerfile", "LICENSE", "CHANGELOG.md"} {
+		if _, err := os.Stat(filepath.Join(dir, want)); err != nil {
+			t.Errorf("expected %s after 'all': %v", want, err)
+		}
+	}
+
+	// Running add -i again when everything is present prints the already-present message.
+	out, err = runWithInput(t, "", "add", "-i", "--name", "demo")
+	if err != nil {
+		t.Fatalf("second add -i failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "All compatible components are already present.") {
+		t.Errorf("expected all-present message, got:\n%s", out)
+	}
+}
+
+func TestAddInteractiveRejectsPositionalArgs(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	out, err := runWithInput(t, "", "add", "-i", "ci")
+	if err == nil {
+		t.Fatalf("expected error when combining -i with positional args, got output:\n%s", out)
+	}
+	if !strings.Contains(err.Error(), "--interactive") {
+		t.Errorf("expected error mentioning --interactive, got: %v", err)
+	}
+}
+
 func TestUpgradeCommand(t *testing.T) {
 	dir := t.TempDir()
 	wf := filepath.Join(dir, ".github", "workflows", "ci.yml")
