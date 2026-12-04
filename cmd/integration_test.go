@@ -192,6 +192,43 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		sh(t, dir, "cargo", "clippy", "--all-targets", "--", "-D", "warnings")
 		sh(t, dir, "cargo", "test")
 	})
+	t.Run("shell", func(t *testing.T) {
+		for _, tool := range []string{"shellcheck", "shfmt", "bats"} {
+			if _, err := exec.LookPath(tool); err != nil {
+				missingTool(t, tool+" not installed")
+			}
+		}
+		dir := gen(t, "shell")
+		sh(t, dir, "shellcheck", "bin/sample-app")
+		sh(t, dir, "shfmt", "-d", "-i", "2", "-ci", "bin/sample-app")
+		sh(t, dir, "bats", "tests/")
+	})
+	t.Run("elixir", func(t *testing.T) {
+		if _, err := exec.LookPath("mix"); err != nil {
+			missingTool(t, "elixir (mix) not installed")
+		}
+		dir := gen(t, "elixir")
+		sh(t, dir, "mix", "format", "--check-formatted")
+		sh(t, dir, "mix", "test")
+	})
+	t.Run("csharp", func(t *testing.T) {
+		if _, err := exec.LookPath("dotnet"); err != nil {
+			missingTool(t, "dotnet not installed")
+		}
+		dir := gen(t, "csharp")
+		sh(t, dir, "dotnet", "test", "tests/SampleApp.Tests/SampleApp.Tests.csproj", "--configuration", "Release")
+	})
+	t.Run("cpp", func(t *testing.T) {
+		for _, tool := range []string{"cmake", "ctest"} {
+			if _, err := exec.LookPath(tool); err != nil {
+				missingTool(t, tool+" not installed")
+			}
+		}
+		dir := gen(t, "cpp")
+		sh(t, dir, "cmake", "--preset", "default")
+		sh(t, dir, "cmake", "--build", "--preset", "default")
+		sh(t, dir, "ctest", "--preset", "default", "--output-on-failure")
+	})
 }
 
 // missingTool skips a test whose toolchain is not installed, or fails it when

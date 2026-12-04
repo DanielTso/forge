@@ -72,6 +72,7 @@ jobs:
       - uses: erlef/setup-beam@v1
         with:
           otp-version: "28"
+          elixir-version: "1.18.4"
           gleam-version: "1.19.2"
           rebar3-version: "3"
       - uses: mlugg/setup-zig@v2
@@ -84,6 +85,21 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(deno|gleam|zig|java|bun)$' ./cmd
+      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(deno|gleam|zig|java|bun|elixir)$' ./cmd
+        env:
+          FORGE_REQUIRE_TOOLCHAINS: "1"
+
+  integration-extra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt
+      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"

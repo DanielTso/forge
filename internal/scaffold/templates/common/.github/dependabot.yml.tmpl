@@ -32,6 +32,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+<%- else if .IsCSharp %>
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
 <%- end %>
   - package-ecosystem: github-actions
     directory: /

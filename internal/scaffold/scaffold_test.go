@@ -78,6 +78,23 @@ func TestSnakeName(t *testing.T) {
 	}
 }
 
+func TestToPascal(t *testing.T) {
+	tests := map[string]string{
+		"my-app":      "MyApp",
+		"hello_world": "HelloWorld",
+		"foo.bar":     "FooBar",
+		"a--b__c..d":  "ABCD",
+		"MyApp":       "MyApp",
+		"tool2":       "Tool2",
+		"v2-api":      "V2Api",
+	}
+	for in, want := range tests {
+		if got := toPascal(in); got != want {
+			t.Errorf("toPascal(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRustRejectsDotsInName(t *testing.T) {
 	if err := (&Options{Name: "a.b", Type: "rust"}).Normalize(); err == nil {
 		t.Error("expected error for '.' in rust crate name")
@@ -92,11 +109,13 @@ func TestLanguageSpecificGitignore(t *testing.T) {
 	want := map[string]string{
 		"python": ".venv/", "node": "node_modules/", "rust": "/target/", "go-cli": "/bin/",
 		"typescript": "node_modules/", "deno": "/bin/", "gleam": "erl_crash.dump", "zig": ".zig-cache/",
-		"java": "*.class", "bun": "node_modules/",
+		"java": "*.class", "bun": "node_modules/", "shell": "*.log", "elixir": "/_build/",
+		"csharp": "obj/", "cpp": "*.so",
 	}
 	// ...and these entries belong to one language only, so no other type may carry them.
 	exclusive := map[string]string{
-		"python": ".venv/", "rust": "/target/", "gleam": "erl_crash.dump", "zig": ".zig-cache/", "java": "*.class",
+		"python": ".venv/", "rust": "/target/", "gleam": "*.beam", "zig": ".zig-cache/", "java": "*.class",
+		"elixir": "/_build/", "csharp": "obj/", "cpp": "*.so",
 	}
 	for typ, entry := range want {
 		files, _ := Render(newOpts(t, typ))
@@ -126,8 +145,9 @@ func TestDependabotMatchesLanguage(t *testing.T) {
 		"python": "pip", "node": "npm", "rust": "cargo", "generic": "",
 		"typescript": "npm", "deno": "", "gleam": "", "zig": "",
 		"java": "maven", "bun": "bun",
+		"shell": "", "elixir": "", "csharp": "nuget", "cpp": "",
 	}
-	ecosystems := []string{"gomod", "pip", "npm", "cargo", "maven", "bun"}
+	ecosystems := []string{"gomod", "pip", "npm", "cargo", "maven", "bun", "nuget"}
 	for typ, eco := range want {
 		files, err := Render(newOpts(t, typ))
 		if err != nil {
@@ -267,6 +287,10 @@ func TestRenderAllTypes(t *testing.T) {
 		"zig":        {"build.zig", "build.zig.zon", "src/main.zig", "src/root.zig", "Makefile", ".github/workflows/ci.yml"},
 		"java":       {"pom.xml", "src/main/java/com/example/myproj/App.java", "src/test/java/com/example/myproj/AppTest.java", "Makefile", ".github/workflows/ci.yml"},
 		"bun":        {"package.json", "tsconfig.json", "src/index.ts", "src/cli.ts", "src/index.test.ts", "Makefile", ".github/workflows/ci.yml"},
+		"shell":      {".shellcheckrc", "bin/my-proj", "tests/my-proj.bats", "Makefile", ".github/workflows/ci.yml"},
+		"elixir":     {"mix.exs", ".formatter.exs", "lib/my_proj.ex", "test/my_proj_test.exs", "test/test_helper.exs", "Makefile", ".github/workflows/ci.yml"},
+		"csharp":     {"src/MyProj/MyProj.csproj", "src/MyProj/Program.cs", "src/MyProj/Greeter.cs", "tests/MyProj.Tests/MyProj.Tests.csproj", "tests/MyProj.Tests/GreeterTests.cs", "Makefile", ".github/workflows/ci.yml"},
+		"cpp":        {"CMakeLists.txt", "CMakePresets.json", ".clang-format", "include/my_proj/greeter.hpp", "src/greeter.cpp", "src/main.cpp", "tests/greeter_test.cpp", "Makefile", ".github/workflows/ci.yml"},
 	}
 	for _, pt := range Types() {
 		t.Run(pt.ID, func(t *testing.T) {
@@ -284,7 +308,7 @@ func TestRenderAllTypes(t *testing.T) {
 				if strings.HasSuffix(f.Path, ".tmpl") {
 					t.Errorf("%s still has .tmpl suffix", f.Path)
 				}
-				if strings.Contains(f.Path, "__name__") || strings.Contains(f.Path, "__pkg__") || strings.Contains(f.Path, "__snake__") || strings.Contains(f.Path, "__javapath__") {
+				if strings.Contains(f.Path, "__name__") || strings.Contains(f.Path, "__pkg__") || strings.Contains(f.Path, "__snake__") || strings.Contains(f.Path, "__pascal__") || strings.Contains(f.Path, "__javapath__") {
 					t.Errorf("%s has unreplaced placeholder", f.Path)
 				}
 				if strings.Contains(string(f.Content), "<%") || strings.Contains(string(f.Content), "%>") {
@@ -454,7 +478,7 @@ func TestEditorconfigLanguageIndent(t *testing.T) {
 		t.Fatalf(".editorconfig has indent_size = 4 without section header:\n%s", ec)
 	}
 	section := ec[headerStart : idx+len("indent_size = 4")]
-	for _, ext := range []string{"py", "rs", "java", "zig"} {
+	for _, ext := range []string{"py", "rs", "java", "zig", "cs"} {
 		if !strings.Contains(section, ext) {
 			t.Errorf(".editorconfig 4-space rule missing %q:\n%s", ext, section)
 		}

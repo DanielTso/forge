@@ -1,0 +1,13 @@
+#!/usr/bin/env bats
+
+@test "greets world by default" {
+  run "$BATS_TEST_DIRNAME/../bin/<% .Name %>"
+  [ "$status" -eq 0 ]
+  [ "$output" = "Hello, world!" ]
+}
+
+@test "greets named argument" {
+  run "$BATS_TEST_DIRNAME/../bin/<% .Name %>" "Forge"
+  [ "$status" -eq 0 ]
+  [ "$output" = "Hello, Forge!" ]
+}

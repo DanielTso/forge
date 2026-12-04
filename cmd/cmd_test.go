@@ -289,12 +289,22 @@ func TestBareInvocationPromptsOnlyOnTerminal(t *testing.T) {
 	}
 
 	// A bare "forge init" prompts too, offering the directory name as the default.
+	genericIdx := ""
+	for i, pt := range scaffold.Types() {
+		if pt.ID == "generic" {
+			genericIdx = strconv.Itoa(i + 1)
+			break
+		}
+	}
+	if genericIdx == "" {
+		t.Fatal("generic type not found in scaffold.Types()")
+	}
 	dir := filepath.Join(t.TempDir(), "inited")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	out, err = runWithInput(t, "\n13\n\n\n\n", "init", "--no-git") // name default, type 13 = generic, then defaults
+	out, err = runWithInput(t, "\n"+genericIdx+"\n\n\n\n", "init", "--no-git") // name default, type = generic, then defaults
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

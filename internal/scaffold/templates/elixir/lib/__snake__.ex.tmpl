@@ -1,0 +1,28 @@
+defmodule <% .Pascal %> do
+  @moduledoc """
+  <% .Description %>
+  """
+
+  @doc """
+  Returns a greeting for `name`, defaulting to `"world"` when empty or `nil`.
+
+  ## Examples
+
+      iex> <% .Pascal %>.greet("world")
+      "Hello, world!"
+
+      iex> <% .Pascal %>.greet("Elixir")
+      "Hello, Elixir!"
+
+      iex> <% .Pascal %>.greet("")
+      "Hello, world!"
+
+      iex> <% .Pascal %>.greet(nil)
+      "Hello, world!"
+
+  """
+  def greet(name \\ "world")
+  def greet(nil), do: "Hello, world!"
+  def greet(""), do: "Hello, world!"
+  def greet(name), do: "Hello, #{name}!"
+end

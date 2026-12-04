@@ -1,0 +1,22 @@
+using Xunit;
+
+namespace <% .Pascal %>.Tests;
+
+public class GreeterTests
+{
+    [Fact]
+    public void Greet_ReturnsWorld_WhenNameIsNullOrEmpty()
+    {
+        Assert.Equal("Hello, world!", Greeter.Greet());
+        Assert.Equal("Hello, world!", Greeter.Greet(null));
+        Assert.Equal("Hello, world!", Greeter.Greet(""));
+        Assert.Equal("Hello, world!", Greeter.Greet("   "));
+    }
+
+    [Fact]
+    public void Greet_ReturnsNamedGreeting_WhenNameIsProvided()
+    {
+        Assert.Equal("Hello, Alice!", Greeter.Greet("Alice"));
+        Assert.Equal("Hello, Alice!", Greeter.Greet("  Alice  "));
+    }
+}

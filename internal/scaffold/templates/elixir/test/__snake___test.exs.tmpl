@@ -1,0 +1,13 @@
+defmodule <% .Pascal %>Test do
+  use ExUnit.Case
+  doctest <% .Pascal %>
+
+  test "greets world" do
+    assert <% .Pascal %>.greet("") == "Hello, world!"
+    assert <% .Pascal %>.greet(nil) == "Hello, world!"
+  end
+
+  test "greets by name" do
+    assert <% .Pascal %>.greet("Elixir") == "Hello, Elixir!"
+  end
+end

@@ -24,6 +24,12 @@ Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copi
 - **Crate:** `<% .Name %>`
 <%- else if or (eq .Type "gleam") (eq .Type "zig") %>
 - **Module:** `<% .Snake %>`
+<%- else if eq .Type "elixir" %>
+- **App:** `<% .Snake %>` (module `<% .Pascal %>`)
+<%- else if eq .Type "csharp" %>
+- **Project:** `<% .Pascal %>`
+<%- else if eq .Type "cpp" %>
+- **Target:** `<% .Name %>` (library `<% .Snake %>_lib`)
 <%- end %>
 
 ## Commands
@@ -134,6 +140,43 @@ make test   # zig build test --summary all
 make fmt    # zig fmt .
 make check  # zig fmt --check . && zig build test
 ```
+<%- else if eq .Type "shell" %>
+
+```sh
+make run    # ./bin/<% .Name %>
+make test   # bats tests/
+make lint   # shellcheck bin/<% .Name %>
+make fmt    # shfmt -w -i 2 -ci bin/<% .Name %>
+make check  # lint and test
+```
+<%- else if eq .Type "elixir" %>
+
+```sh
+make run    # mix run -e 'IO.puts(<% .Pascal %>.greet("world"))'
+make test   # mix test
+make fmt    # mix format
+make check  # mix format --check-formatted && mix test
+make clean  # rm -rf _build deps
+```
+<%- else if eq .Type "csharp" %>
+
+```sh
+make build  # dotnet build tests/<% .Pascal %>.Tests/<% .Pascal %>.Tests.csproj
+make run    # dotnet run --project src/<% .Pascal %>
+make test   # dotnet test tests/<% .Pascal %>.Tests/<% .Pascal %>.Tests.csproj
+make fmt    # dotnet format src/<% .Pascal %>/<% .Pascal %>.csproj
+make check  # test
+```
+<%- else if eq .Type "cpp" %>
+
+```sh
+make build  # cmake --preset default && cmake --build --preset default
+make run    # build and run ./build/<% .Name %>
+make test   # build and run ctest --preset default
+make fmt    # clang-format -i include/<% .Snake %>/*.hpp src/*.cpp tests/*.cpp
+make check  # test
+make clean  # rm -rf build
+```
 <%- else %>
 
 No build or test runner is configured yet for this language-agnostic (`<% .Type %>`) project. Document project-specific build, test, lint, and format commands here as tooling is added.
@@ -215,6 +258,30 @@ No build or test runner is configured yet for this language-agnostic (`<% .Type 
 - `src/main.zig` — executable entry point
 - `src/root.zig` — library module (`<% .Snake %>`) and unit tests
 - `build.zig`, `build.zig.zon` — Zig build graph and package manifest
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "shell" %>
+
+- `bin/<% .Name %>` — Bash CLI entry point
+- `tests/<% .Name %>.bats` — `bats` test suite
+- `.shellcheckrc` — ShellCheck configuration
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "elixir" %>
+
+- `lib/<% .Snake %>.ex` — main module (`<% .Pascal %>`)
+- `test/<% .Snake %>_test.exs` — `ExUnit` test suite
+- `mix.exs`, `.formatter.exs` — Mix project config and formatter settings
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "csharp" %>
+
+- `src/<% .Pascal %>/Program.cs` — application entry point (`src/<% .Pascal %>/Greeter.cs` for library logic)
+- `tests/<% .Pascal %>.Tests/GreeterTests.cs` — `xUnit` test suite
+- `src/<% .Pascal %>/<% .Pascal %>.csproj` — .NET 9 project file
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "cpp" %>
+
+- `src/main.cpp` — executable entry point (`src/greeter.cpp`, `include/<% .Snake %>/greeter.hpp` for library code)
+- `tests/greeter_test.cpp` — `CTest` test suite
+- `CMakeLists.txt`, `CMakePresets.json`, `.clang-format` — CMake build and formatting config
 - `docs/` — documentation and architecture decision records
 <%- else %>
 

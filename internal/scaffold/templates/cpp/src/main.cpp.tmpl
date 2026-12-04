@@ -1,0 +1,8 @@
+#include "<% .Snake %>/greeter.hpp"
+
+#include <iostream>
+
+int main(int argc, char *argv[]) {
+  std::cout << <% .Snake %>::greet(argc > 1 ? argv[1] : "") << '\n';
+  return 0;
+}

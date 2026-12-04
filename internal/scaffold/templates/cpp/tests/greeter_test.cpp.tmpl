@@ -1,0 +1,9 @@
+#include "<% .Snake %>/greeter.hpp"
+
+#include <cassert>
+
+int main() {
+  assert(<% .Snake %>::greet("") == "Hello, world!");
+  assert(<% .Snake %>::greet("Forge") == "Hello, Forge!");
+  return 0;
+}

@@ -26,6 +26,7 @@ type Options struct {
 	Name        string // project name, e.g. "my-tool"
 	Pkg         string // Go-identifier-safe package name derived from Name (lowercase, no separators)
 	Snake       string // snake_case identifier derived from Name (Python package, Rust crate)
+	Pascal      string // PascalCase identifier derived from Name (Elixir module, C# project)
 	Module      string // Go module path
 	Description string
 	Author      string
@@ -76,6 +77,18 @@ func (o Options) IsJava() bool { return o.Lang() == "java" }
 
 // IsBun reports whether the project type is a Bun project.
 func (o Options) IsBun() bool { return o.Lang() == "bun" }
+
+// IsShell reports whether the project type is a Bash/Shell project.
+func (o Options) IsShell() bool { return o.Lang() == "shell" }
+
+// IsElixir reports whether the project type is an Elixir project.
+func (o Options) IsElixir() bool { return o.Lang() == "elixir" }
+
+// IsCSharp reports whether the project type is a C# (.NET) project.
+func (o Options) IsCSharp() bool { return o.Lang() == "csharp" }
+
+// IsCPP reports whether the project type is a C++ project.
+func (o Options) IsCPP() bool { return o.Lang() == "cpp" }
 
 // UsesNpm reports whether the project installs dependencies with npm.
 func (o Options) UsesNpm() bool { return o.IsNode() || o.IsTypeScript() }
@@ -160,6 +173,26 @@ func SnakeName(name string) string {
 	return out
 }
 
+// toPascal derives a PascalCase identifier from a project name by splitting on '-', '_', and '.'
+// and capitalizing the first ASCII letter of each non-empty segment (e.g. "my-app" -> "MyApp").
+func toPascal(name string) string {
+	var b strings.Builder
+	for _, seg := range strings.FieldsFunc(name, func(r rune) bool {
+		return r == '-' || r == '_' || r == '.'
+	}) {
+		if seg == "" {
+			continue
+		}
+		if seg[0] >= 'a' && seg[0] <= 'z' {
+			b.WriteByte(seg[0] - 'a' + 'A')
+			b.WriteString(seg[1:])
+		} else {
+			b.WriteString(seg)
+		}
+	}
+	return b.String()
+}
+
 // zigFingerprint returns a build.zig.zon fingerprint for package name: the name's CRC32 in the
 // high 32 bits (Zig checks this) and a random id in the low 32, never 0 or 0xffffffff.
 func zigFingerprint(name string) (string, error) {
@@ -223,6 +256,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.Snake == "" {
 		o.Snake = SnakeName(o.Name)
+	}
+	if o.Pascal == "" {
+		o.Pascal = toPascal(o.Name)
 	}
 	if o.IsZig() && o.ZigFingerprint == "" {
 		fp, err := zigFingerprint(o.Snake)
@@ -325,7 +361,7 @@ func renderSet(set string, opts Options) ([]File, error) {
 			return err
 		}
 
-		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__javapath__", opts.JavaPath()).Replace(rel)
+		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath()).Replace(rel)
 		content := raw
 		if strings.HasSuffix(dest, ".tmpl") {
 			dest = strings.TrimSuffix(dest, ".tmpl")

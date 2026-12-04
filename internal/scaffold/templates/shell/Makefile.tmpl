@@ -1,0 +1,24 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: run
+run: ## Run the CLI
+	./bin/<% .Name %>
+
+.PHONY: test
+test: ## Run tests
+	bats tests/
+
+.PHONY: lint
+lint: ## Lint scripts with shellcheck
+	shellcheck bin/<% .Name %>
+
+.PHONY: fmt
+fmt: ## Format scripts with shfmt
+	shfmt -w -i 2 -ci bin/<% .Name %>
+
+.PHONY: check
+check: lint test ## Lint and test

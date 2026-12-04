@@ -6,7 +6,7 @@
 
 `forge` scaffolds new projects using industry-standard structure — README, LICENSE, `.gitignore`,
 `.editorconfig`, CHANGELOG, CONTRIBUTING, `docs/`, CI workflows, a Makefile and starter code with tests —
-so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam and Zig.
+so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C# and C++.
 
 **📖 [Read the wiki](https://github.com/DanielTso/forge/wiki)**: [Quick Start](https://github.com/DanielTso/forge/wiki/Quick-Start) · [Project Types](https://github.com/DanielTso/forge/wiki/Project-Types) · [Using forge with AI](https://github.com/DanielTso/forge/wiki/Using-forge-with-AI) · [Troubleshooting](https://github.com/DanielTso/forge/wiki/Troubleshooting-and-FAQ)
 
@@ -43,7 +43,7 @@ Added dockerfile to this go-cli project:
 ```
 
 Every generated project is tested in CI with its own toolchain via `make test` (golangci-lint; ruff, mypy, pytest;
-eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam and Zig), and
+eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam, Zig, Shell, Elixir, C# and C++), and
 `make test-docker` builds and runs every generated Dockerfile locally.
 
 ## Install
@@ -85,7 +85,7 @@ forge new                                    # interactive: asks for each option
 forge new --guide                            # beginner wizard: picks a type from what you are building
 forge new my-tool                            # Go CLI in ./my-tool (default type)
 forge new my-api -t go-service -m github.com/me/my-api
-forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, go-lib, generic
+forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, go-lib, generic
 forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
 forge add                                    # list components
@@ -108,7 +108,7 @@ Go or Java module (Go and Java types), author and license, offering sensible def
 
 | Flag | Meaning |
 | --- | --- |
-| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `generic` |
+| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `generic` |
 | `-m, --module` | Go or Java module path (default: project name) |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
@@ -130,13 +130,13 @@ Existing files are **never** overwritten unless `--force` is given; on any confl
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript) or `Cargo.toml`, so content is tailored (override with `--type`). The project name is read from the
+TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln`, `CMakeLists.txt` or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 
 | Component | Adds |
 | --- | --- |
 | `ci` | GitHub Actions workflow for the language |
-| `dockerfile` | multi-stage / slim `Dockerfile` + `.dockerignore` (not for `go-lib`, `gleam`, `zig` or `generic`) |
+| `dockerfile` | multi-stage / slim `Dockerfile` + `.dockerignore` (not for `go-lib`, `gleam`, `zig`, `elixir` or `generic`) |
 | `license` | `LICENSE` (`--license`, `--author`) |
 | `gitignore`, `editorconfig` | language-aware `.gitignore`, `.editorconfig` |
 | `changelog`, `contributing` | `CHANGELOG.md`, `CONTRIBUTING.md` |
@@ -144,7 +144,7 @@ manifest (or `cmd/<name>`), then falls back to the directory name (`--name` over
 | `dependabot` | weekly dependency + GitHub Actions updates |
 | `docs` | `docs/` index and architecture page |
 | `makefile` | Makefile with `help/test/check/...` targets |
-| `lint` | `.golangci.yml`, `rustfmt.toml` or `eslint.config.js` |
+| `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`, `.shellcheckrc` or `.clang-format` |
 | `agents` | `AGENTS.md` guide tailored to the language for AI coding assistants |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
@@ -204,6 +204,10 @@ Example MCP server configuration:
 | `zig` | Zig 0.17 executable + library module, `zig build test`, `zig fmt`, valid package fingerprint |
 | `bun` | Bun + TypeScript, `bun:test`, built-in `bun check` type-checking, single-binary build |
 | `java` | Java 25 with Maven, JUnit 6, runnable jar; package from the module path (`io.github.<user>`) |
+| `shell` | Bash CLI in `bin/`, `bats` tests, `shellcheck`, `shfmt`, `.shellcheckrc`, Makefile, CI |
+| `elixir` | Elixir Mix project with ExUnit tests, `mix format`, Makefile, CI with `setup-beam` |
+| `csharp` | .NET 9 C# project with `xUnit` tests, `dotnet format`, Makefile, CI |
+| `cpp` | C++20 CMake project (`CMakePresets.json`), CTest, `.clang-format`, Makefile, CI |
 | `generic` | only the language-agnostic files below |
 
 All types include: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.gitignore`, `.editorconfig`,

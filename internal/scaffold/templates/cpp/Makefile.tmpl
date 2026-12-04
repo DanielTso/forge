@@ -1,0 +1,28 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: build
+build: ## Configure and build the project
+	cmake --preset default && cmake --build --preset default
+
+.PHONY: run
+run: build ## Build and run the executable
+	./build/<% .Name %>
+
+.PHONY: test
+test: build ## Build and run tests
+	ctest --preset default
+
+.PHONY: fmt
+fmt: ## Format C++ source files
+	clang-format -i include/<% .Snake %>/*.hpp src/*.cpp tests/*.cpp
+
+.PHONY: check
+check: test ## Run checks and tests
+
+.PHONY: clean
+clean: ## Remove build artifacts
+	rm -rf build

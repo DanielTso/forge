@@ -1,0 +1,26 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: run
+run: ## Run the program
+	mix run -e 'IO.puts(<% .Pascal %>.greet("world"))'
+
+.PHONY: test
+test: ## Run tests
+	mix test
+
+.PHONY: fmt
+fmt: ## Format code
+	mix format
+
+.PHONY: check
+check: ## Format check and test
+	mix format --check-formatted
+	mix test
+
+.PHONY: clean
+clean: ## Remove build output
+	rm -rf _build deps

@@ -1,0 +1,7 @@
+namespace <% .Pascal %>;
+
+public static class Greeter
+{
+    public static string Greet(string? name = null) =>
+        string.IsNullOrWhiteSpace(name) ? "Hello, world!" : $"Hello, {name.Trim()}!";
+}

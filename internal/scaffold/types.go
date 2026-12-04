@@ -99,6 +99,30 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make test", "make run"},
 	},
 	{
+		ID: "shell", Lang: "shell",
+		Description: "Bash CLI with shellcheck, shfmt and bats tests",
+		Sets:        []string{"common", "shell"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
+		ID: "elixir", Lang: "elixir",
+		Description: "Elixir Mix project with ExUnit and mix format",
+		Sets:        []string{"common", "elixir"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
+		ID: "csharp", Lang: "csharp",
+		Description: ".NET 9 C# project with xUnit and dotnet format",
+		Sets:        []string{"common", "csharp"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
+		ID: "cpp", Lang: "cpp",
+		Description: "C++20 CMake project with CTest and clang-format",
+		Sets:        []string{"common", "cpp"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

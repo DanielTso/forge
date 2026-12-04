@@ -1,0 +1,15 @@
+#include "<% .Snake %>/greeter.hpp"
+
+#include <string>
+#include <string_view>
+
+namespace <% .Snake %> {
+
+std::string greet(std::string_view name) {
+  if (name.empty()) {
+    return "Hello, world!";
+  }
+  return "Hello, " + std::string(name) + "!";
+}
+
+}  // namespace <% .Snake %>

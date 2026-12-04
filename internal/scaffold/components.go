@@ -22,7 +22,7 @@ type Component struct {
 
 var components = []Component{
 	{Name: "ci", Description: "GitHub Actions CI workflow", Patterns: []string{".github/workflows/*"}},
-	{Name: "dockerfile", Description: "Dockerfile and .dockerignore", Extra: "dockerfile", ExcludeTypes: []string{"go-lib", "gleam", "zig", "generic"}},
+	{Name: "dockerfile", Description: "Dockerfile and .dockerignore", Extra: "dockerfile", ExcludeTypes: []string{"go-lib", "gleam", "zig", "elixir", "generic"}},
 	{Name: "license", Description: "LICENSE file (see --license)", Patterns: []string{"LICENSE"}},
 	{Name: "gitignore", Description: ".gitignore for the project's language", Patterns: []string{".gitignore"}},
 	{Name: "editorconfig", Description: ".editorconfig", Patterns: []string{".editorconfig"}},
@@ -32,7 +32,7 @@ var components = []Component{
 	{Name: "github", Description: "GitHub issue and pull request templates", Patterns: []string{".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md"}},
 	{Name: "docs", Description: "docs/ index and architecture page", Patterns: []string{"docs/*"}},
 	{Name: "makefile", Description: "Makefile with standard developer tasks", Patterns: []string{"Makefile"}},
-	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js"}},
+	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", ".shellcheckrc", ".clang-format"}},
 	{Name: "agents", Description: "AGENTS.md guide for AI coding assistants", Extra: "agents"},
 }
 

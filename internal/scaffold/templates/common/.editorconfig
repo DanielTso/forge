@@ -17,5 +17,5 @@ indent_style = tab
 [*.md]
 trim_trailing_whitespace = false
 
-[*.{py,rs,java,zig}]
+[*.{py,rs,java,zig,cs}]
 indent_size = 4

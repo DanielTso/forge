@@ -80,6 +80,22 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "Cargo.toml"):
 		d.Type = "rust"
 		d.Name = tomlName(filepath.Join(dir, "Cargo.toml"), "package")
+	case fileExists(dir, "mix.exs"):
+		d.Type = "elixir"
+		d.Name = mixAppName(filepath.Join(dir, "mix.exs"))
+	case func() bool {
+		name, ok := detectCSharp(dir)
+		if ok {
+			d.Type = "csharp"
+			d.Name = name
+		}
+		return ok
+	}():
+	case fileExists(dir, "CMakeLists.txt"):
+		d.Type = "cpp"
+		d.Name = cmakeProjectName(filepath.Join(dir, "CMakeLists.txt"))
+	case fileExists(dir, ".shellcheckrc"):
+		d.Type = "shell"
 	}
 	return d, nil
 }
@@ -288,6 +304,61 @@ func pomArtifactID(file string) string {
 		return ""
 	}
 	return strings.TrimSpace(pom.ArtifactID)
+}
+
+var (
+	mixAppRe       = regexp.MustCompile(`\bapp:\s*:([A-Za-z_][A-Za-z0-9_]*)`)
+	cmakeProjectRe = regexp.MustCompile(`(?i)\bproject\(\s*"?([A-Za-z][A-Za-z0-9._-]*)"?`)
+)
+
+func mixAppName(file string) string {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return ""
+	}
+	m := mixAppRe.FindSubmatch(b)
+	if m == nil {
+		return ""
+	}
+	return string(m[1])
+}
+
+func detectCSharp(dir string) (string, bool) {
+	patterns := []string{
+		filepath.Join(dir, "*.sln"),
+		filepath.Join(dir, "*.csproj"),
+		filepath.Join(dir, "src", "*", "*.csproj"),
+	}
+	for _, pat := range patterns {
+		matches, err := filepath.Glob(pat)
+		if err != nil {
+			continue
+		}
+		for _, match := range matches {
+			info, err := os.Stat(match)
+			if err != nil || info.IsDir() {
+				continue
+			}
+			stem := strings.TrimSuffix(filepath.Base(match), filepath.Ext(match))
+			if ValidateName(stem) == nil {
+				return stem, true
+			}
+			return "", true
+		}
+	}
+	return "", false
+}
+
+func cmakeProjectName(file string) string {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return ""
+	}
+	m := cmakeProjectRe.FindSubmatch(b)
+	if m == nil {
+		return ""
+	}
+	return string(m[1])
 }
 
 func fileExists(dir, name string) bool {

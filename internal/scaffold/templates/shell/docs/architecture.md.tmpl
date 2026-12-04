@@ -1,0 +1,10 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `bin/<% .Name %>` | Executable Bash script (`set -euo pipefail`, sourceable for tests) |
+| `tests/<% .Name %>.bats` | Bats test suite exercising the CLI |
+| `.shellcheckrc` | ShellCheck linter configuration |
+| `Makefile` | Common tasks (`make help`) |

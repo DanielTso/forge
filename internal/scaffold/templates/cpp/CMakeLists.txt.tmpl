@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+project(<% .Name %> VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(<% .Snake %>_lib src/greeter.cpp)
+target_include_directories(<% .Snake %>_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+add_executable(<% .Name %> src/main.cpp)
+target_link_libraries(<% .Name %> PRIVATE <% .Snake %>_lib)
+
+enable_testing()
+add_executable(<% .Snake %>_test tests/greeter_test.cpp)
+target_link_libraries(<% .Snake %>_test PRIVATE <% .Snake %>_lib)
+add_test(NAME greeter_test COMMAND <% .Snake %>_test)
+
+if(MSVC)
+  set(_warnings /W4)
+else()
+  set(_warnings -Wall -Wextra -Wpedantic)
+endif()
+
+target_compile_options(<% .Snake %>_lib PRIVATE ${_warnings})
+target_compile_options(<% .Name %> PRIVATE ${_warnings})
+target_compile_options(<% .Snake %>_test PRIVATE ${_warnings})

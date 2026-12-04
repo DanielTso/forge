@@ -82,6 +82,18 @@ func TestDetect(t *testing.T) {
 			Detected{Type: "python", Name: "py#app"}},
 		{"deno.jsonc with comments and trailing comma", map[string]string{"deno.jsonc": "{\n  // line comment\n  /* block comment */\n  \"name\": \"@me/deno-tool\",\n}\n"},
 			Detected{Type: "deno", Name: "deno-tool"}},
+		{"elixir", map[string]string{"mix.exs": "defmodule MyApp.MixProject do\n  def project do\n    [app: :my_app, version: \"0.1.0\"]\n  end\nend\n"},
+			Detected{Type: "elixir", Name: "my_app"}},
+		{"csharp sln", map[string]string{"MyApp.sln": ""},
+			Detected{Type: "csharp", Name: "MyApp"}},
+		{"csharp root csproj", map[string]string{"MyTool.csproj": "<Project/>"},
+			Detected{Type: "csharp", Name: "MyTool"}},
+		{"csharp src csproj", map[string]string{"src/DemoApp/DemoApp.csproj": "<Project/>"},
+			Detected{Type: "csharp", Name: "DemoApp"}},
+		{"cpp", map[string]string{"CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(my_cpp VERSION 0.1.0 LANGUAGES CXX)\n"},
+			Detected{Type: "cpp", Name: "my_cpp"}},
+		{"shell", map[string]string{".shellcheckrc": "shell=bash\n"},
+			Detected{Type: "shell"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -131,7 +143,7 @@ func TestComponentErrors(t *testing.T) {
 		t.Error("expected error for unknown component")
 	}
 	dockerfile, _ := LookupComponent("dockerfile")
-	for _, typ := range []string{"go-lib", "gleam", "zig", "generic"} {
+	for _, typ := range []string{"go-lib", "gleam", "zig", "elixir", "generic"} {
 		if _, err := RenderComponent(newOpts(t, typ), dockerfile); err == nil {
 			t.Errorf("dockerfile should not apply to %s", typ)
 		}
@@ -146,6 +158,7 @@ func TestDockerfileIsLanguageSpecific(t *testing.T) {
 	want := map[string]string{
 		"go-cli": "golang:", "go-service": "golang:", "python": "python:", "node": "node:", "rust": "rust:",
 		"typescript": "node:", "deno": "denoland/deno:", "java": "eclipse-temurin:", "bun": "oven/bun:",
+		"shell": "alpine:", "csharp": "mcr.microsoft.com/dotnet/", "cpp": "debian:",
 	}
 	c, _ := LookupComponent("dockerfile")
 	for typ, base := range want {
@@ -183,6 +196,10 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"rust":       "cargo test",
 		"gleam":      "gleam test",
 		"zig":        "zig build",
+		"shell":      "bats",
+		"elixir":     "mix test",
+		"csharp":     "dotnet test",
+		"cpp":        "ctest",
 		"generic":    "my-proj",
 	}
 
@@ -201,7 +218,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 			if strings.TrimSpace(body) == "" {
 				t.Fatalf("AGENTS.md is empty for %s", pt.ID)
 			}
-			for _, bad := range []string{"<%", "%>", "__name__", "__pkg__", "__snake__", "__javapath__"} {
+			for _, bad := range []string{"<%", "%>", "__name__", "__pkg__", "__snake__", "__pascal__", "__javapath__"} {
 				if strings.Contains(body, bad) {
 					t.Errorf("AGENTS.md for %s contains unrendered marker %q", pt.ID, bad)
 				}

@@ -22,22 +22,22 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Command-line tool",
 		summary: "terminal apps, utilities, and developer tools",
-		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java"},
+		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp"},
 	},
 	{
 		label:   "Web API or service",
 		summary: "HTTP servers, backends, and microservices",
-		types:   []string{"go-service", "python", "typescript", "node", "deno", "bun", "java", "rust"},
+		types:   []string{"go-service", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp"},
 	},
 	{
 		label:   "Reusable library or package",
 		summary: "shared code or modules for other projects",
-		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam"},
+		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp"},
 	},
 	{
 		label:   "Quick script or prototype",
 		summary: "small scripts, experiments, and automation",
-		types:   []string{"python", "bun", "deno", "node"},
+		types:   []string{"python", "shell", "bun", "deno", "node"},
 	},
 	{
 		label:   "General / docs / notes project",
@@ -250,6 +250,26 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("src/main/java/%s/App.java (main class)", opts.JavaPath()),
 			tests: fmt.Sprintf("src/test/java/%s/AppTest.java (JUnit tests)", opts.JavaPath()),
+		}
+	case "shell":
+		return tourSpec{
+			entry: fmt.Sprintf("bin/%s (Bash CLI entry point)", opts.Name),
+			tests: fmt.Sprintf("tests/%s.bats (bats tests)", opts.Name),
+		}
+	case "elixir":
+		return tourSpec{
+			entry: fmt.Sprintf("lib/%s.ex (main module %s)", opts.Snake, opts.Pascal),
+			tests: fmt.Sprintf("test/%s_test.exs (ExUnit tests)", opts.Snake),
+		}
+	case "csharp":
+		return tourSpec{
+			entry: fmt.Sprintf("src/%s/Program.cs (entry point) and src/%s/Greeter.cs", opts.Pascal, opts.Pascal),
+			tests: fmt.Sprintf("tests/%s.Tests/GreeterTests.cs (xUnit tests)", opts.Pascal),
+		}
+	case "cpp":
+		return tourSpec{
+			entry: fmt.Sprintf("src/main.cpp (executable) and include/%s/greeter.hpp", opts.Snake),
+			tests: "tests/greeter_test.cpp (CTest suite)",
 		}
 	default:
 		return tourSpec{

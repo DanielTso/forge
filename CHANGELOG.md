@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
+### Added
+
+- Four new project types (17 total):
+  - `shell`: POSIX/Bash CLI (`bin/<name>` with `set -euo pipefail`, `shellcheck`, `shfmt`, Bats tests, Dockerfile, CI).
+  - `elixir`: Mix project (`lib/`, ExUnit tests, `mix format`, CI via `erlef/setup-beam`).
+  - `csharp`: .NET 9 SDK solution (`<Pascal>.sln`, `src/` + `tests/` with xUnit, `dotnet format`, NuGet Dependabot, multi-stage Dockerfile, CI).
+  - `cpp`: C++20 CMake project (`CMakeLists.txt`, `CMakePresets.json`, `include/` + `src/` + `tests/` with CTest, `.clang-format`, Dockerfile, CI).
+- `Options.Pascal` and `__pascal__` path placeholder for PascalCase project layouts.
+- Project detection, `forge doctor`, `forge add agents`, and `forge new --guide` support for all four new types.
+
 ## [0.7.0] - 2026-12-03
 
 ### Added
@@ -156,7 +168,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/DanielTso/forge/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DanielTso/forge/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DanielTso/forge/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DanielTso/forge/compare/v0.4.1...v0.5.0
