@@ -115,7 +115,9 @@ func PlanUpgrade(dir string) (UpgradePlan, error) {
 		}
 	}
 	if plan.Workflows == 0 {
-		plan.Suggestions = append(plan.Suggestions, "ci")
+		if det, err := Detect(dir); err == nil && det.Type != "generic" {
+			plan.Suggestions = append(plan.Suggestions, "ci")
+		}
 	}
 	sort.Strings(plan.Suggestions)
 	return plan, nil
@@ -138,8 +140,20 @@ var toolKeys = map[string]map[string]toolPolicy{
 
 var (
 	stepStartRe = regexp.MustCompile(`^\s*-\s`)
+	anyUsesRe   = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
 	withKeyRe   = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?)(\d+(?:\.\d+)*)(["']?)(.*)$`)
 )
+
+func leadingIndent(line string) int {
+	n := 0
+	for i := 0; i < len(line); i++ {
+		if line[i] != ' ' && line[i] != '\t' {
+			break
+		}
+		n++
+	}
+	return n
+}
 
 // ToolPins returns the tool versions forge's workflow templates set, keyed by action and `with:` key.
 func ToolPins() (map[string]map[string]string, error) {
@@ -153,13 +167,27 @@ func ToolPins() (map[string]map[string]string, error) {
 			return err
 		}
 		action := ""
+		stepIndent := -1
 		for _, line := range strings.Split(string(b), "\n") {
-			if m := usesRe.FindStringSubmatch(line); m != nil {
-				action = m[2]
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 				continue
 			}
+			ind := leadingIndent(line)
 			if stepStartRe.MatchString(line) {
+				if stepIndent < 0 || ind <= stepIndent {
+					stepIndent = ind
+					action = ""
+				}
+			} else if stepIndent >= 0 && ind <= stepIndent {
 				action = ""
+				stepIndent = -1
+			}
+			if m := anyUsesRe.FindStringSubmatch(line); m != nil {
+				action = m[1]
+				if stepIndent < 0 {
+					stepIndent = ind
+				}
 				continue
 			}
 			m := withKeyRe.FindStringSubmatch(line)
@@ -206,25 +234,41 @@ func compareVersions(a, b string) int {
 // leaving every other byte as it was. It also returns advice about tool versions it won't change.
 func upgradeWorkflow(rel string, src []byte, pins map[string]ActionPin, tools map[string]map[string]string) ([]byte, []ActionChange, []string) {
 	var (
-		changes  []ActionChange
-		advice   []string
-		action   string
-		lines    = strings.Split(string(src), "\n")
-		modified bool
+		changes    []ActionChange
+		advice     []string
+		action     string
+		stepIndent = -1
+		lines      = strings.Split(string(src), "\n")
+		modified   bool
 	)
 	for i, line := range lines {
-		if m := usesRe.FindStringSubmatch(line); m != nil {
-			action = m[2]
-			pin, ok := pins[m[2]]
-			if major, _ := strconv.Atoi(m[4]); ok && major < pin.Major {
-				changes = append(changes, ActionChange{File: rel, Line: i + 1, Action: m[2], From: m[3], To: pin.Ref})
-				lines[i] = strings.Replace(line, m[2]+"@"+m[3], m[2]+"@"+pin.Ref, 1)
-				modified = true
-			}
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
+		ind := leadingIndent(line)
 		if stepStartRe.MatchString(line) {
+			if stepIndent < 0 || ind <= stepIndent {
+				stepIndent = ind
+				action = ""
+			}
+		} else if stepIndent >= 0 && ind <= stepIndent {
 			action = ""
+			stepIndent = -1
+		}
+		if m := anyUsesRe.FindStringSubmatch(line); m != nil {
+			action = m[1]
+			if stepIndent < 0 {
+				stepIndent = ind
+			}
+			if um := usesRe.FindStringSubmatch(line); um != nil {
+				pin, ok := pins[um[2]]
+				if major, _ := strconv.Atoi(um[4]); ok && major < pin.Major {
+					changes = append(changes, ActionChange{File: rel, Line: i + 1, Action: um[2], From: um[3], To: pin.Ref})
+					lines[i] = strings.Replace(line, um[2]+"@"+um[3], um[2]+"@"+pin.Ref, 1)
+					modified = true
+				}
+			}
 			continue
 		}
 		m := withKeyRe.FindStringSubmatch(line)
