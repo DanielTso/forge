@@ -139,6 +139,9 @@ func TestFreshProjectsAreAlreadyCurrent(t *testing.T) {
 		if len(plan.Changes) != 0 {
 			t.Errorf("%s: freshly generated project needs upgrades: %+v", pt.ID, plan.Changes)
 		}
+		if len(plan.Advisories) != 0 {
+			t.Errorf("%s: freshly generated project has advisories: %+v", pt.ID, plan.Advisories)
+		}
 	}
 }
 
@@ -318,5 +321,109 @@ func TestApplyUpgradeRejectsSymlink(t *testing.T) {
 	}
 	if string(got) != "keep\n" {
 		t.Fatalf("outside file modified: got %q, want %q", got, "keep\n")
+	}
+}
+
+func TestToolPinsIncludesAllRuntimes(t *testing.T) {
+	tools, err := ToolPins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		action string
+		key    string
+		ver    string
+	}{
+		{"actions/setup-go", "go-version", DefaultGoVersion()},
+		{"actions/setup-node", "node-version", "24"},
+		{"actions/setup-python", "python-version", "3.13"},
+		{"denoland/setup-deno", "deno-version", "2.9.8"},
+		{"oven-sh/setup-bun", "bun-version", "1.4.4"},
+	}
+	for _, w := range want {
+		if got := tools[w.action][w.key]; got != w.ver {
+			t.Errorf("ToolPins()[%q][%q] = %q, want %q", w.action, w.key, got, w.ver)
+		}
+	}
+}
+
+func TestUpgradeWorkflowAllToolchains(t *testing.T) {
+	dir := t.TempDir()
+	body := `jobs:
+  t:
+    steps:
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.22"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.1.0
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.1.0"
+`
+	p := writeWorkflow(t, dir, "ci.yml", body)
+
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(plan.Changes) != 2 {
+		t.Fatalf("want 2 changes (deno, bun), got %+v", plan.Changes)
+	}
+	if c := plan.Changes[0]; c.Action != "denoland/setup-deno deno-version" || c.From != "2.1.0" || c.To != "2.9.8" {
+		t.Errorf("first change: %+v", c)
+	}
+	if c := plan.Changes[1]; c.Action != "oven-sh/setup-bun bun-version" || c.From != "1.1.0" || c.To != "1.4.4" {
+		t.Errorf("second change: %+v", c)
+	}
+
+	if len(plan.Advisories) != 3 {
+		t.Fatalf("want 3 advisories (go, node, python), got %q", plan.Advisories)
+	}
+	wantAdvice := []string{
+		"actions/setup-go go-version",
+		"actions/setup-node node-version",
+		"actions/setup-python python-version",
+	}
+	for i, sub := range wantAdvice {
+		if !strings.Contains(plan.Advisories[i], sub) {
+			t.Errorf("advisory[%d] = %q, want substring %q", i, plan.Advisories[i], sub)
+		}
+	}
+
+	if err := ApplyUpgrade(dir, plan); err != nil {
+		t.Fatal(err)
+	}
+	gotBytes, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(gotBytes)
+	for _, wantLine := range []string{
+		`go-version: "1.22"`,
+		`node-version: 20`,
+		`python-version: "3.10"`,
+		`python-version: ${{ matrix.python-version }}`,
+		`deno-version: v2.9.8`,
+		`deno-version: v2.x`,
+		`bun-version: "1.4.4"`,
+	} {
+		if !strings.Contains(got, wantLine) {
+			t.Errorf("updated workflow missing %q:\n%s", wantLine, got)
+		}
 	}
 }

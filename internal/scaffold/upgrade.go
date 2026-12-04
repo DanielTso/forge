@@ -133,16 +133,51 @@ const (
 
 // toolKeys lists, per action, the `with:` keys holding a tool version and what upgrade does with them.
 var toolKeys = map[string]map[string]toolPolicy{
-	"erlef/setup-beam":   {"gleam-version": toolBump, "otp-version": toolAdvise},
-	"mlugg/setup-zig":    {"version": toolAdvise},
-	"actions/setup-java": {"java-version": toolAdvise},
+	"actions/setup-go":     {"go-version": toolAdvise},
+	"actions/setup-node":   {"node-version": toolAdvise},
+	"actions/setup-python": {"python-version": toolAdvise},
+	"denoland/setup-deno":  {"deno-version": toolBump},
+	"oven-sh/setup-bun":    {"bun-version": toolBump},
+	"erlef/setup-beam":     {"gleam-version": toolBump, "otp-version": toolAdvise},
+	"mlugg/setup-zig":      {"version": toolAdvise},
+	"actions/setup-java":   {"java-version": toolAdvise},
 }
 
 var (
-	stepStartRe = regexp.MustCompile(`^\s*-\s`)
-	anyUsesRe   = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
-	withKeyRe   = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?)(\d+(?:\.\d+)*)(["']?)(.*)$`)
+	stepStartRe    = regexp.MustCompile(`^\s*-\s`)
+	anyUsesRe      = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
+	withKeyRe      = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)(["']?)(\s*(?:#.*)?)$`)
+	matrixKeyRe    = regexp.MustCompile(`^\s+(node-version|python-version):\s*\[([^\]]+)\]`)
+	versionTokenRe = regexp.MustCompile(`\d+(?:\.\d+)*`)
+	dockerFromRe   = regexp.MustCompile(`(?m)^FROM\s+([^\s:]+):(\d+(?:\.\d+)*)`)
 )
+
+var matrixToolActions = map[string]string{
+	"node-version":   "actions/setup-node",
+	"python-version": "actions/setup-python",
+}
+
+var dockerfileToolSources = []struct {
+	path   string
+	image  string
+	action string
+	key    string
+}{
+	{"templates/extras/dockerfile/deno/Dockerfile.tmpl", "denoland/deno", "denoland/setup-deno", "deno-version"},
+	{"templates/extras/dockerfile/bun/Dockerfile.tmpl", "oven/bun", "oven-sh/setup-bun", "bun-version"},
+}
+
+func recordToolPin(pins map[string]map[string]string, action, key, ver string) {
+	if ver == "" {
+		return
+	}
+	if pins[action] == nil {
+		pins[action] = map[string]string{}
+	}
+	if cur := pins[action][key]; cur == "" || compareVersions(ver, cur) > 0 {
+		pins[action][key] = ver
+	}
+}
 
 func leadingIndent(line string) int {
 	n := 0
@@ -155,9 +190,11 @@ func leadingIndent(line string) int {
 	return n
 }
 
-// ToolPins returns the tool versions forge's workflow templates set, keyed by action and `with:` key.
+// ToolPins returns the tool versions forge's templates set, keyed by action and `with:` key.
 func ToolPins() (map[string]map[string]string, error) {
 	pins := map[string]map[string]string{}
+	recordToolPin(pins, "actions/setup-go", "go-version", DefaultGoVersion())
+
 	err := fs.WalkDir(templateFS, "templates", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.Contains(p, "/.github/workflows/") {
 			return err
@@ -172,6 +209,13 @@ func ToolPins() (map[string]map[string]string, error) {
 			trimmed := strings.TrimSpace(line)
 			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 				continue
+			}
+			if mm := matrixKeyRe.FindStringSubmatch(line); mm != nil {
+				if matAction, ok := matrixToolActions[mm[1]]; ok {
+					for _, ver := range versionTokenRe.FindAllString(mm[2], -1) {
+						recordToolPin(pins, matAction, mm[1], ver)
+					}
+				}
 			}
 			ind := leadingIndent(line)
 			if stepStartRe.MatchString(line) {
@@ -197,16 +241,27 @@ func ToolPins() (map[string]map[string]string, error) {
 			if _, ok := toolKeys[action][m[2]]; !ok {
 				continue
 			}
-			if pins[action] == nil {
-				pins[action] = map[string]string{}
-			}
-			if cur := pins[action][m[2]]; cur == "" || compareVersions(m[5], cur) > 0 {
-				pins[action][m[2]] = m[5]
-			}
+			recordToolPin(pins, action, m[2], m[5])
 		}
 		return nil
 	})
-	return pins, err
+	if err != nil {
+		return pins, err
+	}
+
+	for _, src := range dockerfileToolSources {
+		b, err := fs.ReadFile(templateFS, src.path)
+		if err != nil {
+			return pins, err
+		}
+		for _, m := range dockerFromRe.FindAllStringSubmatch(string(b), -1) {
+			if m[1] == src.image {
+				recordToolPin(pins, src.action, src.key, m[2])
+			}
+		}
+	}
+
+	return pins, nil
 }
 
 // compareVersions compares dotted numeric versions ("1.19.2" vs "1.20"): -1, 0 or 1.
