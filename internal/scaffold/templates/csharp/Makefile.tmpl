@@ -18,7 +18,9 @@ test: ## Run tests
 
 .PHONY: fmt
 fmt: ## Format code
-	dotnet format src/<% .Pascal %>/<% .Pascal %>.csproj
+	dotnet format
 
 .PHONY: check
-check: test ## Run checks
+check: ## Run checks
+	dotnet format --verify-no-changes
+	dotnet test tests/<% .Pascal %>.Tests/<% .Pascal %>.Tests.csproj
