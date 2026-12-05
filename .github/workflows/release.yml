@@ -17,6 +17,18 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # Package signing keys (see keys/README.md): written to files only for this job.
+      - name: Write package signing keys
+        env:
+          NFPM_GPG_KEY: ${{ secrets.NFPM_GPG_KEY }}
+          NFPM_APK_KEY: ${{ secrets.NFPM_APK_KEY }}
+        run: |
+          test -n "$NFPM_GPG_KEY" && test -n "$NFPM_APK_KEY" || { echo "::error::missing NFPM_GPG_KEY / NFPM_APK_KEY secret"; exit 1; }
+          umask 077
+          printf '%s\n' "$NFPM_GPG_KEY" > "$RUNNER_TEMP/forge-packages.secret.asc"
+          printf '%s\n' "$NFPM_APK_KEY" > "$RUNNER_TEMP/forge-packages.rsa"
+          echo "NFPM_GPG_KEY_FILE=$RUNNER_TEMP/forge-packages.secret.asc" >> "$GITHUB_ENV"
+          echo "NFPM_APK_KEY_FILE=$RUNNER_TEMP/forge-packages.rsa" >> "$GITHUB_ENV"
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"

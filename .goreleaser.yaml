@@ -44,6 +44,8 @@ changelog:
 
 # Linux packages (.deb, .rpm, .apk). The file names carry no version, so
 # releases/latest/download/forge_linux_amd64.deb is a stable URL.
+# Signing: the release workflow writes the NFPM_GPG_KEY (deb, rpm) and NFPM_APK_KEY (apk) secrets to
+# files; their public halves are keys/forge-packages.asc and keys/forge-packages.rsa.pub.
 nfpms:
   - id: packages
     ids: [forge]
@@ -72,6 +74,17 @@ nfpms:
         packager: apk
       - src: LICENSE
         dst: /usr/share/doc/forge/copyright
+    deb:
+      signature:
+        key_file: "{{ .Env.NFPM_GPG_KEY_FILE }}"
+    rpm:
+      signature:
+        key_file: "{{ .Env.NFPM_GPG_KEY_FILE }}"
+    apk:
+      signature:
+        key_file: "{{ .Env.NFPM_APK_KEY_FILE }}"
+        # The public key's file name under /etc/apk/keys/.
+        key_name: forge-packages.rsa.pub
 
 # Scoop: `scoop bucket add forge https://github.com/DanielTso/forge` then `scoop install forge`
 # (the bucket is this repository; the release workflow commits the manifest to bucket/).
@@ -88,6 +101,32 @@ scoops:
       name: goreleaserbot
       email: bot@goreleaser.com
     commit_msg_template: "Scoop update for {{ .ProjectName }} {{ .Tag }}"
+
+# winget: the release workflow commits the manifests to winget/ in this repository; they are then
+# submitted to microsoft/winget-pkgs by hand (`winget install DanielTso.forge` once accepted).
+winget:
+  - name: forge
+    publisher: DanielTso
+    package_identifier: DanielTso.forge
+    short_description: Scaffold projects with industry-standard structure
+    description: >-
+      forge is a command-line tool that creates new projects (Go, Python, TypeScript, Rust, Java, C#,
+      OpenTofu and more) with tests, CI, linting, a Dockerfile and docs already set up.
+    license: MIT
+    license_url: https://github.com/DanielTso/forge/blob/main/LICENSE
+    homepage: https://github.com/DanielTso/forge
+    publisher_url: https://github.com/DanielTso
+    publisher_support_url: https://github.com/DanielTso/forge/issues
+    release_notes_url: https://github.com/DanielTso/forge/releases/tag/{{ .Tag }}
+    tags: [cli, scaffolding, project-generator, developer-tools]
+    path: winget/manifests/d/DanielTso/forge/{{ .Version }}
+    repository:
+      owner: DanielTso
+      name: forge
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    commit_msg_template: "winget update for {{ .ProjectName }} {{ .Tag }}"
 
 # Homebrew: `brew install DanielTso/forge/forge` (the tap is this repository; the release
 # workflow commits the cask to Casks/ with the repo's own GITHUB_TOKEN, so no extra secret).
