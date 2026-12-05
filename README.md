@@ -310,9 +310,10 @@ command = "forge"
 args = ["mcp"]
 ```
 
-To install the skill, copy or symlink `skills/forge/` to `.agents/skills/forge` (read by Codex, OpenCode,
-Antigravity, Gemini CLI, Copilot CLI and Cursor) or `.claude/skills/forge` (Claude Code), or to the same folders
-under your home directory for every project. It covers non-interactive flags, all 25 project types and 13
+To install the skill in a project, copy or symlink `skills/forge/` to `.agents/skills/forge` (read by Codex,
+OpenCode, Antigravity, Gemini CLI, Copilot CLI and Cursor) or `.claude/skills/forge` (Claude Code). For every
+project, use the same folders under your home directory (`~/.agents/skills/forge`, `~/.claude/skills/forge`),
+except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 25 project types and 13
 components, and how to use `forge mcp`.
 
 ## Project types

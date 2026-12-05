@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -148,9 +149,15 @@ func TestWebTypesDetect(t *testing.T) {
 		{"multi-line array after extras", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\n  \"sqlmodel[asyncio]\",\n  'fastapi[standard] >= 0.1 ; python_version > \"3.10\"',\n]\n"}, "fastapi"},
 		{"optional dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[project.optional-dependencies]\nweb = [\"fastapi\"]\n"}, "fastapi"},
 		{"dependency group", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[dependency-groups]\nserve = [\"fastapi\"]\n"}, "fastapi"},
+		{"group named fastapi is not a dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[dependency-groups]\nfastapi = [\"click\"]\ndev = [{ include-group = \"fastapi\" }]\n"}, "python"},
+		{"table inside a ''' string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndescription = '''\nExample:\n[tool.fastapi]\n'''\ndependencies = [\"requests\"]\n"}, "python"},
+		{"dependency inside a \"\"\" string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\nreadme = \"\"\"\n[project]\ndependencies = [\"fastapi\"]\n\"\"\"\ndependencies = [\"requests\"]\n"}, "python"},
+		{"real table after a multi-line string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndescription = \"\"\"\nAn API.\n\"\"\"\n\n[tool.fastapi]\nentrypoint = \"shop.main:app\"\n"}, "fastapi"},
 		{"nextjs config", map[string]string{"package.json": `{"name":"shop"}`, "tsconfig.json": "{}", "next.config.ts": ""}, "nextjs"},
 		{"nextjs dependency", map[string]string{"package.json": `{"name":"shop","dependencies":{"next":"16.5.0"}}`}, "nextjs"},
 		{"typescript stays", map[string]string{"package.json": `{"name":"shop"}`, "tsconfig.json": "{}"}, "typescript"},
+		{"nextjs with bun.lock", map[string]string{"package.json": `{"name":"shop","dependencies":{"next":"16.5.0"}}`, "bun.lock": ""}, "nextjs"},
+		{"bun without next stays bun", map[string]string{"package.json": `{"name":"shop"}`, "bun.lock": ""}, "bun"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -171,7 +178,8 @@ func TestWebTypesReservedNames(t *testing.T) {
 	for _, c := range []struct{ typ, name string }{
 		{"fastapi", "fastapi"}, {"fastapi", "pydantic"}, {"fastapi", "rich"}, {"fastapi", "python-multipart"},
 		{"fastapi", "Typing_Extensions"}, {"fastapi", "class"}, {"fastapi", "json"}, {"fastapi", "test"},
-		{"python", "json"}, {"python", "import"}, {"nextjs", "next"}, {"nextjs", "react-dom"},
+		{"python", "json"}, {"python", "import"}, {"python", "shop-"}, {"fastapi", "shop."}, {"fastapi", "yaml"},
+		{"fastapi", "dotenv"}, {"nextjs", "next"}, {"nextjs", "react-dom"},
 	} {
 		o := Options{Name: c.name, Type: c.typ, License: "MIT"}
 		if err := o.Normalize(); err != nil {
@@ -245,6 +253,20 @@ func TestKeepExisting(t *testing.T) {
 		}
 		if KeptNote(d, "CLAUDE.md") == "" {
 			t.Errorf("CLAUDE.md -> %s: no hint to add @AGENTS.md", target)
+		}
+	}
+	// A CLAUDE.md pointing at a device must not be read (it would never end).
+	d := t.TempDir()
+	if err := os.Symlink("/dev/zero", filepath.Join(d, "CLAUDE.md")); err == nil {
+		done := make(chan string, 1)
+		go func() { done <- KeptNote(d, "CLAUDE.md") }()
+		select {
+		case n := <-done:
+			if n == "" {
+				t.Error("CLAUDE.md -> /dev/zero: no hint")
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("KeptNote read /dev/zero without limit")
 		}
 	}
 }

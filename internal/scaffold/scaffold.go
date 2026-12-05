@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -84,11 +85,23 @@ func KeptNote(dir, rel string) string {
 	if rel != "CLAUDE.md" {
 		return ""
 	}
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+	const hint = "add a line @AGENTS.md to CLAUDE.md so Claude Code also reads AGENTS.md"
+	// Read only a regular file (also through a symlink), and only its start: a CLAUDE.md that points at
+	// /dev/zero or a FIFO must not hang forge.
+	p := filepath.Join(dir, filepath.FromSlash(rel))
+	if info, err := os.Stat(p); err != nil || !info.Mode().IsRegular() {
+		return hint
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return hint
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, 1<<20))
 	if err == nil && strings.Contains(string(data), "AGENTS.md") {
 		return ""
 	}
-	return "add a line @AGENTS.md to CLAUDE.md so Claude Code also reads AGENTS.md"
+	return hint
 }
 
 func exists(dir, rel string) bool {
@@ -328,6 +341,10 @@ func (o Options) CheckNewProject() error {
 		return fmt.Errorf("invalid project name %q for a Swift project: module %q clashes with a module the toolchain provides", o.Name, o.Pascal)
 	}
 	if o.IsPython() {
+		// Python project names must start and end with a letter or digit (PEP 508 / packaging specs).
+		if last := rune(o.Name[len(o.Name)-1]); !unicode.IsLetter(last) && !unicode.IsDigit(last) {
+			return fmt.Errorf("invalid project name %q for a Python project: it must end with a letter or digit", o.Name)
+		}
 		if slices.Contains(pythonKeywords, o.Snake) {
 			return fmt.Errorf("invalid project name %q for a Python project: package %q is a Python keyword", o.Name, o.Snake)
 		}
@@ -335,7 +352,8 @@ func (o Options) CheckNewProject() error {
 			return fmt.Errorf("invalid project name %q for a Python project: package %q is hidden by the standard library module of that name", o.Name, o.Snake)
 		}
 	}
-	if o.IsFastAPI() && (slices.Contains(fastapiReservedDists, pep503(o.Name)) || slices.Contains(fastapiReservedDists, pep503(o.Snake))) {
+	if o.IsFastAPI() && (slices.Contains(fastapiReservedDists, pep503(o.Name)) || slices.Contains(fastapiReservedDists, pep503(o.Snake)) ||
+		slices.Contains(fastapiReservedImports, o.Snake)) {
 		return fmt.Errorf("invalid project name %q for a FastAPI project: it is the name of a package the app installs (fastapi[standard] or its dev tools)", o.Name)
 	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
@@ -383,6 +401,11 @@ var fastapiReservedDists = strings.Fields(`agent-detector annotated-doc annotate
 	pydantic-core pydantic-extra-types pydantic-settings pygments pytest python-dotenv python-multipart
 	pyyaml requests rich rich-toolkit rignore ruff sentry-sdk setuptools shellingham starlette truststore
 	typer typing-extensions typing-inspection urllib3 uvicorn uvloop watchfiles websockets`)
+
+// fastapiReservedImports are top-level import names those distributions install that differ from their
+// distribution names (PyYAML installs yaml, python-dotenv dotenv, ...). An editable install would let them
+// hide the app's own package.
+var fastapiReservedImports = strings.Fields(`dns dotenv google markdown_it multipart mypyc opentelemetry py yaml`)
 
 // pep503 normalizes a Python distribution name: lowercase, with runs of "-", "_" and "." as one "-".
 func pep503(name string) string {

@@ -21,8 +21,12 @@ var vitestPassedRe = regexp.MustCompile(`(?m)^\s*Tests\s+(\d+) passed`)
 // pytestPassedRe reads pytest's summary, e.g. "6 passed in 0.30s".
 var pytestPassedRe = regexp.MustCompile(`(?m)\b(\d+) passed\b`)
 
-// nextEnv runs Next.js without its anonymous telemetry, as the generated CI does.
-func nextEnv() []string { return append(os.Environ(), "NEXT_TELEMETRY_DISABLED=1") }
+// nextEnv runs Next.js without its anonymous telemetry, as the generated CI does, and without colours
+// (GitHub Actions makes Vitest colour its summary).
+func nextEnv() []string { return append(os.Environ(), "NEXT_TELEMETRY_DISABLED=1", "NO_COLOR=1") }
+
+// ansiRe matches terminal colour codes, removed before reading test summaries.
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 func runInEnv(t *testing.T, dir string, env []string, name string, args ...string) string {
 	t.Helper()
@@ -50,7 +54,7 @@ func testNextjsProject(t *testing.T) {
 	runInEnv(t, dir, env, "npm", "run", "lint")
 	runInEnv(t, dir, env, "npm", "run", "typecheck")
 	out := runInEnv(t, dir, env, "npm", "test")
-	if m := vitestPassedRe.FindStringSubmatch(out); m == nil || m[1] != "6" {
+	if m := vitestPassedRe.FindStringSubmatch(ansiRe.ReplaceAllString(out, "")); m == nil || m[1] != "6" {
 		t.Errorf("npm test did not pass the 6 generated tests:\n%s", out)
 	}
 	out = runInEnv(t, dir, env, "npm", "run", "build")
@@ -94,7 +98,7 @@ func testFastAPIProject(t *testing.T) {
 	makeCheck(t, dir)
 	py := filepath.Join(dir, ".venv", "bin", "python")
 	out := runIn(t, dir, py, "-m", "pytest", "-q")
-	if m := pytestPassedRe.FindStringSubmatch(out); m == nil || m[1] != "6" {
+	if m := pytestPassedRe.FindStringSubmatch(ansiRe.ReplaceAllString(out, "")); m == nil || m[1] != "6" {
 		t.Errorf("pytest did not pass the 6 generated tests:\n%s", out)
 	}
 	// fastapi run must find the app through [tool.fastapi] in pyproject.toml and serve it.
@@ -136,9 +140,10 @@ func serveAndGet(t *testing.T, dir, cmdName, path, want string, args ...string) 
 		_ = c.Wait()
 	})
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, path)
+	client := &http.Client{Timeout: 2 * time.Second} // a stalled attempt must not outlive the deadline
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		res, err := http.Get(url)
+		res, err := client.Get(url)
 		if err == nil {
 			body, _ := io.ReadAll(res.Body)
 			_ = res.Body.Close()

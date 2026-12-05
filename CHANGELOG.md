@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `forge new` refuses names that would give a broken project:
-  - for `python` and `fastapi`, names whose package would be a Python keyword (`class`, `import`) or a standard-library module (`json`, `http`, `typing`, `test`; the standard library would be imported instead);
-  - for `fastapi`, names of any package the app installs (`fastapi`, `pydantic`, `rich`, `typer`, `pytest` and the rest of `fastapi[standard]` and the dev tools);
+  - for `python` and `fastapi`, names that end in `-`, `.` or `_` (invalid Python project names), and names whose package would be a Python keyword (`class`, `import`) or a standard-library module (`json`, `http`, `typing`, `test`; the standard library would be imported instead);
+  - for `fastapi`, names of any package the app installs, or of a module one installs (`fastapi`, `pydantic`, `rich`, `typer`, `pytest`, `yaml`, `dotenv` and the rest of `fastapi[standard]` and the dev tools);
   - for `nextjs`, `next`, `react` and the template's other npm dependencies.
 - `forge add lint` also recognises `eslint.config.mjs`.
 - `make check` in forge's own repo allows the test run 30 minutes (the suite now builds 25 project types with their real toolchains).

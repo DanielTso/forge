@@ -653,7 +653,7 @@ args = ["mcp"]
 
 ## Install the forge skill
 
-[`skills/forge/`](https://github.com/DanielTso/forge/tree/main/skills/forge) teaches an agent forge's flags and habits (preview with `--dry-run`, never `--force` without asking). Copy or symlink it to `.agents/skills/forge` (Codex, OpenCode, Antigravity, Gemini CLI, Copilot CLI, Cursor) or `.claude/skills/forge` (Claude Code), or to the same folders under your home directory for every project.
+[`skills/forge/`](https://github.com/DanielTso/forge/tree/main/skills/forge) teaches an agent forge's flags and habits (preview with `--dry-run`, never `--force` without asking). Copy or symlink it to `.agents/skills/forge` (Codex, OpenCode, Antigravity, Gemini CLI, Copilot CLI, Cursor) or `.claude/skills/forge` (Claude Code). For every project, use the same folders under your home directory (`~/.agents/skills/forge`, `~/.claude/skills/forge`), except Antigravity, whose global folder is `~/.gemini/config/skills/forge`.
 
 ## Prompts you can paste into Claude Code
 

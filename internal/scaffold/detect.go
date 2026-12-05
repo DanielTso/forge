@@ -83,8 +83,9 @@ func Detect(dir string) (Detected, error) {
 				break
 			}
 		}
-	case fileExists(dir, "bun.lock") || fileExists(dir, "bun.lockb") || fileExists(dir, "bunfig.toml") ||
-		usesBun(dir):
+	// A Next.js app run with Bun is still a Next.js app (checked further down).
+	case (fileExists(dir, "bun.lock") || fileExists(dir, "bun.lockb") || fileExists(dir, "bunfig.toml") ||
+		usesBun(dir)) && !isNextjs(dir):
 		d.Type = "bun"
 		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "pom.xml"):
@@ -101,7 +102,7 @@ func Detect(dir string) (Detected, error) {
 		d.Type = "zig"
 		d.Name = zonName(dir)
 	// Next.js before TypeScript: a Next app has a tsconfig.json too.
-	case fileExists(dir, "package.json") && nextjsApp(dir):
+	case isNextjs(dir):
 		d.Type = "nextjs"
 		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "package.json") && fileExists(dir, "tsconfig.json"):
@@ -239,6 +240,9 @@ func usesBun(dir string) bool {
 	return strings.HasPrefix(pkg.PackageManager, "bun@") || dep || devDep
 }
 
+// isNextjs reports whether dir has a package.json and is a Next.js app.
+func isNextjs(dir string) bool { return fileExists(dir, "package.json") && nextjsApp(dir) }
+
 // nextjsApp reports whether dir is a Next.js app: a next.config.* file, or "next" among the
 // package.json dependencies.
 func nextjsApp(dir string) bool {
@@ -266,6 +270,9 @@ func nextjsApp(dir string) bool {
 // quotedTOMLStringRe matches a basic or literal TOML string on one line.
 var quotedTOMLStringRe = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"|'([^']*)'`)
 
+// inlineTableRe matches a one-line TOML inline table ({ include-group = "dev" }).
+var inlineTableRe = regexp.MustCompile(`\{[^{}]*\}`)
+
 // requirementNameRe reads the distribution name at the start of a PEP 508 requirement.
 var requirementNameRe = regexp.MustCompile(`^\s*([A-Za-z0-9][A-Za-z0-9._-]*)`)
 
@@ -283,7 +290,23 @@ func usesFastAPI(dir string) bool {
 		return m != nil && pep503(m[1]) == "fastapi"
 	}
 	table, inArray := "", false
+	multiline := "" // the delimiter (""" or ''') of a multi-line string we are inside, else ""
 	for line := range strings.Lines(string(b)) {
+		if multiline != "" {
+			// Inside a multi-line string nothing is a table or a key; skip to its closing delimiter.
+			if strings.Count(line, multiline)%2 == 1 {
+				multiline = ""
+			}
+			continue
+		}
+		for _, delim := range []string{`"""`, "'''"} {
+			if strings.Count(line, delim)%2 == 1 {
+				multiline = delim
+			}
+		}
+		if multiline != "" {
+			continue // a key whose value is a multi-line string (description = """...)
+		}
 		t := strings.TrimSpace(stripTOMLComment(line))
 		if t == "" {
 			continue
@@ -319,6 +342,8 @@ func usesFastAPI(dir string) bool {
 			}
 			inArray = true
 		}
+		// Inline tables in a dependency group ({ include-group = "x" }) name groups, not packages.
+		t = inlineTableRe.ReplaceAllString(t, "")
 		for _, m := range quotedTOMLStringRe.FindAllStringSubmatch(t, -1) {
 			if isFastAPI(m[1] + m[2]) {
 				return true

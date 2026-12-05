@@ -6,6 +6,8 @@ COPY package*.json ./
 # npm ci needs the package-lock.json that your first `npm install` writes; without one, resolve afresh.
 RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
 COPY . .
+# public/ is optional in Next.js; make sure it exists for the copy below.
+RUN mkdir -p public
 RUN BUILD_STANDALONE=1 npm run build && \
     if [ ! -f .next/standalone/server.js ]; then \
       echo 'No .next/standalone: next.config must set output: "standalone" when BUILD_STANDALONE=1.' >&2; exit 1; \
