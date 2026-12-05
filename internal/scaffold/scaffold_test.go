@@ -494,6 +494,54 @@ func TestRenderUnnormalizedInvalidLicenseReturnsError(t *testing.T) {
 	}
 }
 
+func TestGitignoreHasNoStrayBlankLines(t *testing.T) {
+	for _, pt := range Types() {
+		t.Run(pt.ID, func(t *testing.T) {
+			files, err := Render(newOpts(t, pt.ID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, ok := paths(files)[".gitignore"]
+			if !ok {
+				t.Fatal("missing .gitignore")
+			}
+			s := string(f.Content)
+			if !strings.HasSuffix(s, "\n") || strings.HasSuffix(s, "\n\n") {
+				t.Errorf(".gitignore must end with exactly one newline, tail %q", s[max(0, len(s)-30):])
+			}
+			if strings.Contains(s, "\n\n\n") {
+				t.Errorf(".gitignore contains consecutive blank lines:\n%s", s)
+			}
+			lines := strings.Split(s, "\n")
+			for i, l := range lines {
+				if i == 0 || !strings.HasPrefix(l, "# ") {
+					continue
+				}
+				if lines[i-1] != "" || (i >= 2 && lines[i-2] == "") {
+					t.Errorf("line %d %q must be preceded by exactly one blank line", i+1, l)
+				}
+			}
+		})
+	}
+}
+
+func TestShellScriptStrictModeOnlyWhenExecuted(t *testing.T) {
+	files, err := Render(newOpts(t, "shell"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := paths(files)
+	script := string(got["bin/my-proj"].Content)
+	strict := strings.Index(script, "set -euo pipefail")
+	guard := strings.Index(script, "BASH_SOURCE")
+	if strict < 0 || guard < 0 || strict < guard {
+		t.Errorf("set -euo pipefail (index %d) must come after the BASH_SOURCE guard (index %d)", strict, guard)
+	}
+	if mk := string(got["Makefile"].Content); !strings.Contains(mk, "shfmt -d") {
+		t.Errorf("Makefile lint should run shfmt -d, got:\n%s", mk)
+	}
+}
+
 func TestWriteForceRejectsSymlinks(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks require elevated privileges on windows")
