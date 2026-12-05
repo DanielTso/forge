@@ -23,12 +23,12 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict.
 - **Useful metadata flags**: `-m <module>` (Go module path, or `github.com/<user>/<repo>` for Java, Kotlin and PHP), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
 
-## Project Types (22)
+## Project Types (23)
 
 | Category | Types |
 | --- | --- |
 | Go | `go-cli` (default), `go-service`, `go-lib` |
-| JS / TS | `node`, `typescript`, `deno`, `bun` |
+| JS / TS | `node`, `node-web` (web app: `public/` frontend + `node:http` backend), `typescript`, `deno`, `bun` |
 | Systems & Native | `rust`, `zig`, `cpp`, `csharp`, `swift` |
 | JVM & BEAM | `java`, `kotlin`, `elixir`, `gleam` |
 | Scripting & Agnostic | `python`, `ruby`, `php`, `shell`, `generic` |
@@ -50,7 +50,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 
 When `forge` is configured as an MCP server (`forge mcp`), prefer its native JSON tools over shelling out:
 
-1. `list_types` — list all 22 project types, 13 components, and bundled licenses.
+1. `list_types` — list all 23 project types, 13 components, and bundled licenses.
 2. `doctor` — read-only audit of `dir` (optional `type` override).
 3. `new_project` — scaffold into `dir` (`dir`, `name`, `type`; optional `module`, `description`, `author`, `license`, `dry_run`, `force`).
 4. `add_components` — add `components[]` to `dir` (optional `type`, `name`, `module`, `author`, `license`, `dry_run`, `force`).
