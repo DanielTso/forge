@@ -823,3 +823,30 @@ func TestDoctorCommand(t *testing.T) {
 		t.Error("expected error for invalid --type")
 	}
 }
+
+// forge new refuses a C# name that clashes with a package the project uses, but forge add still
+// works inside an existing project with that name.
+func TestReservedCSharpNameRefusedOnlyForNew(t *testing.T) {
+	parent := t.TempDir()
+	if _, err := run(t, "new", "xunit", "-t", "csharp", "-o", parent, "--no-git"); err == nil {
+		t.Fatal("forge new xunit -t csharp succeeded; want a name clash error")
+	}
+	if _, err := os.Stat(filepath.Join(parent, "xunit")); !os.IsNotExist(err) {
+		t.Errorf("forge new created files despite the error: %v", err)
+	}
+
+	proj := filepath.Join(parent, "existing")
+	if err := os.Mkdir(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "xunit.csproj"), []byte("<Project/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(proj)
+	if out, err := run(t, "add", "dependabot"); err != nil {
+		t.Fatalf("forge add dependabot in an existing xunit project: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(proj, ".github", "dependabot.yml")); err != nil {
+		t.Errorf("dependabot.yml not written: %v", err)
+	}
+}

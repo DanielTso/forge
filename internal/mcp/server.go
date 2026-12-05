@@ -355,6 +355,9 @@ func toolNewProject(rawArgs json.RawMessage) (any, error) {
 	if err := opts.Normalize(); err != nil {
 		return nil, err
 	}
+	if err := opts.CheckNewProject(); err != nil {
+		return nil, err
+	}
 
 	files, err := scaffold.Render(opts)
 	if err != nil {

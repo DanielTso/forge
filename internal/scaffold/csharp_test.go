@@ -67,12 +67,36 @@ func TestCSharpTemplate(t *testing.T) {
 
 func TestCSharpRejectsReservedNames(t *testing.T) {
 	for _, name := range []string{"xunit", "System", "mscorlib", "net-standard"} {
-		if err := (&Options{Name: name, Type: "csharp"}).Normalize(); err == nil {
-			t.Errorf("Normalize(%q, csharp) succeeded; want a clash error", name)
+		o := Options{Name: name, Type: "csharp"}
+		if err := o.Normalize(); err != nil {
+			t.Fatalf("Normalize(%q): %v", name, err)
+		}
+		if err := o.CheckNewProject(); err == nil {
+			t.Errorf("CheckNewProject(%q, csharp) succeeded; want a clash error", name)
 		}
 	}
 	// The same names are fine for other languages.
-	if err := (&Options{Name: "xunit", Type: "python"}).Normalize(); err != nil {
+	o := Options{Name: "xunit", Type: "python"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CheckNewProject(); err != nil {
 		t.Errorf("xunit should be allowed for python: %v", err)
+	}
+}
+
+// An existing C# project with a reserved name can still get components added: only creating a
+// new project under that name is refused.
+func TestCSharpReservedNameStillRendersComponents(t *testing.T) {
+	o := Options{Name: "xunit", Type: "csharp"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LookupComponent("dependabot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files, err := RenderComponent(o, c); err != nil || len(files) == 0 {
+		t.Errorf("RenderComponent(dependabot) for xunit = %d files, %v", len(files), err)
 	}
 }

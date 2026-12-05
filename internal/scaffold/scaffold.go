@@ -178,6 +178,16 @@ func SnakeName(name string) string {
 // package or framework assembly the generated project references, so the build cannot succeed.
 var csharpReservedNames = []string{"xunit", "system", "mscorlib", "netstandard"}
 
+// CheckNewProject reports names that Normalize accepts but that would produce a new project that
+// cannot build. It applies only when creating a project (forge new / init), not to forge add or
+// forge doctor on a project that already exists under that name. Call it after Normalize.
+func (o Options) CheckNewProject() error {
+	if o.IsCSharp() && slices.ContainsFunc(csharpReservedNames, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
+		return fmt.Errorf("invalid project name %q for a C# project: %q clashes with a package or assembly the project uses", o.Name, o.Pascal)
+	}
+	return nil
+}
+
 // toPascal derives a PascalCase identifier from a project name by splitting on '-', '_', and '.'
 // and capitalizing the first ASCII letter of each non-empty segment (e.g. "my-app" -> "MyApp").
 func toPascal(name string) string {
@@ -264,9 +274,6 @@ func (o *Options) Normalize() error {
 	}
 	if o.Pascal == "" {
 		o.Pascal = toPascal(o.Name)
-	}
-	if o.IsCSharp() && slices.ContainsFunc(csharpReservedNames, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
-		return fmt.Errorf("invalid project name %q for a C# project: %q clashes with a package or assembly the project uses", o.Name, o.Pascal)
 	}
 	if o.IsZig() && o.ZigFingerprint == "" {
 		fp, err := zigFingerprint(o.Snake)
