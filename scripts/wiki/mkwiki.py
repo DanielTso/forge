@@ -47,7 +47,7 @@ All of this is tested: forge's test suite generates all 23 project types and run
 
 P["Installation"] = """# Installation
 
-## Option 1: with Go (recommended)
+## Option 1: with Go
 
 If you have [Go](https://go.dev/dl/) 1.27 or newer:
 
@@ -80,31 +80,63 @@ Update later with `scoop update forge`.
 
 ## Option 4: Linux package (.deb, .rpm, .apk)
 
-Each release has packages for amd64 and arm64 (swap `amd64` for `arm64` on ARM). They put `forge` in `/usr/bin` and install bash, zsh and fish completions, so you can skip the shell-completion step below.
+Each release has packages for amd64 and arm64; the commands below pick the right one. They put `forge` in `/usr/bin` and install bash, zsh and fish completions, so you can skip the shell-completion step below. Each recipe checks the download against `checksums.txt`, and every step runs only if the one before it worked, so nothing is installed from a corrupted or tampered download.
+
+### Debian, Ubuntu, Linux Mint, Pop!_OS
 
 ```sh
 U=https://github.com/DanielTso/forge/releases/latest/download
-F=forge_linux_amd64.deb    # or .rpm / .apk; use arm64 instead of amd64 on ARM
-# Each step runs only if the one before it worked, so nothing is installed unless the checksum matches.
+F=forge_linux_$(dpkg --print-architecture).deb    # amd64 or arm64
 curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
   grep " $F\\$" checksums.txt | sha256sum -c - &&
-  sudo dpkg -i "$F"
-# Fedora, RHEL, openSUSE: end with  sudo rpm -Uvh "$F"   after a one-time key import (below)
-# Alpine, as root:        end with  apk add "$F"         after a one-time key install (below)
-#                         (no curl? download with  wget -O "$F" "$U/$F" && wget -O checksums.txt "$U/checksums.txt")
+  sudo apt install -y "./$F"
 ```
 
-The `.rpm` and `.apk` packages are signed (from v0.11.0). Trust the key once, then install as above:
+### Fedora, RHEL, Rocky, AlmaLinux, openSUSE
+
+The `.rpm` is signed: the first command trusts forge's signing key (once), and `rpm -K` checks the signature.
 
 ```sh
-K=https://raw.githubusercontent.com/DanielTso/forge/main/keys
-sudo rpm --import "$K/forge-packages.asc"                                # Fedora, RHEL, openSUSE
-wget -O /etc/apk/keys/forge-packages.rsa.pub "$K/forge-packages.rsa.pub"   # Alpine, as root
+U=https://github.com/DanielTso/forge/releases/latest/download
+F=forge_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').rpm
+sudo rpm --import https://raw.githubusercontent.com/DanielTso/forge/main/keys/forge-packages.asc
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
+  grep " $F\\$" checksums.txt | sha256sum -c - &&
+  rpm -K "$F" && sudo rpm -Uvh "$F"
+```
+
+### Alpine
+
+Run as root. The `.apk` is signed: the first command trusts forge's signing key (once), so `apk` verifies it.
+
+```sh
+U=https://github.com/DanielTso/forge/releases/latest/download
+F=forge_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').apk
+wget -qO /etc/apk/keys/forge-packages.rsa.pub https://raw.githubusercontent.com/DanielTso/forge/main/keys/forge-packages.rsa.pub
+wget -qO "$F" "$U/$F" && wget -qO checksums.txt "$U/checksums.txt" &&
+  grep " $F\\$" checksums.txt | sha256sum -c - &&
+  apk add "./$F"
 ```
 
 The key fingerprints are in [keys/README.md](https://github.com/DanielTso/forge/blob/main/keys/README.md).
 
-To update, run the same commands again: `curl -O` replaces the old download, and `dpkg -i`, `rpm -U` and `apk add` upgrade in place.
+To update, run the same commands again: `apt install`, `rpm -U` and `apk add` upgrade in place.
+
+### Any Linux, without root
+
+Puts the prebuilt binary in `~/.local/bin` (no `sudo`, any distribution):
+
+```sh
+U=https://github.com/DanielTso/forge/releases/latest/download
+V=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/DanielTso/forge/releases/latest); V=${V##*/v}
+F=forge_${V}_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').tar.gz
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
+  grep " $F\\$" checksums.txt | sha256sum -c - &&
+  mkdir -p ~/.local/bin && tar -xzf "$F" -C ~/.local/bin forge &&
+  ~/.local/bin/forge --version
+```
+
+If `forge` then says `command not found`, run `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc` and open a new terminal.
 
 ## Option 5: download a ready-made binary (no Go needed)
 
