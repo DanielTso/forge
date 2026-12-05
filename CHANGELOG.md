@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-05
+
 ### Added
 
 - New project type `node-web` (23 total): a web app with a plain HTML/CSS/JavaScript frontend in `public/` and a zero-dependency Node.js backend in `src/server.js` (`node:http`). The server answers `/healthz` and a JSON API under `/api/` (sample `/api/greeting?name=`), serves the files in `public/` (refusing paths that leave it, including through symlinks), returns 405 for methods other than GET/HEAD, and shuts down cleanly on SIGTERM. `node:test` HTTP tests start the real server. Includes a Dockerfile (`node:24-slim`, port 3000, non-root, health check), `make run`/`make dev`/`make docker`, and CI on Node 22 and 24. `forge add`, `forge doctor` and `forge mcp` detect it from `package.json` with `src/server.js` and `public/index.html`. `forge new --guide` offers it under "Web API or service".
@@ -252,7 +254,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/DanielTso/forge/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/DanielTso/forge/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/DanielTso/forge/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/DanielTso/forge/compare/v0.8.1...v0.9.0
