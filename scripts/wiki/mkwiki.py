@@ -124,8 +124,8 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 | `gleam` | [Gleam](https://gleam.run) and Erlang/OTP |
 | `zig` | [Zig](https://ziglang.org) 0.17.1 |
 | `shell` | Bash, [ShellCheck](https://www.shellcheck.net), [shfmt](https://github.com/mvdan/sh), and [bats-core](https://github.com/bats-core/bats-core) |
-| `elixir` | [Elixir](https://elixir-lang.org) 1.18+ and Erlang/OTP 28 |
-| `csharp` | [.NET 9 SDK](https://dotnet.microsoft.com) |
+| `elixir` | [Elixir](https://elixir-lang.org) 1.20+ and Erlang/OTP 28 |
+| `csharp` | [.NET 10 SDK](https://dotnet.microsoft.com) |
 | `cpp` | C++20 compiler, [CMake](https://cmake.org) (with CTest), and `clang-format` |
 | Any `Dockerfile` | Docker |
 
@@ -239,10 +239,10 @@ notes = {
  "java": ("Java 25 with Maven.", "`App.java` holds the program and JUnit 6 tests live under `src/test/java`. `make run` builds a runnable jar. The Java package comes from the module path: `-m github.com/<user>/<repo>` gives `io.github.<user>.<name>`, otherwise `com.example.<name>`.", "make test · make check · make run"),
  "gleam": ("Gleam, a friendly type-safe language that runs on the Erlang VM.", "`src/<name>.gleam` holds the code, and tests in `test/` use gleeunit (public functions ending in `_test`). The formatter is part of the compiler, and dependencies come from Hex. Needs Gleam and Erlang/OTP installed.", "make run · make test · make check"),
  "zig": ("Zig, a fast systems language and a modern alternative to C.", "`src/root.zig` is the library (with its tests inline) and `src/main.zig` is the program. `build.zig` defines `zig build`, `zig build run` and `zig build test`. `build.zig.zon` holds the package name and a generated fingerprint that Zig requires. Targets Zig 0.17.1; Zig is pre-1.0, so expect template updates as it changes.", "make run · make test · make check · make build"),
- "shell": ("A POSIX/Bash command-line script with tests and linting.", "`bin/<name>` is the CLI script (`set -euo pipefail`); `tests/<name>.bats` runs automated Bats tests. Includes `.shellcheckrc` for ShellCheck and `shfmt` formatting rules.", "make run · make test · make lint · make fmt · make check"),
+ "shell": ("A POSIX/Bash command-line script with tests and linting.", "`bin/<name>` is the CLI script (strict mode with `set -euo pipefail` applies only when it is executed, so tests can source it); `tests/<name>.bats` runs automated Bats tests. `make lint` runs ShellCheck and `shfmt -d`.", "make run · make test · make lint · make fmt · make check"),
  "elixir": ("An Elixir Mix project with ExUnit tests.", "`lib/<snake>.ex` defines the `<Pascal>` module and `test/<snake>_test.exs` runs ExUnit tests. `mix format` checks formatting, and CI runs via `erlef/setup-beam`.", "make run · make test · make fmt · make check"),
- "csharp": ("A .NET 9 C# project with xUnit tests.", "`src/<Pascal>/` holds `Program.cs` and `Greeter.cs`, `tests/<Pascal>.Tests/` runs xUnit tests, and `<Pascal>.sln` ties the solution together. Includes NuGet Dependabot and `dotnet format`.", "make build · make run · make test · make fmt · make check"),
- "cpp": ("A C++20 CMake project with CTest and clang-format.", "`include/<snake>/greeter.hpp` and `src/` hold the library and executable, `tests/greeter_test.cpp` runs via CTest, and `CMakePresets.json` configures the `default` preset.", "make build · make run · make test · make fmt · make check"),
+ "csharp": ("A .NET 10 C# project with xUnit tests.", "`src/<Pascal>/` holds `Program.cs` and `Greeter.cs`, `tests/<Pascal>.Tests/` runs xUnit tests, and `<Pascal>.slnx` ties the solution together. Includes NuGet Dependabot; `make check` runs `dotnet format --verify-no-changes` and then the tests.", "make build · make run · make test · make fmt · make check"),
+ "cpp": ("A C++20 CMake project with CTest and clang-format.", "`include/<snake>/greeter.hpp` and `src/` hold the library and executable, `tests/greeter_test.cpp` runs via CTest, and `CMakePresets.json` configures the `default` (Debug) preset. `make check` verifies formatting with `clang-format` and then runs the tests.", "make build · make run · make test · make fmt · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
 pt = ["# Project Types\n\nforge v0.8.0 supports 17 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
@@ -384,6 +384,8 @@ Some actions take a tool version in their `with:` block (or a strategy `matrix`)
 | `node-version` | `actions/setup-node` | Reports the newer version as an advisory only |
 | `python-version` | `actions/setup-python` | Reports the newer version as an advisory only |
 | `otp-version` | `erlef/setup-beam` | Reports the newer version as an advisory only |
+| `elixir-version` | `erlef/setup-beam` | Reports the newer version as an advisory only |
+| `dotnet-version` | `actions/setup-dotnet` | Reports the newer version as an advisory only (wildcards such as `10.0.x` are understood and keep their `.x`) |
 | `version` | `mlugg/setup-zig` | Reports the newer version as an advisory only: Zig's stdlib changes every release |
 | `java-version` | `actions/setup-java` | Reports the newer version as an advisory only |
 
@@ -400,6 +402,7 @@ Newer versions available (not changed):
 |---|---|
 | `golang`, `denoland/deno`, `oven/bun` | Updated within the same major version |
 | `python`, `node`, `eclipse-temurin`, `maven` | Reported as advisories only (major/minor bumps can need code or dependency changes) |
+| `alpine`, `debian` (`-slim`; codenames such as `bookworm` and `trixie` are understood), `mcr.microsoft.com/dotnet/sdk`, `mcr.microsoft.com/dotnet/runtime` | Reported as advisories only |
 
 Digests (`@sha256:...`), `:latest`, non-numeric tags, and mismatched suffixes (such as `-alpine` when forge uses `-slim`) are never modified.
 

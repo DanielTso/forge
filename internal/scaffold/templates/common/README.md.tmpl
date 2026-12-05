@@ -75,7 +75,7 @@ make run     # build the jar and run it
 <% else if .IsShell -%>
 ```sh
 make test    # bats tests/
-make lint    # shellcheck
+make lint    # shellcheck and shfmt -d
 make check   # lint and tests
 make run     # run ./bin/<% .Name %>
 ```
@@ -89,12 +89,14 @@ make run     # run the module
 ```sh
 make test    # dotnet test
 make fmt     # dotnet format
+make check   # dotnet format --verify-no-changes and tests
 make run     # dotnet run
 ```
 <% else if .IsCPP -%>
 ```sh
 make build   # cmake --preset default && cmake --build --preset default
 make test    # ctest --preset default
+make check   # clang-format check and tests
 make run     # build and run ./build/<% .Name %>
 ```
 <% else -%>
