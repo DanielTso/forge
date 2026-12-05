@@ -1,1 +1,5 @@
 .git
+.gradle
+.kotlin
+build
+docs
