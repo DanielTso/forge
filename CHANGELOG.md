@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-05
+
 ### Added
 
 - Linux packages: every release now has `.deb`, `.rpm` and `.apk` packages for amd64 and arm64 (`forge_linux_<arch>.<ext>`, so `releases/latest/download/…` links stay stable). They install `forge` to `/usr/bin` with bash, zsh and fish completions. The packages are unsigned: check them against `checksums.txt` first, then use `rpm -U --nosignature` or `apk add --allow-untrusted`.
@@ -227,7 +229,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/DanielTso/forge/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/DanielTso/forge/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/DanielTso/forge/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/DanielTso/forge/compare/v0.7.0...v0.8.0
