@@ -253,7 +253,7 @@ notes = {
  "swift": ("A Swift package with an executable, a library, swift-testing and swift-format.", "`Sources/<Pascal>/` is the library, `Sources/<Pascal>CLI/main.swift` the executable, and `Tests/<Pascal>Tests/` runs swift-testing. `.swift-format` configures the formatter, and `make lint` fails on any warning. Targets Swift 6.4; CI runs inside the `swift:6.4` container. Module names that clash with the toolchain (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`) are refused when creating a project.", "make build · make run · make test · make fmt · make lint · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.8.1 supports 21 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.9.0 supports 21 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -496,7 +496,7 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.8.1 (21 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.9.0 (21 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
@@ -628,7 +628,7 @@ Use WSL, or install make (e.g. `winget install GnuWin32.Make`), or run the under
 Run `make install` first; it creates `.venv` and installs the dev tools there.
 
 ### `forge --version` shows no commit
-Builds from `go install` include the version but not the commit. Release downloads show both, e.g. `forge v0.8.1 (b877ce6)`.
+Builds from `go install` include the version but not the commit. Release downloads show both, e.g. `forge v0.9.0 (b877ce6)`.
 
 ### Can I use forge on an existing project?
 Yes: `forge doctor` audits what's missing or outdated, `forge init` fills the current folder (never overwriting), and `forge add` (or `forge add -i`) adds single pieces.
