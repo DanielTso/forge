@@ -1,2 +1,14 @@
 # syntax=docker/dockerfile:1
-FROM scratch
+FROM composer:2 AS deps
+WORKDIR /app
+COPY composer.json ./
+COPY src ./src
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+FROM php:8.5-cli
+WORKDIR /app
+COPY --from=deps /app/vendor ./vendor
+COPY src ./src
+COPY bin ./bin
+USER 65534:65534
+ENTRYPOINT ["php", "bin/<% .Name %>"]
