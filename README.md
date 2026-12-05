@@ -174,6 +174,8 @@ forge new --guide                            # beginner wizard: picks a type fro
 forge new my-tool                            # Go CLI in ./my-tool (default type)
 forge new my-api -t go-service -m github.com/me/my-api
 forge new my-site -t node-web                # web app: HTML/CSS/JS frontend + Node backend
+forge new my-shop -t nextjs                  # Next.js app (React, TypeScript, API route handlers)
+forge new my-api -t fastapi                  # FastAPI web API with interactive docs at /docs
 forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, opentofu, go-lib, generic
 forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
@@ -197,7 +199,7 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 
 | Flag | Meaning |
 | --- | --- |
-| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `generic` |
+| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `nextjs`, `fastapi`, `generic` |
 | `-m, --module` | Go, Java, Kotlin or PHP module path (default: project name); Java and Kotlin derive their package from it (`io.github.<user>`), PHP its namespace |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
@@ -212,15 +214,15 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 | `--dry-run` | print the plan, write nothing |
 
 Existing files are **never** overwritten unless `--force` is given; on any conflict nothing is written.
-When creating a project, forge refuses names that would clash with the language or its tooling: `ruby` (names whose module or gem is a Ruby core constant or a gem the project uses, such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (a package segment that is a Kotlin keyword, such as `fun` or `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`) and `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`). `forge add` and `forge doctor` never apply this check.
+When creating a project, forge refuses names that would clash with the language or its tooling: `ruby` (names whose module or gem is a Ruby core constant or a gem the project uses, such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (a package segment that is a Kotlin keyword, such as `fun` or `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`), `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `python` and `fastapi` (Python keywords such as `class` and standard-library modules such as `json`, `http`, `test`), `fastapi` also any package the app installs (`fastapi`, `pydantic`, `rich`, `pytest`, ...), and `nextjs` (`next`, `react`, `react-dom` and its other npm dependencies). `forge add` and `forge doctor` never apply this check.
 `git init` is skipped when the target is already inside a repository.
 
 ### `forge add`
 
 Adds individual components to the project in the current directory. The language is detected from
-`go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
+`go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml` (FastAPI when it has `[tool.fastapi]` or a `fastapi` dependency), `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript, or with `src/server.js` and `public/index.html` for node-web), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
+TypeScript, with `src/server.js` and `public/index.html` for node-web, or with a `next.config.*` or a `next` dependency for nextjs), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` beats `package.json` (Laravel and Rails apps ship one for frontend tooling), `pom.xml` still wins over Gradle, and a `Gemfile` alone counts as Ruby only when no other manifest matches.
 
@@ -235,8 +237,8 @@ A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` be
 | `dependabot` | weekly dependency + GitHub Actions updates |
 | `docs` | `docs/` index and architecture page |
 | `makefile` | Makefile with `help/test/check/...` targets |
-| `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon` or `.swift-format` |
-| `agents` | `AGENTS.md` guide tailored to the language for AI coding assistants |
+| `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`/`.mjs`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon` or `.swift-format` |
+| `agents` | `AGENTS.md` guide tailored to the project for AI coding agents, plus a `CLAUDE.md` that imports it (an existing `CLAUDE.md` is kept, also with `--force`) |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
 
@@ -264,24 +266,54 @@ Audits the current project directory without modifying any files:
 
 ### `forge mcp`
 
-Runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server so AI coding assistants (Claude Code, Cursor, Antigravity, Codex) can scaffold, audit, and upgrade projects directly using `forge`'s tested templates (`list_types`, `doctor`, `new_project`, `add_components`, `upgrade`).
+Runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server, so AI
+coding agents can scaffold, audit, and upgrade projects with `forge`'s tested templates instead of improvising
+shell commands. Tools: `list_types`, `doctor`, `new_project`, `add_components`, `upgrade`.
 
-Example MCP server configuration:
+## Using forge with AI coding agents
+
+forge works with terminal coding agents in three ways:
+
+1. **The agent runs forge** through `forge mcp`: register it once (table below), then ask for "a FastAPI service
+   called orders" and the agent calls `new_project` with the right flags.
+2. **The agent understands the project**: `forge add agents` writes an `AGENTS.md` with the project's layout,
+   exact build/test/lint commands and conventions, plus a `CLAUDE.md` that imports it (`@AGENTS.md`), because
+   Claude Code reads `CLAUDE.md`. An existing `CLAUDE.md` is never overwritten; forge tells you the line to add.
+3. **The agent knows forge's flags**: [`skills/forge/`](skills/forge/SKILL.md) is an Agent Skill.
+
+| Agent | Register forge's MCP server | Reads `AGENTS.md` |
+| --- | --- | --- |
+| Claude Code | `claude mcp add --scope project forge -- forge mcp` (writes `.mcp.json`; `--scope user` for all projects) | through the generated `CLAUDE.md` |
+| OpenAI Codex CLI | `codex mcp add forge -- forge mcp` | yes |
+| OpenCode | `opencode mcp add forge -- forge mcp` (`--global` for all projects) | yes |
+| Google Antigravity | `agy mcp add forge -- forge mcp` | yes |
+| Gemini CLI | `gemini mcp add forge forge mcp` (`-s user` for all projects) | after adding `"context": {"fileName": ["AGENTS.md", "GEMINI.md"]}` to `.gemini/settings.json` |
+| GitHub Copilot CLI | `copilot mcp add forge -- forge mcp` | yes |
+| Cursor | the JSON below in `.cursor/mcp.json` (or `~/.cursor/mcp.json`) | yes |
+
+Most agents also accept the server in a config file. In JSON (Claude Code `.mcp.json`, Cursor `.cursor/mcp.json`,
+Antigravity `.agents/mcp_config.json`, Gemini CLI `.gemini/settings.json`):
 
 ```json
 {
   "mcpServers": {
-    "forge": {
-      "command": "forge",
-      "args": ["mcp"]
-    }
+    "forge": { "command": "forge", "args": ["mcp"] }
   }
 }
 ```
 
-### Agent skill
+In Codex's TOML (`~/.codex/config.toml`, or `.codex/config.toml` in a trusted project):
 
-AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.md) as an Agent Skill for non-interactive CLI flags, all 23 project types and 13 components, and `forge mcp` usage conventions. Copy or symlink `skills/forge/` into your agent's skills directory (for example `.agents/skills/forge`).
+```toml
+[mcp_servers.forge]
+command = "forge"
+args = ["mcp"]
+```
+
+To install the skill, copy or symlink `skills/forge/` to `.agents/skills/forge` (read by Codex, OpenCode,
+Antigravity, Gemini CLI, Copilot CLI and Cursor) or `.claude/skills/forge` (Claude Code), or to the same folders
+under your home directory for every project. It covers non-interactive flags, all 25 project types and 13
+components, and how to use `forge mcp`.
 
 ## Project types
 
@@ -293,6 +325,8 @@ AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.
 | `python` | `src/` layout, `pyproject.toml` (hatchling), pytest, ruff, mypy, Makefile, CI |
 | `node` | ESM package, `bin/` entry point, `node:test`, ESLint, Makefile, CI |
 | `node-web` | web app: plain HTML/CSS/JS frontend in `public/`, zero-dependency `node:http` backend in `src/` (`/healthz`, JSON API under `/api/`, safe static file serving, graceful shutdown), `node:test` HTTP tests, Dockerfile on port 3000, CI |
+| `nextjs` | Next.js 16 App Router app: React Server Components plus a Client Component, route handlers (`/api/greeting`, `/healthz`), TypeScript 6, ESLint (`eslint-config-next`), Vitest with jsdom and Testing Library, `make dev`/`build`/`run`, standalone Dockerfile on port 3000, CI on Node 22 and 24 |
+| `fastapi` | FastAPI web API: `src/` layout, typed routes with pydantic models, interactive docs at `/docs`, `[tool.fastapi]` entrypoint for `fastapi dev`/`fastapi run`, pytest with `TestClient`, ruff, strict mypy (pydantic plugin), Dockerfile on port 8000, CI on Python 3.11 and 3.13 |
 | `rust` | binary + library crate, integration test, rustfmt, clippy, Makefile, CI |
 | `typescript` | strict TypeScript on Node (pinned to 6.x for language-server support), node:test, typescript-eslint, Dockerfile-ready |
 | `deno` | Deno + TypeScript using its built-in fmt, lint, type-check and test; `deno compile` to a single binary |

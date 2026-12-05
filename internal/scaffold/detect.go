@@ -263,22 +263,73 @@ func nextjsApp(dir string) bool {
 	return dep || devDep
 }
 
-// fastapiDepRe matches fastapi as a quoted PEP 508 requirement ("fastapi", "fastapi[standard]>=0.1",
-// 'fastapi; python_version>"3"'), or as a Poetry/uv-style table key (fastapi = "^0.1").
-var fastapiDepRe = regexp.MustCompile(`(?m)["']fastapi(\[[A-Za-z0-9_,\s-]*\])?\s*([<>=!~;@][^"'\n]*)?["']|^\s*fastapi\s*=`)
+// quotedTOMLStringRe matches a basic or literal TOML string on one line.
+var quotedTOMLStringRe = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"|'([^']*)'`)
 
-// usesFastAPI reports whether pyproject.toml configures fastapi-cli or depends on FastAPI.
+// requirementNameRe reads the distribution name at the start of a PEP 508 requirement.
+var requirementNameRe = regexp.MustCompile(`^\s*([A-Za-z0-9][A-Za-z0-9._-]*)`)
+
+// usesFastAPI reports whether pyproject.toml configures fastapi-cli ([tool.fastapi]) or lists FastAPI as a
+// dependency: in [project] dependencies, [project.optional-dependencies], [dependency-groups], or as a
+// key of a Poetry dependency table. Names compare as pip does (case-insensitive, PEP 503), and quoted
+// "fastapi" elsewhere (keywords, tool settings) does not count.
 func usesFastAPI(dir string) bool {
 	b, ok := readSmallRegularFile(dir, "pyproject.toml")
 	if !ok {
 		return false
 	}
+	isFastAPI := func(req string) bool {
+		m := requirementNameRe.FindStringSubmatch(req)
+		return m != nil && pep503(m[1]) == "fastapi"
+	}
+	table, inArray := "", false
 	for line := range strings.Lines(string(b)) {
-		if strings.TrimSpace(line) == "[tool.fastapi]" {
-			return true
+		t := strings.TrimSpace(stripTOMLComment(line))
+		if t == "" {
+			continue
+		}
+		if !inArray && strings.HasPrefix(t, "[") {
+			table = strings.TrimSpace(strings.Trim(t, "[]"))
+			if table == "tool.fastapi" {
+				return true
+			}
+			continue
+		}
+		if !inArray {
+			key, value, ok := strings.Cut(t, "=")
+			if !ok {
+				continue
+			}
+			key = strings.Trim(strings.TrimSpace(key), `"'`)
+			if table == "tool.poetry.dependencies" ||
+				(strings.HasPrefix(table, "tool.poetry.group.") && strings.HasSuffix(table, ".dependencies")) {
+				if pep503(key) == "fastapi" {
+					return true
+				}
+				continue
+			}
+			depArray := (table == "project" && key == "dependencies") ||
+				table == "project.optional-dependencies" || table == "dependency-groups"
+			if !depArray {
+				continue
+			}
+			t = strings.TrimSpace(value)
+			if !strings.HasPrefix(t, "[") {
+				continue
+			}
+			inArray = true
+		}
+		for _, m := range quotedTOMLStringRe.FindAllStringSubmatch(t, -1) {
+			if isFastAPI(m[1] + m[2]) {
+				return true
+			}
+		}
+		// The array ends at a "]" outside the strings ("fastapi[standard]" has one inside).
+		if strings.Contains(quotedTOMLStringRe.ReplaceAllString(t, ""), "]") {
+			inArray = false
 		}
 	}
-	return fastapiDepRe.Match(b)
+	return false
 }
 
 func packageJSONName(dir, file string) string {

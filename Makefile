@@ -19,7 +19,7 @@ install: ## Install forge into $GOBIN / $GOPATH/bin
 
 .PHONY: test
 test: ## Run all tests (including generated-project integration tests)
-	go test -race -cover ./...
+	go test -race -cover -timeout 30m ./...
 
 .PHONY: test-docker
 test-docker: ## Build and run every generated Dockerfile (needs Docker; pulls base images)

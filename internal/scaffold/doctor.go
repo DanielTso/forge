@@ -190,8 +190,16 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		sort.Strings(relPaths)
 
 		present := c.Name == "ci" && upgrade.Workflows > 0
+		keep := map[string]bool{}
+		for _, f := range files {
+			keep[f.Path] = f.KeepExisting
+		}
 		if !present {
 			for _, rel := range relPaths {
+				// A file the user may have written themselves (CLAUDE.md) does not make the component present.
+				if keep[rel] {
+					continue
+				}
 				_, statErr := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
 				if statErr == nil {
 					present = true

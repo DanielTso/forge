@@ -73,7 +73,7 @@ jobs:
         with:
           python-version: "3.13"
       # nextjs: npm install, lint, typecheck, Vitest, next build; fastapi: make install (a .venv) and make check.
-      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(nextjs|fastapi)$' ./cmd
+      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(nextjs|fastapi)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

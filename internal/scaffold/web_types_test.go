@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -140,6 +141,13 @@ func TestWebTypesDetect(t *testing.T) {
 		{"fastapi poetry", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[tool.poetry.dependencies]\nfastapi = \"^0.1\"\n"}, "fastapi"},
 		{"fastapi-users is not fastapi", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"fastapi-users\"]\n"}, "python"},
 		{"plain python", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n"}, "python"},
+		{"fastapi keyword is not a dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\nkeywords = [\"fastapi\", \"plugin\"]\ndependencies = [\"requests\"]\n"}, "python"},
+		{"isort setting is not a dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"click\"]\n\n[tool.ruff.lint.isort]\nknown-third-party = [\"fastapi\"]\n"}, "python"},
+		{"commented-out dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\n  # \"fastapi\",\n  \"click\",\n]\n"}, "python"},
+		{"FastAPI capitalised", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"FastAPI>=0.110\"]\n"}, "fastapi"},
+		{"multi-line array after extras", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\n  \"sqlmodel[asyncio]\",\n  'fastapi[standard] >= 0.1 ; python_version > \"3.10\"',\n]\n"}, "fastapi"},
+		{"optional dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[project.optional-dependencies]\nweb = [\"fastapi\"]\n"}, "fastapi"},
+		{"dependency group", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[dependency-groups]\nserve = [\"fastapi\"]\n"}, "fastapi"},
 		{"nextjs config", map[string]string{"package.json": `{"name":"shop"}`, "tsconfig.json": "{}", "next.config.ts": ""}, "nextjs"},
 		{"nextjs dependency", map[string]string{"package.json": `{"name":"shop","dependencies":{"next":"16.5.0"}}`}, "nextjs"},
 		{"typescript stays", map[string]string{"package.json": `{"name":"shop"}`, "tsconfig.json": "{}"}, "typescript"},
@@ -160,7 +168,11 @@ func TestWebTypesDetect(t *testing.T) {
 }
 
 func TestWebTypesReservedNames(t *testing.T) {
-	for _, c := range []struct{ typ, name string }{{"fastapi", "fastapi"}, {"fastapi", "pydantic"}, {"nextjs", "next"}, {"nextjs", "react-dom"}} {
+	for _, c := range []struct{ typ, name string }{
+		{"fastapi", "fastapi"}, {"fastapi", "pydantic"}, {"fastapi", "rich"}, {"fastapi", "python-multipart"},
+		{"fastapi", "Typing_Extensions"}, {"fastapi", "class"}, {"fastapi", "json"}, {"fastapi", "test"},
+		{"python", "json"}, {"python", "import"}, {"nextjs", "next"}, {"nextjs", "react-dom"},
+	} {
 		o := Options{Name: c.name, Type: c.typ, License: "MIT"}
 		if err := o.Normalize(); err != nil {
 			t.Fatal(err)
@@ -216,5 +228,40 @@ func TestKeepExisting(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "AGENTS.md")); err != nil {
 		t.Error("AGENTS.md was not written next to an existing CLAUDE.md")
+	}
+
+	// A symlinked CLAUDE.md (also a dangling one) is kept too, and does not make the write fail.
+	for _, target := range []string{"notes.md", "missing.md"} {
+		d := t.TempDir()
+		writeFiles(t, d, map[string]string{"notes.md": "# shared\n"})
+		if err := os.Symlink(target, filepath.Join(d, "CLAUDE.md")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		if err := Write(d, files, true); err != nil {
+			t.Errorf("CLAUDE.md -> %s: %v", target, err)
+		}
+		if got, err := os.Readlink(filepath.Join(d, "CLAUDE.md")); err != nil || got != target {
+			t.Errorf("CLAUDE.md -> %s replaced: %q %v", target, got, err)
+		}
+		if KeptNote(d, "CLAUDE.md") == "" {
+			t.Errorf("CLAUDE.md -> %s: no hint to add @AGENTS.md", target)
+		}
+	}
+}
+
+// TestDoctorIgnoresOwnClaudeMD: a CLAUDE.md the user wrote does not make the agents component present.
+func TestDoctorIgnoresOwnClaudeMD(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"go.mod": "module example.com/x\n\ngo 1.27\n", "CLAUDE.md": "# mine\n"})
+	r, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(r.Missing, "agents") {
+		t.Errorf("agents not reported missing with only CLAUDE.md: missing = %v", r.Missing)
+	}
+	writeFiles(t, dir, map[string]string{"AGENTS.md": "# agents\n"})
+	if r, _ := Diagnose(dir, ""); slices.Contains(r.Missing, "agents") {
+		t.Error("agents reported missing although AGENTS.md exists")
 	}
 }

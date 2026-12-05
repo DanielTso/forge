@@ -78,6 +78,19 @@ func Kept(dir string, files []File) []string {
 	return kept
 }
 
+// KeptNote explains a kept file: for a CLAUDE.md that does not mention AGENTS.md (or cannot be read,
+// e.g. a dangling symlink), how to make Claude Code read AGENTS.md too; otherwise "".
+func KeptNote(dir, rel string) string {
+	if rel != "CLAUDE.md" {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+	if err == nil && strings.Contains(string(data), "AGENTS.md") {
+		return ""
+	}
+	return "add a line @AGENTS.md to CLAUDE.md so Claude Code also reads AGENTS.md"
+}
+
 func exists(dir, rel string) bool {
 	_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
 	return err == nil
@@ -314,8 +327,16 @@ func (o Options) CheckNewProject() error {
 	if o.IsSwift() && slices.ContainsFunc(swiftReservedModules, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
 		return fmt.Errorf("invalid project name %q for a Swift project: module %q clashes with a module the toolchain provides", o.Name, o.Pascal)
 	}
-	if o.IsFastAPI() && slices.Contains(fastapiReservedPackages, o.Snake) {
-		return fmt.Errorf("invalid project name %q for a FastAPI project: package %q would hide a package the app depends on", o.Name, o.Snake)
+	if o.IsPython() {
+		if slices.Contains(pythonKeywords, o.Snake) {
+			return fmt.Errorf("invalid project name %q for a Python project: package %q is a Python keyword", o.Name, o.Snake)
+		}
+		if slices.Contains(pythonStdlibModules, o.Snake) {
+			return fmt.Errorf("invalid project name %q for a Python project: package %q is hidden by the standard library module of that name", o.Name, o.Snake)
+		}
+	}
+	if o.IsFastAPI() && (slices.Contains(fastapiReservedDists, pep503(o.Name)) || slices.Contains(fastapiReservedDists, pep503(o.Snake))) {
+		return fmt.Errorf("invalid project name %q for a FastAPI project: it is the name of a package the app installs (fastapi[standard] or its dev tools)", o.Name)
 	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
@@ -323,10 +344,63 @@ func (o Options) CheckNewProject() error {
 	return nil
 }
 
-// fastapiReservedPackages are import names a FastAPI project's own package must not take: the app or
-// its tests import the real ones (a package named fastapi would also make the project depend on itself).
-var fastapiReservedPackages = strings.Fields(`fastapi fastapi_cli starlette pydantic pydantic_core uvicorn httpx
-	anyio jinja2 email_validator multipart python_multipart pytest mypy ruff`)
+// pythonKeywords are Python's hard keywords (lowercase ones; project names are lowercased into Snake),
+// which cannot be package names: `from class import ...` is a syntax error.
+var pythonKeywords = strings.Fields(`and as assert async await break class continue def del elif else except
+	finally for from global if import in is lambda nonlocal not or pass raise return try while with yield`)
+
+// pythonStdlibModules are the standard library's public top-level modules (sys.stdlib_module_names of
+// Python 3.12, plus test). The standard library comes first on sys.path, so a package of the same name
+// is never imported.
+var pythonStdlibModules = strings.Fields(`abc aifc antigravity argparse array ast asyncio atexit audioop base64
+	bdb binascii bisect builtins bz2 calendar cgi cgitb chunk cmath cmd code codecs codeop collections
+	colorsys compileall concurrent configparser contextlib contextvars copy copyreg cprofile crypt csv ctypes
+	curses dataclasses datetime dbm decimal difflib dis doctest email encodings ensurepip enum errno
+	faulthandler fcntl filecmp fileinput fnmatch fractions ftplib functools gc genericpath getopt getpass
+	gettext glob graphlib grp gzip hashlib heapq hmac html http idlelib imaplib imghdr importlib inspect io
+	ipaddress itertools json keyword lib2to3 linecache locale logging lzma mailbox mailcap marshal math
+	mimetypes mmap modulefinder msilib msvcrt multiprocessing netrc nis nntplib nt ntpath nturl2path
+	numbers opcode operator optparse os ossaudiodev pathlib pdb pickle pickletools pipes pkgutil platform
+	plistlib poplib posix posixpath pprint profile pstats pty pwd py_compile pyclbr pydoc pydoc_data
+	pyexpat queue quopri random re readline reprlib resource rlcompleter runpy sched secrets select
+	selectors shelve shlex shutil signal site smtplib sndhdr socket socketserver spwd sqlite3 sre_compile
+	sre_constants sre_parse ssl stat statistics string stringprep struct subprocess sunau symtable sys
+	sysconfig syslog tabnanny tarfile telnetlib tempfile termios test textwrap this threading time timeit
+	tkinter token tokenize tomllib trace traceback tracemalloc tty turtle turtledemo types typing
+	unicodedata unittest urllib uu uuid venv warnings wave weakref webbrowser winreg winsound wsgiref
+	xdrlib xml xmlrpc zipapp zipfile zipimport zlib zoneinfo`)
+
+// fastapiReservedDists are the distributions a new FastAPI project installs (fastapi[standard] and its
+// dependencies, plus pytest, ruff and mypy), as PEP 503 names. A project of the same name makes pip's
+// resolver fail, or hides the real package.
+var fastapiReservedDists = strings.Fields(`agent-detector annotated-doc annotated-types anyio ast-serialize
+	certifi charset-normalizer click detect-installer dnspython email-validator fastapi fastapi-cli
+	fastapi-cloud-cli fastar googleapis-common-protos h11 httpcore httpcore2 httptools httpx httpx2 idna
+	iniconfig jinja2 librt markdown-it-py markupsafe mdurl multipart mypy mypy-extensions opentelemetry-api
+	opentelemetry-exporter-http-transport opentelemetry-exporter-otlp-common
+	opentelemetry-exporter-otlp-proto-common opentelemetry-exporter-otlp-proto-http opentelemetry-proto
+	opentelemetry-sdk opentelemetry-semantic-conventions packaging pathspec pip pluggy protobuf pydantic
+	pydantic-core pydantic-extra-types pydantic-settings pygments pytest python-dotenv python-multipart
+	pyyaml requests rich rich-toolkit rignore ruff sentry-sdk setuptools shellingham starlette truststore
+	typer typing-extensions typing-inspection urllib3 uvicorn uvloop watchfiles websockets`)
+
+// pep503 normalizes a Python distribution name: lowercase, with runs of "-", "_" and "." as one "-".
+func pep503(name string) string {
+	var b strings.Builder
+	sep := false
+	for _, r := range strings.ToLower(name) {
+		if r == '-' || r == '_' || r == '.' {
+			sep = true
+			continue
+		}
+		if sep && b.Len() > 0 {
+			b.WriteByte('-')
+		}
+		sep = false
+		b.WriteRune(r)
+	}
+	return b.String()
+}
 
 // nextjsReservedPackages are the Next.js template's dependencies; npm will not install a dependency into
 // a package of the same name.
@@ -743,15 +817,19 @@ func Write(dir string, files []File, force bool) error {
 			return &ConflictError{Paths: conflicts}
 		}
 	}
-	for _, f := range files {
-		if err := rejectSymlinksUnder(dir, f.Path); err != nil {
-			return err
-		}
-	}
+	// Existing KeepExisting files (also symlinks, dangling or not) are left alone, so they are neither
+	// checked for symlinks nor written.
+	var write []File
 	for _, f := range files {
 		if f.KeepExisting && exists(dir, f.Path) {
 			continue
 		}
+		if err := rejectSymlinksUnder(dir, f.Path); err != nil {
+			return err
+		}
+		write = append(write, f)
+	}
+	for _, f := range write {
 		mode := f.Mode
 		if mode == 0 {
 			mode = 0o644

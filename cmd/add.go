@@ -33,11 +33,14 @@ func newAddCmd() *cobra.Command {
 type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
 bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.csproj,
 CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.tf, *.tofu;
-package.json with src/server.js and public/index.html is node-web) unless --type is
-given, so each component is tailored to the language.
+package.json with src/server.js and public/index.html is node-web, with next.config.*
+or a next dependency nextjs; pyproject.toml with [tool.fastapi] or a fastapi
+dependency is fastapi) unless --type is given, so each component is tailored to it.
 
 Existing files are never overwritten unless --force is passed; if any would be,
-nothing is written. Run "forge add" with no arguments to list the components.`,
+nothing is written. "agents" writes AGENTS.md and a CLAUDE.md that imports it; an
+existing CLAUDE.md is always kept. Run "forge add" with no arguments to list the
+components.`,
 		Example: `  forge add ci
   forge add -i
   forge add dockerfile docs --dry-run
@@ -129,6 +132,7 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				}
 			}
 
+			kept := scaffold.Kept(dir, files)
 			if dryRun {
 				conflicts, err := scaffold.Conflicts(dir, files)
 				if err != nil {
@@ -142,7 +146,7 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				for _, f := range files {
 					note := ""
 					switch {
-					case f.KeepExisting && keptNote(dir, f.Path) != "":
+					case slices.Contains(kept, f.Path):
 						note = "  (exists: kept as is)"
 					case existing[f.Path]:
 						note = "  (exists: would need --force)"
@@ -152,14 +156,17 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				return nil
 			}
 
-			kept := scaffold.Kept(dir, files)
 			if err := scaffold.Write(dir, files, force); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "Added %s to this %s project:\n", strings.Join(args, ", "), opts.Type)
 			printFiles(out, slices.DeleteFunc(slices.Clone(files), func(f scaffold.File) bool { return slices.Contains(kept, f.Path) }))
 			for _, p := range kept {
-				fmt.Fprintf(out, "Kept your existing %s%s\n", p, keptNote(dir, p))
+				if note := scaffold.KeptNote(dir, p); note != "" {
+					fmt.Fprintf(out, "Kept your existing %s: %s\n", p, note)
+				} else {
+					fmt.Fprintf(out, "Kept your existing %s (unchanged)\n", p)
+				}
 			}
 			return nil
 		},
@@ -203,17 +210,4 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-// keptNote explains a KeepExisting file that already exists: for a CLAUDE.md that does not mention
-// AGENTS.md, how to make Claude Code read AGENTS.md too. It returns "" if the file does not exist.
-func keptNote(dir, rel string) string {
-	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
-	if err != nil {
-		return ""
-	}
-	if rel == "CLAUDE.md" && !strings.Contains(string(data), "AGENTS.md") {
-		return ": add a line @AGENTS.md to it so Claude Code also reads AGENTS.md"
-	}
-	return " (unchanged)"
 }

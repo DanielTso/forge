@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New project type `nextjs` (24 total): a Next.js 16.5 App Router app with React 19 and TypeScript 6. It includes a Server Component page with a Client Component form, route handlers for `/api/greeting` and `/healthz`, and ESLint with `eslint-config-next`. Vitest runs with jsdom and Testing Library, and `typecheck` runs `next typegen` and then `tsc`. There are `make dev`/`build`/`run`/`docker` targets, CI on Node 22 and 24 (lint, typecheck, test, build), and a Dockerfile that builds Next's standalone server (`node:24-slim`, port 3000, non-root, health check). `forge add`, `forge doctor` and `forge mcp` detect it from a `next.config.*` file or a `next` dependency.
+- New project type `fastapi` (25 total): a FastAPI 0.165 web API in the `src/` layout, with typed routes returning pydantic models and interactive docs at `/docs`. `[tool.fastapi]` in `pyproject.toml` tells `fastapi dev`/`fastapi run` where the app is. Tests use pytest with `TestClient`; checks are ruff and strict mypy with the pydantic plugin. It includes a Dockerfile (`python:3.13-slim`, port 8000, runs as `nobody`, health check) and CI on Python 3.11 and 3.13. `forge add`, `forge doctor` and `forge mcp` detect it from `[tool.fastapi]` or a `fastapi` dependency in `pyproject.toml`.
+- `forge new --guide` has a new "Website or web app" goal (`nextjs`, `node-web`); FastAPI is offered under "Web API or service".
+- `forge add agents` also writes a `CLAUDE.md` that imports `AGENTS.md` (`@AGENTS.md`), because Claude Code reads `CLAUDE.md` and skips `AGENTS.md` when a `CLAUDE.md` exists. An existing `CLAUDE.md` is never overwritten, also with `--force`; forge prints the line to add. `forge mcp`'s `add_components` reports such files as `kept`.
+- README: a "Using forge with AI coding agents" section with the command that registers `forge mcp` in Claude Code, Codex CLI, OpenCode, Antigravity, Gemini CLI, Copilot CLI and Cursor, the matching config-file formats, and where each agent looks for skills.
+
+### Changed
+
+- `forge new` refuses names that would give a broken project:
+  - for `python` and `fastapi`, names whose package would be a Python keyword (`class`, `import`) or a standard-library module (`json`, `http`, `typing`, `test`; the standard library would be imported instead);
+  - for `fastapi`, names of any package the app installs (`fastapi`, `pydantic`, `rich`, `typer`, `pytest` and the rest of `fastapi[standard]` and the dev tools);
+  - for `nextjs`, `next`, `react` and the template's other npm dependencies.
+- `forge add lint` also recognises `eslint.config.mjs`.
+- `make check` in forge's own repo allows the test run 30 minutes (the suite now builds 25 project types with their real toolchains).
+- The node-web architecture doc describes the shutdown timing correctly: open requests get 5 seconds, and the process exits before Docker's 10-second stop timeout.
+
 ## [0.12.0] - 2026-12-05
 
 ### Added
