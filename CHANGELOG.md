@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-04
+
 ### Changed
 
 - `csharp` projects now target .NET 10: the solution file is `<Pascal>.slnx` (was `.sln`), the Dockerfile uses `mcr.microsoft.com/dotnet/sdk:10.0` / `runtime:10.0`, and CI uses `actions/setup-dotnet@v6`. `make fmt` runs `dotnet format`; `make check` runs `dotnet format --verify-no-changes` and then the tests, and CI runs the same format check.
@@ -188,7 +190,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/DanielTso/forge/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/DanielTso/forge/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DanielTso/forge/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DanielTso/forge/compare/v0.5.0...v0.6.0
