@@ -162,15 +162,18 @@ var toolKeys = map[string]map[string]toolPolicy{
 	"actions/setup-python": {"python-version": toolAdvise},
 	"denoland/setup-deno":  {"deno-version": toolBump},
 	"oven-sh/setup-bun":    {"bun-version": toolBump},
-	"erlef/setup-beam":     {"gleam-version": toolBump, "otp-version": toolAdvise},
+	"erlef/setup-beam":     {"gleam-version": toolBump, "otp-version": toolAdvise, "elixir-version": toolAdvise},
 	"mlugg/setup-zig":      {"version": toolAdvise},
 	"actions/setup-java":   {"java-version": toolAdvise},
+	"actions/setup-dotnet": {"dotnet-version": toolAdvise},
 }
 
 var (
-	stepStartRe      = regexp.MustCompile(`^\s*-\s`)
-	anyUsesRe        = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
-	withKeyRe        = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)(["']?)(\s*(?:#.*)?)$`)
+	stepStartRe = regexp.MustCompile(`^\s*-\s`)
+	anyUsesRe   = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
+	// withKeyRe groups: 1 indent, 2 key, 3 spacing, 4 opening quote and "v", 5 version,
+	// 6 wildcard suffix (".x", as in "10.0.x" or "v2.x"), 7 closing quote, 8 trailing comment.
+	withKeyRe        = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)((?:\.x)?)(["']?)(\s*(?:#.*)?)$`)
 	matrixKeyRe      = regexp.MustCompile(`^\s+(node-version|python-version):\s*\[([^\]]+)\]`)
 	versionTokenRe   = regexp.MustCompile(`\d+(?:\.\d+)*`)
 	dockerFromRe     = regexp.MustCompile(`(?m)^FROM\s+([^\s:]+):(\d+(?:\.\d+)*)`)
@@ -190,6 +193,8 @@ type imagePolicy struct {
 	policy toolPolicy
 	suffix string
 	maven  bool
+	// aliases maps codename tags (after the suffix is removed) to their version, e.g. "bookworm" -> "12".
+	aliases map[string]string
 }
 
 var imagePolicies = map[string]imagePolicy{
@@ -200,6 +205,14 @@ var imagePolicies = map[string]imagePolicy{
 	"node":            {policy: toolAdvise, suffix: "-slim"},
 	"eclipse-temurin": {policy: toolAdvise, suffix: "-jre"},
 	"maven":           {policy: toolAdvise, maven: true},
+	// Each Alpine "minor" is a separate distro release, and a .NET major needs a TargetFramework edit,
+	// so these are only reported, never rewritten.
+	"alpine":                           {policy: toolAdvise, suffix: ""},
+	"debian":                           {policy: toolAdvise, suffix: "-slim", aliases: map[string]string{"bullseye": "11", "bookworm": "12", "trixie": "13"}},
+	"mcr.microsoft.com/dotnet/sdk":     {policy: toolAdvise, suffix: ""},
+	"mcr.microsoft.com/dotnet/runtime": {policy: toolAdvise, suffix: ""},
+	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag, and
+	// rust:1 is a floating major tag.
 }
 
 func parseImageTag(pol imagePolicy, tag string) (ver, mavenPrefix string, ok bool) {
@@ -214,6 +227,9 @@ func parseImageTag(pol imagePolicy, tag string) (ver, mavenPrefix string, ok boo
 		return "", "", false
 	}
 	ver = strings.TrimSuffix(tag, pol.suffix)
+	if alias, ok := pol.aliases[ver]; ok {
+		ver = alias
+	}
 	if !numericVersionRe.MatchString(ver) {
 		return "", "", false
 	}
@@ -232,7 +248,7 @@ func ImagePins() ([]ImagePin, error) {
 		if err != nil {
 			return err
 		}
-		text := strings.ReplaceAll(string(b), "<% .GoVersion %>", DefaultGoVersion())
+		text := strings.NewReplacer("<% .GoVersion %>", DefaultGoVersion(), "<% .DotnetVersion %>", DefaultDotnetVersion).Replace(string(b))
 		for _, line := range strings.Split(text, "\n") {
 			m := dockerFromLineRe.FindStringSubmatch(line)
 			if m == nil {
@@ -387,6 +403,15 @@ func ToolPins() (map[string]map[string]string, error) {
 	return pins, nil
 }
 
+// truncateVersion keeps the first n dot-separated components of a version ("10.0.404", 2 -> "10.0").
+func truncateVersion(v string, n int) string {
+	parts := strings.Split(v, ".")
+	if len(parts) > n {
+		parts = parts[:n]
+	}
+	return strings.Join(parts, ".")
+}
+
 // compareVersions compares dotted numeric versions ("1.19.2" vs "1.20"): -1, 0 or 1.
 func compareVersions(a, b string) int {
 	as, bs := strings.Split(a, "."), strings.Split(b, ".")
@@ -455,17 +480,23 @@ func upgradeWorkflow(rel string, src []byte, pins map[string]ActionPin, tools ma
 		}
 		policy, ok := toolKeys[action][m[2]]
 		want := tools[action][m[2]]
+		if m[6] != "" {
+			// A wildcard pin ("10.0.x", "v2.x") only states its leading components: compare and
+			// rewrite just those, and keep the wildcard.
+			want = truncateVersion(want, strings.Count(m[5], ".")+1)
+		}
 		if !ok || want == "" || compareVersions(m[5], want) >= 0 {
 			continue
 		}
 		label := action + " " + m[2]
+		from, to := m[5]+m[6], want+m[6]
 		if policy == toolBump && strings.SplitN(m[5], ".", 2)[0] == strings.SplitN(want, ".", 2)[0] {
-			changes = append(changes, ActionChange{File: rel, Line: i + 1, Action: label, From: m[5], To: want})
-			lines[i] = m[1] + m[2] + ":" + m[3] + m[4] + want + m[6] + m[7]
+			changes = append(changes, ActionChange{File: rel, Line: i + 1, Action: label, From: from, To: to})
+			lines[i] = m[1] + m[2] + ":" + m[3] + m[4] + to + m[7] + m[8]
 			modified = true
 			continue
 		}
-		advice = append(advice, fmt.Sprintf("%s:%d  %s %s -> %s is available; update it by hand (it can need code changes)", rel, i+1, label, m[5], want))
+		advice = append(advice, fmt.Sprintf("%s:%d  %s %s -> %s is available; update it by hand (it can need code changes)", rel, i+1, label, from, to))
 	}
 	if !modified {
 		return src, nil, advice

@@ -202,6 +202,7 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		sh(t, dir, "shellcheck", "bin/sample-app")
 		sh(t, dir, "shfmt", "-d", "-i", "2", "-ci", "bin/sample-app")
 		sh(t, dir, "bats", "tests/")
+		makeCheck(t, dir)
 	})
 	t.Run("elixir", func(t *testing.T) {
 		if _, err := exec.LookPath("mix"); err != nil {
@@ -216,19 +217,64 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 			missingTool(t, "dotnet not installed")
 		}
 		dir := gen(t, "csharp")
+		sh(t, dir, "dotnet", "format", "--verify-no-changes")
 		sh(t, dir, "dotnet", "test", "tests/SampleApp.Tests/SampleApp.Tests.csproj", "--configuration", "Release")
+		makeCheck(t, dir)
+
+		// Names whose PascalCase form matches a type the code uses (Greeter, Console, Program)
+		// must still build; the solution file (.slnx) at the root must work too.
+		for _, name := range []string{"greeter", "console", "program"} {
+			parent := t.TempDir()
+			if out, err := run(t, "new", name, "-t", "csharp", "-o", parent, "--no-git"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			sh(t, filepath.Join(parent, name), "dotnet", "build")
+		}
 	})
 	t.Run("cpp", func(t *testing.T) {
-		for _, tool := range []string{"cmake", "ctest"} {
+		for _, tool := range []string{"cmake", "ctest", "clang-format"} {
 			if _, err := exec.LookPath(tool); err != nil {
 				missingTool(t, tool+" not installed")
 			}
 		}
 		dir := gen(t, "cpp")
+		sh(t, dir, "clang-format", "--dry-run", "--Werror",
+			"include/sample_app/greeter.hpp", "src/greeter.cpp", "src/main.cpp", "tests/greeter_test.cpp")
 		sh(t, dir, "cmake", "--preset", "default")
 		sh(t, dir, "cmake", "--build", "--preset", "default")
 		sh(t, dir, "ctest", "--preset", "default", "--output-on-failure")
+		makeCheck(t, dir)
+
+		// The tests must really check something: break the greeting and expect ctest to fail.
+		src := filepath.Join(dir, "src", "greeter.cpp")
+		b, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(src, []byte(strings.Replace(string(b), "Hello, ", "Howdy, ", 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sh(t, dir, "cmake", "--build", "--preset", "default")
+		c := exec.Command("ctest", "--preset", "default")
+		c.Dir = dir
+		if out, err := c.CombinedOutput(); err == nil {
+			t.Fatalf("ctest passed with a broken greeter; the generated tests check nothing:\n%s", out)
+		}
 	})
+}
+
+// makeCheck runs the generated project's `make check`, which must match what its CI runs.
+func makeCheck(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Log("make not installed; skipped make check")
+		return
+	}
+	c := exec.Command("make", "check")
+	c.Dir = dir
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("make check failed: %v\n%s", err, out)
+	}
 }
 
 // missingTool skips a test whose toolchain is not installed, or fails it when

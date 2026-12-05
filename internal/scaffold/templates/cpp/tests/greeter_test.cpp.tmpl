@@ -1,9 +1,23 @@
 #include "<% .Snake %>/greeter.hpp"
 
-#include <cassert>
+#include <iostream>
+#include <string_view>
+
+namespace {
+
+int failures = 0;
+
+void expect_eq(std::string_view got, std::string_view want) {
+  if (got != want) {
+    std::cerr << "FAIL: got \"" << got << "\", want \"" << want << "\"\n";
+    ++failures;
+  }
+}
+
+} // namespace
 
 int main() {
-  assert(<% .Snake %>::greet("") == "Hello, world!");
-  assert(<% .Snake %>::greet("Forge") == "Hello, Forge!");
-  return 0;
+  expect_eq(<% .Snake %>::greet(""), "Hello, world!");
+  expect_eq(<% .Snake %>::greet("Forge"), "Hello, Forge!");
+  return failures == 0 ? 0 : 1;
 }

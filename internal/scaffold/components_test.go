@@ -86,6 +86,8 @@ func TestDetect(t *testing.T) {
 			Detected{Type: "elixir", Name: "my_app"}},
 		{"csharp sln", map[string]string{"MyApp.sln": ""},
 			Detected{Type: "csharp", Name: "MyApp"}},
+		{"csharp slnx", map[string]string{"MyApp.slnx": ""},
+			Detected{Type: "csharp", Name: "MyApp"}},
 		{"csharp root csproj", map[string]string{"MyTool.csproj": "<Project/>"},
 			Detected{Type: "csharp", Name: "MyTool"}},
 		{"csharp src csproj", map[string]string{"src/DemoApp/DemoApp.csproj": "<Project/>"},

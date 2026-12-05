@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
 
 greet() {
   printf 'Hello, %s!\n' "${1:-world}"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  # Strict mode only when executed, so sourcing this file leaves the caller's shell options alone.
+  set -euo pipefail
   greet "${1:-}"
 fi

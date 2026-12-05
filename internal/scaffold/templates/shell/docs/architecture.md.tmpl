@@ -4,7 +4,7 @@
 
 | Path | Responsibility |
 | --- | --- |
-| `bin/<% .Name %>` | Executable Bash script (`set -euo pipefail`, sourceable for tests) |
+| `bin/<% .Name %>` | Executable Bash script (strict mode `set -euo pipefail` applies when executed; can be sourced by tests) |
 | `tests/<% .Name %>.bats` | Bats test suite exercising the CLI |
 | `.shellcheckrc` | ShellCheck linter configuration |
 | `Makefile` | Common tasks (`make help`) |

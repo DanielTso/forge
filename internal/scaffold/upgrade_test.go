@@ -356,6 +356,8 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"actions/setup-python", "python-version", "3.13"},
 		{"denoland/setup-deno", "deno-version", "2.9.8"},
 		{"oven-sh/setup-bun", "bun-version", "1.4.4"},
+		{"erlef/setup-beam", "elixir-version", "1.20.5"},
+		{"actions/setup-dotnet", "dotnet-version", "10.0"},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -451,10 +453,14 @@ func TestImagePinsFromTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ImagePin{
+		{Image: "alpine", Version: "3.24", Suffix: ""},
+		{Image: "debian", Version: "13", Suffix: "-slim"},
 		{Image: "denoland/deno", Version: "2.9.8", Suffix: ""},
 		{Image: "eclipse-temurin", Version: "25", Suffix: "-jre"},
 		{Image: "golang", Version: DefaultGoVersion(), Suffix: ""},
 		{Image: "maven", Version: "25", Suffix: ""},
+		{Image: "mcr.microsoft.com/dotnet/runtime", Version: "10.0", Suffix: ""},
+		{Image: "mcr.microsoft.com/dotnet/sdk", Version: "10.0", Suffix: ""},
 		{Image: "node", Version: "24", Suffix: "-slim"},
 		{Image: "oven/bun", Version: "1.4.4", Suffix: ""},
 		{Image: "python", Version: "3.13", Suffix: "-slim"},
@@ -563,5 +569,128 @@ func TestUpgradeDockerfiles(t *testing.T) {
 	}
 	if len(again.Advisories) != 4 {
 		t.Errorf("second plan advisories = %d, want 4", len(again.Advisories))
+	}
+}
+
+func TestUpgradeWildcardAndAdvisoryToolPins(t *testing.T) {
+	dir := t.TempDir()
+	body := `jobs:
+  t:
+    steps:
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28"
+          elixir-version: "1.15.0"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "9.0.x"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.x
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.1.x # keep this comment
+`
+	p := writeWorkflow(t, dir, "ci.yml", body)
+
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 1 {
+		t.Fatalf("want 1 change (deno wildcard), got %+v", plan.Changes)
+	}
+	if c := plan.Changes[0]; c.Action != "denoland/setup-deno deno-version" || c.From != "2.1.x" || c.To != "2.9.x" {
+		t.Errorf("change: %+v", c)
+	}
+	wantAdvice := []string{
+		"erlef/setup-beam elixir-version 1.15.0 -> 1.20.5",
+		"actions/setup-dotnet dotnet-version 9.0.x -> 10.0.x",
+	}
+	if len(plan.Advisories) != len(wantAdvice) {
+		t.Fatalf("want %d advisories, got %q", len(wantAdvice), plan.Advisories)
+	}
+	for i, sub := range wantAdvice {
+		if !strings.Contains(plan.Advisories[i], sub) {
+			t.Errorf("advisory[%d] = %q, want substring %q", i, plan.Advisories[i], sub)
+		}
+	}
+
+	if err := ApplyUpgrade(dir, plan); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(body, "deno-version: v2.1.x # keep", "deno-version: v2.9.x # keep", 1)
+	if string(got) != want {
+		t.Errorf("updated workflow:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestUpgradeAdvisoryImagePins(t *testing.T) {
+	dir := t.TempDir()
+	df := strings.Join([]string{
+		"FROM alpine:3.19",
+		"FROM debian:bookworm-slim AS build",
+		"FROM debian:12-slim",
+		"FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build",
+		"FROM mcr.microsoft.com/dotnet/runtime:9.0",
+		// Must be ignored: floating, current, unsuffixed or variant tags, and untracked images.
+		"FROM alpine:3",
+		"FROM alpine:3.24",
+		"FROM debian:trixie-slim",
+		"FROM debian:13-slim",
+		"FROM debian:bookworm",
+		"FROM mcr.microsoft.com/dotnet/sdk:9.0-alpine",
+		"FROM gcr.io/distroless/cc-debian12:nonroot",
+		"",
+	}, "\n")
+	dfPath := filepath.Join(dir, "Dockerfile")
+	if err := os.WriteFile(dfPath, []byte(df), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 0 {
+		t.Fatalf("advisory images must never be rewritten, got %+v", plan.Changes)
+	}
+	wantAdvice := []string{
+		"Dockerfile:1  alpine 3.19 -> 3.24",
+		"Dockerfile:2  debian bookworm-slim -> 13-slim",
+		"Dockerfile:3  debian 12-slim -> 13-slim",
+		"Dockerfile:4  mcr.microsoft.com/dotnet/sdk 9.0 -> 10.0",
+		"Dockerfile:5  mcr.microsoft.com/dotnet/runtime 9.0 -> 10.0",
+	}
+	if len(plan.Advisories) != len(wantAdvice) {
+		t.Fatalf("want %d advisories, got %q", len(wantAdvice), plan.Advisories)
+	}
+	for i, sub := range wantAdvice {
+		if !strings.Contains(plan.Advisories[i], sub) {
+			t.Errorf("advisory[%d] = %q, want substring %q", i, plan.Advisories[i], sub)
+		}
+	}
+}
+
+func TestTruncateVersion(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"10.0.404", 2, "10.0"},
+		{"2.9.8", 1, "2"},
+		{"1.4", 3, "1.4"},
+	} {
+		if got := truncateVersion(tc.in, tc.n); got != tc.want {
+			t.Errorf("truncateVersion(%q, %d) = %q, want %q", tc.in, tc.n, got, tc.want)
+		}
 	}
 }

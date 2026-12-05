@@ -10,7 +10,7 @@ ARG COMMIT=none
 RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" \
     -o /out/<% .Name %> ./cmd/<% .Name %>
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/<% .Name %> /<% .Name %>
 <%- if eq .Type "go-service" %>
 EXPOSE 8080

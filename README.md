@@ -130,7 +130,7 @@ Existing files are **never** overwritten unless `--force` is given; on any confl
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln`, `CMakeLists.txt` or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
+TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt` or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 
 | Component | Adds |
@@ -158,8 +158,8 @@ Works on any project, not only ones forge made.
 - Only the version on each matched `uses:`, `with:`, or `FROM` line changes; comments, quotes, `--platform`, `AS` stages and everything else stay as written.
 - Never downgrades; pins to a commit SHA, `@sha256:` digest, `:latest`, a branch, or mismatched image suffixes are left alone; unknown actions and images are left alone.
 - `--dry-run` lists every change with its file and line. Running it twice changes nothing the second time.
-- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, and Java versions are reported as advisories (moving to them can need code changes).
-- Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, and `maven` are reported as advisories.
+- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, Elixir (`erlef/setup-beam` `elixir-version`), .NET (`actions/setup-dotnet` `dotnet-version`, wildcards like `10.0.x` keep their `.x`), and Java versions are reported as advisories (moving to them can need code changes).
+- Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, `maven`, `alpine`, `debian` (including `-slim` and the `bookworm`/`trixie` codenames), and `mcr.microsoft.com/dotnet/sdk` and `/runtime` are reported as advisories.
 - Suggests `forge add dependabot` (and `ci` for non-generic projects) when they're missing. Dependabot then keeps the versions current.
 
 ### `forge doctor`
@@ -210,7 +210,7 @@ AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.
 | `java` | Java 25 with Maven, JUnit 6, runnable jar; package from the module path (`io.github.<user>`) |
 | `shell` | Bash CLI in `bin/`, `bats` tests, `shellcheck`, `shfmt`, `.shellcheckrc`, Makefile, CI |
 | `elixir` | Elixir Mix project with ExUnit tests, `mix format`, Makefile, CI with `setup-beam` |
-| `csharp` | .NET 9 C# project with `xUnit` tests, `dotnet format`, Makefile, CI |
+| `csharp` | .NET 10 C# project with `xUnit` tests, `dotnet format`, Makefile, CI |
 | `cpp` | C++20 CMake project (`CMakePresets.json`), CTest, `.clang-format`, Makefile, CI |
 | `generic` | only the language-agnostic files below |
 

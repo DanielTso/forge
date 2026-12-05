@@ -71,6 +71,9 @@ func generate(cmd *cobra.Command, name, dir string, g *generateFlags) error {
 	if err := opts.Normalize(); err != nil {
 		return err
 	}
+	if err := opts.CheckNewProject(); err != nil {
+		return err
+	}
 
 	files, err := scaffold.Render(opts)
 	if err != nil {

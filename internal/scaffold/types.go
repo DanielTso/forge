@@ -112,7 +112,7 @@ var projectTypes = []ProjectType{
 	},
 	{
 		ID: "csharp", Lang: "csharp",
-		Description: ".NET 9 C# project with xUnit and dotnet format",
+		Description: ".NET 10 C# project with xUnit and dotnet format",
 		Sets:        []string{"common", "csharp"},
 		NextSteps:   []string{"make test", "make run"},
 	},

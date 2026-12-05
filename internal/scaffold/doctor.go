@@ -30,10 +30,11 @@ type DoctorReport struct {
 // MarshalJSON serializes DoctorReport cleanly without UpgradePlan.Updated raw file bytes.
 func (r DoctorReport) MarshalJSON() ([]byte, error) {
 	type detectedJSON struct {
-		Type      string `json:"type"`
-		Name      string `json:"name,omitempty"`
-		Module    string `json:"module,omitempty"`
-		GoVersion string `json:"goVersion,omitempty"`
+		Type          string `json:"type"`
+		Name          string `json:"name,omitempty"`
+		Module        string `json:"module,omitempty"`
+		GoVersion     string `json:"goVersion,omitempty"`
+		DotnetVersion string `json:"dotnetVersion,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -114,17 +115,22 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		name = filepath.Base(absDir)
 	}
 
-	opts := Options{
-		Name:      name,
-		Type:      projectType,
-		Module:    det.Module,
-		GoVersion: det.GoVersion,
-		License:   "MIT",
+	base := Options{
+		Name:          name,
+		Type:          projectType,
+		Module:        det.Module,
+		GoVersion:     det.GoVersion,
+		DotnetVersion: det.DotnetVersion,
+		License:       "MIT",
 	}
+	opts := base
 	if err := opts.Normalize(); err != nil {
-		if opts.Name == "app" {
+		if base.Name == "app" {
 			return DoctorReport{}, err
 		}
+		// Retry from the undecorated options: Normalize may already have derived Pkg, Snake or
+		// Pascal from the rejected name, and those would be kept otherwise.
+		opts = base
 		opts.Name = "app"
 		if err := opts.Normalize(); err != nil {
 			return DoctorReport{}, err

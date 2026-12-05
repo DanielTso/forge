@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -33,7 +34,10 @@ type Options struct {
 	License     string // license ID, or "none"
 	Type        string // project type ID
 	GoVersion   string // e.g. "1.27"
-	Year        int
+	// DotnetVersion is the .NET major.minor a C# project targets, e.g. "10.0" (net10.0). forge add
+	// reads it from an existing project so a new Dockerfile uses a runtime the app can start on.
+	DotnetVersion string
+	Year          int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -173,6 +177,20 @@ func SnakeName(name string) string {
 	return out
 }
 
+// csharpReservedNames are C# project names (compared case-insensitively) that clash with a NuGet
+// package or framework assembly the generated project references, so the build cannot succeed.
+var csharpReservedNames = []string{"xunit", "system", "mscorlib", "netstandard"}
+
+// CheckNewProject reports names that Normalize accepts but that would produce a new project that
+// cannot build. It applies only when creating a project (forge new / init), not to forge add or
+// forge doctor on a project that already exists under that name. Call it after Normalize.
+func (o Options) CheckNewProject() error {
+	if o.IsCSharp() && slices.ContainsFunc(csharpReservedNames, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
+		return fmt.Errorf("invalid project name %q for a C# project: %q clashes with a package or assembly the project uses", o.Name, o.Pascal)
+	}
+	return nil
+}
+
 // toPascal derives a PascalCase identifier from a project name by splitting on '-', '_', and '.'
 // and capitalizing the first ASCII letter of each non-empty segment (e.g. "my-app" -> "MyApp").
 func toPascal(name string) string {
@@ -221,6 +239,9 @@ func PackageName(name string) string {
 	}
 	return pkg
 }
+
+// DefaultDotnetVersion is the .NET version new C# projects target (the current LTS).
+const DefaultDotnetVersion = "10.0"
 
 // DefaultGoVersion returns the major.minor of the Go toolchain forge was built with.
 func DefaultGoVersion() string {
@@ -275,6 +296,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.Description == "" {
 		o.Description = "TODO: describe " + o.Name
+	}
+	if o.DotnetVersion == "" {
+		o.DotnetVersion = DefaultDotnetVersion
 	}
 	if o.GoVersion == "" {
 		o.GoVersion = DefaultGoVersion()

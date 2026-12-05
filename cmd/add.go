@@ -96,12 +96,13 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 			}
 
 			opts := scaffold.Options{
-				Type:      firstNonEmpty(projectType, det.Type),
-				Name:      firstNonEmpty(name, det.Name, filepath.Base(dir)),
-				Module:    firstNonEmpty(module, det.Module),
-				GoVersion: det.GoVersion,
-				Author:    firstNonEmpty(author, gitConfig("user.name")),
-				License:   license,
+				Type:          firstNonEmpty(projectType, det.Type),
+				Name:          firstNonEmpty(name, det.Name, filepath.Base(dir)),
+				Module:        firstNonEmpty(module, det.Module),
+				GoVersion:     det.GoVersion,
+				DotnetVersion: det.DotnetVersion,
+				Author:        firstNonEmpty(author, gitConfig("user.name")),
+				License:       license,
 			}
 			if err := opts.Normalize(); err != nil {
 				return fmt.Errorf("%w (use --name to set the project name)", err)

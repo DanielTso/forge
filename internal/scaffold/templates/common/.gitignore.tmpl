@@ -74,32 +74,27 @@ target/
 .zig-cache/
 zig-out/
 <% end -%>
-<%- if .IsElixir %>
-
+<% if .IsElixir %>
 # Elixir
 /_build/
 /deps/
 *.ez
 erl_crash.dump
-<%- end %>
-<%- if .IsCSharp %>
-
+<% end -%>
+<% if .IsCSharp %>
 # C# / .NET
 bin/
 obj/
 *.user
-<%- end %>
-<%- if .IsCPP %>
-
+<% end -%>
+<% if .IsCPP %>
 # C++
 build/
 *.o
 *.a
 *.so
-<%- end %>
-<%- if .IsShell %>
-
+<% end -%>
+<% if .IsShell %>
 # Shell
 *.log
-<%- end %>
-
+<% end -%>

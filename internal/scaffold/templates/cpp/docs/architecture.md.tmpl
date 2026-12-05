@@ -5,9 +5,9 @@
 | Path | Responsibility |
 | --- | --- |
 | `CMakeLists.txt` | CMake targets (`<% .Snake %>_lib`, `<% .Name %>`, `<% .Snake %>_test`) |
-| `CMakePresets.json` | Standard configure, build, and CTest presets |
+| `CMakePresets.json` | Standard configure, build, and CTest presets (Debug configuration) |
 | `include/<% .Snake %>/` | Public C++ headers |
 | `src/` | Library implementation and CLI entry point (`main.cpp`) |
 | `tests/` | CTest unit tests |
-| `.clang-format` | LLVM-based C++ formatter rules |
+| `.clang-format` | LLVM-based C++ formatter rules (checked by `make lint` and CI) |
 | `Makefile` | Common tasks (`make help`) |
