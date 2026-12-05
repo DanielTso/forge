@@ -13,8 +13,9 @@ test: ## Run tests
 	bats tests/
 
 .PHONY: lint
-lint: ## Lint scripts with shellcheck
+lint: ## Lint scripts with shellcheck and shfmt
 	shellcheck bin/<% .Name %>
+	shfmt -d -i 2 -ci bin/<% .Name %>
 
 .PHONY: fmt
 fmt: ## Format scripts with shfmt
