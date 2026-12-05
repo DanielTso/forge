@@ -72,7 +72,7 @@ jobs:
       - uses: erlef/setup-beam@v1
         with:
           otp-version: "28"
-          elixir-version: "1.18.4"
+          elixir-version: "1.20.5"
           gleam-version: "1.19.2"
           rebar3-version: "3"
       - uses: mlugg/setup-zig@v2
@@ -96,9 +96,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "9.0.x"
+          dotnet-version: "10.0.x"
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt
       - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp)$' ./cmd
         env:

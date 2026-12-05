@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY src/<% .Pascal %>/<% .Pascal %>.csproj src/<% .Pascal %>/
 RUN dotnet restore src/<% .Pascal %>/<% .Pascal %>.csproj
 COPY src ./src
 RUN dotnet publish src/<% .Pascal %>/<% .Pascal %>.csproj -c Release -o /out --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:9.0
+FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /out ./
 USER $APP_UID
