@@ -58,6 +58,8 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"mlugg/setup-zig", "version"},
 		{"actions/setup-java", "java-version"},
 		{"oven-sh/setup-bun", "bun-version"},
+		{"erlef/setup-beam", "elixir-version"},
+		{"actions/setup-dotnet", "dotnet-version"},
 	}
 	for _, c := range checks {
 		want := toolPins[c.action][c.key]
@@ -168,4 +170,30 @@ func readMatrixVersions(t *testing.T, tmplPath, key string) []string {
 	}
 	t.Fatalf("%s is missing matrix key %s", tmplPath, key)
 	return nil
+}
+
+// TestRootDockerfileAlpineMatchesTemplates keeps forge's own image on the Alpine release the
+// generated shell Dockerfile uses, so one bump updates both.
+func TestRootDockerfileAlpineMatchesTemplates(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^FROM\s+alpine:(\S+)`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("root Dockerfile has no FROM alpine:<ver> line")
+	}
+	pins, err := ImagePins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pins {
+		if p.Image == "alpine" {
+			if got := string(m[1]); got != p.Version {
+				t.Errorf("root Dockerfile uses alpine:%s, templates pin alpine:%s", got, p.Version)
+			}
+			return
+		}
+	}
+	t.Error("ImagePins() has no alpine pin")
 }
