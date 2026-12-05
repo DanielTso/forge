@@ -1,0 +1,31 @@
+"""The FastAPI application: routes only; logic lives in the other modules."""
+
+from typing import Annotated
+
+from fastapi import FastAPI, Query
+from pydantic import BaseModel
+
+from <% .Snake %> import __version__
+from <% .Snake %>.greeting import MAX_NAME_LENGTH, greet
+
+app = FastAPI(title="<% .Name %>", version=__version__)
+
+
+class Health(BaseModel):
+    status: str
+
+
+class Greeting(BaseModel):
+    message: str
+
+
+@app.get("/healthz")
+def healthz() -> Health:
+    """Liveness check for load balancers and Docker."""
+    return Health(status="ok")
+
+
+@app.get("/api/greeting")
+def greeting(name: Annotated[str, Query(max_length=MAX_NAME_LENGTH)] = "") -> Greeting:
+    """Greet ``name`` (or the world)."""
+    return Greeting(message=greet(name))

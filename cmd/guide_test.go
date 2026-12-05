@@ -12,8 +12,8 @@ import (
 
 func TestNewGuideWebAPIGoService(t *testing.T) {
 	dir := t.TempDir()
-	// Goal 2 (Web API), option 1 (go-service), name, blank description, module path.
-	in := "2\n1\nmy-api\n\ngithub.com/me/my-api\n"
+	// Goal 3 (Web API), option 1 (go-service), name, blank description, module path.
+	in := "3\n1\nmy-api\n\ngithub.com/me/my-api\n"
 	out, err := runWithInput(t, in, "new", "--guide", "-o", dir, "--no-git")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -65,8 +65,8 @@ func TestNewGuideWebAPIGoService(t *testing.T) {
 
 func TestNewGuideGeneralGeneric(t *testing.T) {
 	dir := t.TempDir()
-	// Goal 6 (General / docs / notes) skips type/language step; then name and blank description.
-	in := "6\nmy-notes\n\n"
+	// Goal 7 (General / docs / notes) skips type/language step; then name and blank description.
+	in := "7\nmy-notes\n\n"
 	out, err := runWithInput(t, in, "new", "--guide", "-o", dir, "--no-git")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)

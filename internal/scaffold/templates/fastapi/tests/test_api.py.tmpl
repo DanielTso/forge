@@ -1,0 +1,38 @@
+from fastapi.testclient import TestClient
+
+from <% .Snake %>.greeting import MAX_NAME_LENGTH, greet
+from <% .Snake %>.main import app
+
+client = TestClient(app)
+
+
+def test_greet() -> None:
+    assert greet("Ada") == "Hello, Ada!"
+    assert greet("  ") == "Hello, world!"
+    assert greet("x" * 500) == f"Hello, {'x' * MAX_NAME_LENGTH}!"
+
+
+def test_healthz() -> None:
+    res = client.get("/healthz")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
+def test_greeting() -> None:
+    res = client.get("/api/greeting", params={"name": "Ada"})
+    assert res.status_code == 200
+    assert res.json() == {"message": "Hello, Ada!"}
+
+
+def test_greeting_default() -> None:
+    assert client.get("/api/greeting").json() == {"message": "Hello, world!"}
+
+
+def test_greeting_rejects_long_names() -> None:
+    res = client.get("/api/greeting", params={"name": "x" * (MAX_NAME_LENGTH + 1)})
+    assert res.status_code == 422
+
+
+def test_openapi_lists_routes() -> None:
+    paths = client.get("/openapi.json").json()["paths"]
+    assert {"/healthz", "/api/greeting"} <= paths.keys()

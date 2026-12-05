@@ -25,9 +25,14 @@ var guideGoals = []guideGoal{
 		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift"},
 	},
 	{
+		label:   "Website or web app",
+		summary: "pages people open in a browser, with a backend",
+		types:   []string{"nextjs", "node-web"},
+	},
+	{
 		label:   "Web API or service",
 		summary: "HTTP servers, backends, and microservices",
-		types:   []string{"go-service", "node-web", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp", "ruby", "php", "kotlin"},
+		types:   []string{"go-service", "fastapi", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp", "ruby", "php", "kotlin"},
 	},
 	{
 		label:   "Reusable library or package",
@@ -298,6 +303,16 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("Sources/%sCLI/main.swift (executable) and Sources/%s/Greeting.swift", opts.Pascal, opts.Pascal),
 			tests: fmt.Sprintf("Tests/%sTests/GreetingTests.swift (swift-testing)", opts.Pascal),
+		}
+	case "nextjs":
+		return tourSpec{
+			entry: "app/page.tsx (home page), app/greeter.tsx (interactive part) and app/api/greeting/route.ts (API)",
+			tests: "tests/ (Vitest: lib, route handlers and the component)",
+		}
+	case "fastapi":
+		return tourSpec{
+			entry: fmt.Sprintf("src/%s/main.py (the FastAPI app and its routes; docs at /docs)", opts.Snake),
+			tests: "tests/test_api.py (pytest with TestClient)",
 		}
 	case "node-web":
 		return tourSpec{

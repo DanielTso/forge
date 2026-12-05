@@ -103,6 +103,7 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 	for _, tmplPath := range []string{
 		"templates/node/.github/workflows/ci.yml",
 		"templates/node-web/.github/workflows/ci.yml",
+		"templates/nextjs/.github/workflows/ci.yml",
 		"templates/typescript/.github/workflows/ci.yml",
 	} {
 		matrixVers := readMatrixVersions(t, tmplPath, "node-version")

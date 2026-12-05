@@ -1,0 +1,14 @@
+import { Greeter } from "./greeter";
+
+export default function Home() {
+  return (
+    <main>
+      <h1><% .Name %></h1>
+      <p>
+        This page is a React Server Component; the form below is a Client Component that calls the route handler in{" "}
+        <code>app/api/greeting/route.ts</code>.
+      </p>
+      <Greeter />
+    </main>
+  );
+}

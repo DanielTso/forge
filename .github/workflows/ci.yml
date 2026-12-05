@@ -59,6 +59,24 @@ jobs:
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 
+  integration-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # nextjs: npm install, lint, typecheck, Vitest, next build; fastapi: make install (a .venv) and make check.
+      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(nextjs|fastapi)$' ./cmd
+        env:
+          FORGE_REQUIRE_TOOLCHAINS: "1"
+
   integration-runtimes:
     runs-on: ubuntu-latest
     steps:

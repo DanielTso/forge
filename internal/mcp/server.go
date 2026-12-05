@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/DanielTso/forge/internal/scaffold"
@@ -471,6 +472,8 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 	}
 
 	paths := filePaths(files)
+	// Files the user already has and forge never overwrites (CLAUDE.md) are reported as kept, not written.
+	kept := nonNil(scaffold.Kept(args.Dir, files))
 	if args.DryRun {
 		conflicts, err := scaffold.Conflicts(args.Dir, files)
 		if err != nil {
@@ -483,8 +486,10 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 			"dir":        args.Dir,
 			"type":       opts.Type,
 			"components": args.Components,
-			"files":      paths,
+			"files":      slices.DeleteFunc(paths, func(p string) bool { return slices.Contains(kept, p) }),
 			"conflicts":  conflicts,
+			"kept":       kept,
+			"notes":      keptNotes(args.Dir, kept),
 			"dry_run":    true,
 			"written":    false,
 		}, nil
@@ -498,10 +503,30 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		"dir":        args.Dir,
 		"type":       opts.Type,
 		"components": args.Components,
-		"files":      paths,
+		"files":      slices.DeleteFunc(paths, func(p string) bool { return slices.Contains(kept, p) }),
+		"kept":       kept,
+		"notes":      keptNotes(args.Dir, kept),
 		"dry_run":    false,
 		"written":    true,
 	}, nil
+}
+
+// keptNotes says what to do about each kept file, e.g. add @AGENTS.md to an existing CLAUDE.md.
+func keptNotes(dir string, kept []string) []string {
+	notes := []string{}
+	for _, p := range kept {
+		if n := scaffold.KeptNote(dir, p); n != "" {
+			notes = append(notes, n)
+		}
+	}
+	return notes
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 func toolUpgrade(rawArgs json.RawMessage) (any, error) {

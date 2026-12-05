@@ -1,0 +1,40 @@
+# Architecture
+
+<% .Name %> is a [Next.js](https://nextjs.org) app using the App Router: React for the pages, and route handlers
+for the JSON API, in one TypeScript project that builds and deploys as one unit.
+
+## Layout
+
+| Path | Runs on | Purpose |
+| --- | --- | --- |
+| `app/layout.tsx`, `app/page.tsx` | server | The page shell and home page: React Server Components, rendered on the server |
+| `app/greeter.tsx` | browser | A Client Component (`"use client"`): state and event handlers live here |
+| `app/api/greeting/route.ts` | server | Route handler for `GET /api/greeting?name=` (JSON) |
+| `app/healthz/route.ts` | server | Health check for load balancers and Docker |
+| `lib/` | either | Logic with no framework in it (`greeting.ts`), imported as `@/lib/...` |
+| `public/` | static | Files served as is from `/` (e.g. `robots.txt`, images) |
+| `tests/` | Vitest | Unit tests for `lib/`, route handlers called directly, and components rendered in jsdom |
+| `Dockerfile` | Docker | Standalone production image on `node:24-slim`, runs as `node`, listens on port 3000 |
+
+## Adding a page or an API route
+
+A folder under `app/` is a URL segment: `app/about/page.tsx` serves `/about`, and `app/api/items/route.ts` exporting
+`GET`/`POST` functions serves `/api/items`. Keep pages as Server Components and move interactive parts into small
+`"use client"` components. Put logic in `lib/` and test it there.
+
+## Checks
+
+`make check` runs ESLint (`eslint-config-next`), `tsc` (after `next typegen` writes the route types) and Vitest.
+`make build` is the production build; CI runs all four. TypeScript is pinned to 6.x because TypeScript 7 has no
+`tsserver`, which editors' language servers still need.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3000` | Port for `next start` and the Docker image |
+| `NEXT_TELEMETRY_DISABLED` | unset | Set to `1` to turn off Next.js's anonymous telemetry (CI and the Dockerfile set it) |
+
+## Decisions
+
+Record significant decisions as short ADRs in `docs/adr/` (one file per decision).

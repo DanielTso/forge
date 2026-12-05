@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -32,11 +33,14 @@ func newAddCmd() *cobra.Command {
 type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
 bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.csproj,
 CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.tf, *.tofu;
-package.json with src/server.js and public/index.html is node-web) unless --type is
-given, so each component is tailored to the language.
+package.json with src/server.js and public/index.html is node-web, with next.config.*
+or a next dependency nextjs; pyproject.toml with [tool.fastapi] or a fastapi
+dependency is fastapi) unless --type is given, so each component is tailored to it.
 
 Existing files are never overwritten unless --force is passed; if any would be,
-nothing is written. Run "forge add" with no arguments to list the components.`,
+nothing is written. "agents" writes AGENTS.md and a CLAUDE.md that imports it; an
+existing CLAUDE.md is always kept. Run "forge add" with no arguments to list the
+components.`,
 		Example: `  forge add ci
   forge add -i
   forge add dockerfile docs --dry-run
@@ -128,6 +132,7 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				}
 			}
 
+			kept := scaffold.Kept(dir, files)
 			if dryRun {
 				conflicts, err := scaffold.Conflicts(dir, files)
 				if err != nil {
@@ -140,7 +145,10 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				fmt.Fprintf(out, "Would add %s to this %s project:\n", strings.Join(args, ", "), opts.Type)
 				for _, f := range files {
 					note := ""
-					if existing[f.Path] {
+					switch {
+					case slices.Contains(kept, f.Path):
+						note = "  (exists: kept as is)"
+					case existing[f.Path]:
 						note = "  (exists: would need --force)"
 					}
 					fmt.Fprintf(out, "  %s%s\n", f.Path, note)
@@ -152,7 +160,14 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				return err
 			}
 			fmt.Fprintf(out, "Added %s to this %s project:\n", strings.Join(args, ", "), opts.Type)
-			printFiles(out, files)
+			printFiles(out, slices.DeleteFunc(slices.Clone(files), func(f scaffold.File) bool { return slices.Contains(kept, f.Path) }))
+			for _, p := range kept {
+				if note := scaffold.KeptNote(dir, p); note != "" {
+					fmt.Fprintf(out, "Kept your existing %s: %s\n", p, note)
+				} else {
+					fmt.Fprintf(out, "Kept your existing %s (unchanged)\n", p)
+				}
+			}
 			return nil
 		},
 	}

@@ -25,10 +25,10 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between 23 project types (Go, Python, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
+| Choose between 25 project types (Go, Python, FastAPI, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
-| Build with Claude, Cursor, Codex or Antigravity (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
+| Build with Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Copilot or Cursor (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
 | Look up a flag | [Command Reference](Command-Reference) |
 | Understand what forge will and won't touch | [How forge Keeps You Safe](How-forge-Keeps-You-Safe) |
 | Fix a problem | [Troubleshooting and FAQ](Troubleshooting-and-FAQ) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates all 23 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 25 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -186,8 +186,9 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 |---|---|
 | `go-cli`, `go-service`, `go-lib` | Go; optionally [golangci-lint](https://golangci-lint.run) for `make lint` |
 | `python` | Python 3.10+ (the Makefile creates a private `.venv`) |
+| `fastapi` | Python 3.11+ (the Makefile creates a private `.venv`) |
 | `node`, `node-web` | Node.js 22+ |
-| `typescript` | Node.js 22+ |
+| `typescript`, `nextjs` | Node.js 22+ |
 | `deno` | [Deno](https://deno.com) 2.x |
 | `bun` | [Bun](https://bun.sh) 1.4 |
 | `java` | a JDK 25 (e.g. [Temurin](https://adoptium.net)) and [Maven](https://maven.apache.org) |
@@ -307,7 +308,9 @@ notes = {
  "go-service": ("An HTTP API / web service in Go.", "`internal/server/server.go` holds the routes; `GET /healthz` returns `{\"status\":\"ok\"}`. The server logs JSON, reads `ADDR` (default `:8080`) and shuts down cleanly on Ctrl-C or SIGTERM. Includes a Dockerfile that builds a non-root image of about 9 MB.", "make test · make run · make docker · make check"),
  "go-lib": ("A reusable Go package for other programs to import.", "The package lives at the project root; `example_test.go` doubles as documentation on pkg.go.dev, and `examples/basic` is a runnable demo.", "make test · make lint · make check"),
  "python": ("A Python package with a command-line entry point.", "Code lives in `src/<name>/` (the *src layout*, which makes tests run against the installed package). Tests use pytest, style uses ruff, types use mypy (strict). Run `make install` first; it creates a private `.venv`.", "make install · make test · make run · make check"),
+ "fastapi": ("A Python web API with FastAPI.", "`src/<name>/main.py` holds the FastAPI `app`: each route has typed parameters and returns a pydantic model, so FastAPI validates requests and publishes interactive docs at `/docs`. Logic without HTTP lives in `greeting.py`. `tests/test_api.py` calls the app through `TestClient` (no server needed). `[tool.fastapi]` in `pyproject.toml` tells `fastapi dev` and `fastapi run` where the app is. ruff and strict mypy (with the pydantic plugin) check the code. The Dockerfile serves it on port 8000 as `nobody`. Run `make install`, then `make dev` and open http://localhost:8000/docs.", "make install · make dev · make test · make check · make run · make docker"),
  "node-web": ("A web app: HTML/CSS/JS frontend plus a Node.js backend.", "`public/` holds the page the browser loads (`index.html`, `css/styles.css`, `js/app.js`, no build step). `src/server.js` is a zero-dependency `node:http` server that serves `public/`, answers `/healthz` and a JSON API under `/api/`, refuses paths that leave `public/`, and shuts down cleanly. Logic without HTTP lives in `src/lib/`. `test/server.test.js` starts the real server and checks the page, the API and the path-traversal guard. A Dockerfile (port 3000, non-root) is included. `make run`, then open http://localhost:3000.", "make install · make run · make dev · make test · make check · make docker"),
+ "nextjs": ("A Next.js web app: React pages plus API routes, in TypeScript.", "`app/` is the App Router: `layout.tsx` and `page.tsx` are React Server Components rendered on the server, `greeter.tsx` is a Client Component (`\"use client\"`) with the interactive form, and `app/api/greeting/route.ts` and `app/healthz/route.ts` are route handlers that answer JSON. Logic without React lives in `lib/`. `tests/` runs Vitest with jsdom and Testing Library. ESLint uses Next.js's rules, `make typecheck` runs `next typegen` then `tsc`, and TypeScript is pinned to 6.x for language-server support. The Dockerfile builds Next's standalone server (port 3000, non-root). Run `make install`, then `make dev` and open http://localhost:3000.", "make install · make dev · make check · make build · make run · make docker"),
  "node": ("A Node.js command-line tool or library (ES modules).", "`src/index.js` is the library, `bin/<name>.js` the command. Tests use Node's built-in runner, so `npm test` works with no downloads; ESLint checks style after `npm install`.", "make install · make test · make lint · make run"),
  "rust": ("A Rust program with its logic in a library crate.", "`src/lib.rs` holds the logic (easy to unit-test); `src/main.rs` is a thin binary; `tests/cli.rs` runs the real compiled program. `make check` runs rustfmt, clippy (warnings are errors) and the tests.", "make test · make run · make check"),
  "typescript": ("TypeScript on Node.js, for CLIs, APIs and libraries.", "`src/` holds the code and `test/` the tests; `tsc` compiles both into `dist/` and Node's built-in test runner runs them. Strict compiler settings catch mistakes early, and ESLint uses typescript-eslint. TypeScript is pinned to 6.x because TypeScript 7 removed `tsserver`, which code-intelligence tools (including Claude's language server) still need. Run `make install` first.", "make install · make test · make check · make run"),
@@ -327,7 +330,7 @@ notes = {
  "opentofu": ("An OpenTofu/Terraform module with tofu test.", "`variables.tf` declares the inputs (with validation), `main.tf` holds the logic, `outputs.tf` the outputs and `versions.tf` the required OpenTofu version. `tests/greeting.tftest.hcl` runs plan-only `tofu test` checks, so no providers or cloud account are needed. `make check` runs `tofu fmt -check`, `tofu validate` and the tests. With Terraform instead of OpenTofu, run `make check TOFU=terraform`. Careful: `tofu test` applies (creates real resources for) any run without `command = plan`, so keep test runs plan-only unless you mean it. There is no Dockerfile for this type.", "make init · make fmt · make lint · make test · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.12.0 supports 23 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.13.0 supports 25 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -348,7 +351,7 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service` and `node-web` already include one). See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service`, `node-web`, `nextjs` and `fastapi` already include one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
@@ -368,6 +371,7 @@ forge looks at the folder to work out the language:
 |---|---|
 | `go.mod` and a `cmd/` folder (or root `main.go`) | `go-cli` (the project name comes from `cmd/<name>` if there's one, or module base) |
 | `go.mod`, no `cmd/` or root `main.go` | `go-lib` |
+| `pyproject.toml` with `[tool.fastapi]` or a `fastapi` dependency | `fastapi` (name read from `[project]`) |
 | `pyproject.toml` | `python` (name read from `[project]`) |
 | `deno.json` or `deno.jsonc` | `deno` (name read from `"name"`) |
 | `bun.lock`, `bun.lockb`, `bunfig.toml`, or `"packageManager": "bun@…"` / `@types/bun` in `package.json` | `bun` (name read from `"name"`) |
@@ -376,6 +380,7 @@ forge looks at the folder to work out the language:
 | `build.zig` | `zig` (name read from `build.zig.zon`) |
 | `*.gemspec`, or `Gemfile` with a `Rakefile` or `config.ru` | `ruby` (name read from `exe/` or the gemspec; wins over `package.json`) |
 | `composer.json` | `php` (name read from `"name"`; wins over `package.json`) |
+| `package.json` with a `next.config.*` file or a `next` dependency | `nextjs` (name read from `"name"`) |
 | `package.json` and `tsconfig.json` | `typescript` (name read from `"name"`) |
 | `package.json` with `src/server.js` and `public/index.html` | `node-web` (name read from `"name"`) |
 | `package.json` | `node` (name read from `"name"`) |
@@ -399,7 +404,7 @@ Run `forge add -i` (or `--interactive`) to pick from the missing compatible comp
 ```console
 $ forge add -i
   1) dependabot    Dependabot config: weekly dependency and CI action updates
-  2) agents        AGENTS.md guide for AI coding assistants
+  2) agents        AGENTS.md guide for AI coding agents (+ CLAUDE.md importing it)
 Choose components (comma-separated numbers, "all", or blank to cancel): 1,2
 ```
 
@@ -573,11 +578,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.12.0 (23 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.13.0 (25 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints all 23 project types and supported licenses. No flags.
+Prints all 25 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -602,7 +607,7 @@ AI assistants write better code into a good structure. Without one, an AI invent
 
 ## Generate `AGENTS.md` for an existing project
 
-Run `forge add agents` inside any project to write a language-tailored `AGENTS.md` (covering exact build, test, lint, and format commands plus project layout) for AI assistants such as Claude Code, Cursor, Antigravity, Codex, and Copilot.
+Run `forge add agents` inside any project to write a project-tailored `AGENTS.md` (the exact build, test, lint and format commands, the layout and the conventions), read by Codex, OpenCode, Antigravity, Copilot and Cursor. It also writes a `CLAUDE.md` containing `@AGENTS.md`, because Claude Code reads `CLAUDE.md` (and skips `AGENTS.md` when one exists). If you already have a `CLAUDE.md`, forge keeps it, also with `--force`, and tells you to add the `@AGENTS.md` line. Gemini CLI reads `AGENTS.md` after you add `\"context\": {\"fileName\": [\"AGENTS.md\", \"GEMINI.md\"]}` to `.gemini/settings.json`.
 
 ## Run as an MCP server (`forge mcp`)
 
@@ -610,24 +615,45 @@ Run `forge add agents` inside any project to write a language-tailored `AGENTS.m
 
 | Tool | What it does |
 |---|---|
-| `list_types` | Lists all 23 project types, descriptions, and supported licenses |
+| `list_types` | Lists all 25 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
 | `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
 | `upgrade` | Checks or upgrades GitHub Actions, workflow tool versions, and Dockerfile base images |
 
-Add it to your MCP client configuration (Claude Code, Cursor, Antigravity, Codex):
+Register it once in your agent:
+
+| Agent | Command |
+|---|---|
+| Claude Code | `claude mcp add --scope project forge -- forge mcp` (writes `.mcp.json`; `--scope user` for all projects) |
+| OpenAI Codex CLI | `codex mcp add forge -- forge mcp` |
+| OpenCode | `opencode mcp add forge -- forge mcp` (`--global` for all projects) |
+| Google Antigravity | `agy mcp add forge -- forge mcp` |
+| Gemini CLI | `gemini mcp add forge forge mcp` (`-s user` for all projects) |
+| GitHub Copilot CLI | `copilot mcp add forge -- forge mcp` |
+| Cursor | put the JSON below in `.cursor/mcp.json` (or `~/.cursor/mcp.json`) |
+
+Or add it to a config file. JSON (Claude Code `.mcp.json`, Cursor `.cursor/mcp.json`, Antigravity `.agents/mcp_config.json`, Gemini CLI `.gemini/settings.json`):
 
 ```json
 {
   "mcpServers": {
-    "forge": {
-      "command": "forge",
-      "args": ["mcp"]
-    }
+    "forge": { "command": "forge", "args": ["mcp"] }
   }
 }
 ```
+
+Codex (`~/.codex/config.toml`, or `.codex/config.toml` in a trusted project):
+
+```toml
+[mcp_servers.forge]
+command = "forge"
+args = ["mcp"]
+```
+
+## Install the forge skill
+
+[`skills/forge/`](https://github.com/DanielTso/forge/tree/main/skills/forge) teaches an agent forge's flags and habits (preview with `--dry-run`, never `--force` without asking). Copy or symlink it to `.agents/skills/forge` (Codex, OpenCode, Antigravity, Gemini CLI, Copilot CLI, Cursor) or `.claude/skills/forge` (Claude Code). For every project, use the same folders under your home directory (`~/.agents/skills/forge`, `~/.claude/skills/forge`), except Antigravity, whose global folder is `~/.gemini/config/skills/forge`.
 
 ## Prompts you can paste into Claude Code
 
@@ -705,7 +731,7 @@ Use WSL, or install make (e.g. `winget install GnuWin32.Make`), or run the under
 Run `make install` first; it creates `.venv` and installs the dev tools there.
 
 ### `forge --version` shows no commit
-Builds from `go install` include the version but not the commit. Release downloads show both, e.g. `forge v0.12.0 (b877ce6)`.
+Builds from `go install` include the version but not the commit. Release downloads show both, e.g. `forge v0.13.0 (b877ce6)`.
 
 ### Can I use forge on an existing project?
 Yes: `forge doctor` audits what's missing or outdated, `forge init` fills the current folder (never overwriting), and `forge add` (or `forge add -i`) adds single pieces.
@@ -735,7 +761,7 @@ internal/scaffold/
 │   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of all 23 project types
+├── types.go               # registry of all 25 project types
 ├── components.go          # registry of all 13 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics

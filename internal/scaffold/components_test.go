@@ -239,6 +239,8 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"swift":      "swift test",
 		"opentofu":   "tofu test",
 		"node-web":   "src/server.js",
+		"nextjs":     "app/api/greeting/route.ts",
+		"fastapi":    "fastapi run",
 		"generic":    "my-proj",
 	}
 

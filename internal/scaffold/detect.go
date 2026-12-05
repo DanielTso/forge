@@ -61,6 +61,9 @@ func Detect(dir string) (Detected, error) {
 	// Python project (and was detected as one before those types existed).
 	case fileExists(dir, "pyproject.toml"):
 		d.Type = "python"
+		if usesFastAPI(dir) {
+			d.Type = "fastapi"
+		}
 		d.Name = tomlName(dir, "pyproject.toml", "project")
 	// A gemspec, or a Gemfile with a Rakefile or config.ru, is a Ruby project even next to a
 	// package.json (Rails apps ship one). A Gemfile alone is checked much later: React Native and
@@ -80,8 +83,9 @@ func Detect(dir string) (Detected, error) {
 				break
 			}
 		}
-	case fileExists(dir, "bun.lock") || fileExists(dir, "bun.lockb") || fileExists(dir, "bunfig.toml") ||
-		usesBun(dir):
+	// A Next.js app run with Bun is still a Next.js app (checked further down).
+	case (fileExists(dir, "bun.lock") || fileExists(dir, "bun.lockb") || fileExists(dir, "bunfig.toml") ||
+		usesBun(dir)) && !isNextjs(dir):
 		d.Type = "bun"
 		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "pom.xml"):
@@ -97,6 +101,10 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "build.zig"):
 		d.Type = "zig"
 		d.Name = zonName(dir)
+	// Next.js before TypeScript: a Next app has a tsconfig.json too.
+	case isNextjs(dir):
+		d.Type = "nextjs"
+		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "package.json") && fileExists(dir, "tsconfig.json"):
 		d.Type = "typescript"
 		d.Name = packageJSONName(dir, "package.json")
@@ -230,6 +238,166 @@ func usesBun(dir string) bool {
 	_, dep := pkg.Dependencies["@types/bun"]
 	_, devDep := pkg.DevDependencies["@types/bun"]
 	return strings.HasPrefix(pkg.PackageManager, "bun@") || dep || devDep
+}
+
+// isNextjs reports whether dir has a package.json and is a Next.js app.
+func isNextjs(dir string) bool { return fileExists(dir, "package.json") && nextjsApp(dir) }
+
+// nextjsApp reports whether dir is a Next.js app: a next.config.* file, or "next" among the
+// package.json dependencies.
+func nextjsApp(dir string) bool {
+	for _, ext := range []string{"ts", "mts", "js", "mjs", "cjs"} {
+		if fileExists(dir, "next.config."+ext) {
+			return true
+		}
+	}
+	b, ok := readSmallRegularFile(dir, "package.json")
+	if !ok {
+		return false
+	}
+	var pkg struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if json.Unmarshal(b, &pkg) != nil {
+		return false
+	}
+	_, dep := pkg.Dependencies["next"]
+	_, devDep := pkg.DevDependencies["next"]
+	return dep || devDep
+}
+
+// scanTOMLLine removes the comment from one line of TOML, tracking strings of every kind: basic ("),
+// literal ('), and multi-line (three double or three single quotes), which may start or end on other lines. ml is the delimiter
+// of a multi-line string open before this line. It returns the line's code, in which a multi-line string
+// that spans lines is replaced by "" (one that opens and closes on this line becomes a basic string), and
+// the delimiter still open after it.
+func scanTOMLLine(line, ml string) (code, open string) {
+	var b strings.Builder
+	start := -1 // where a multi-line string opened on this line begins, else -1
+	for i := 0; i < len(line); {
+		if ml != "" {
+			switch {
+			case ml == `"""` && line[i] == '\\':
+				i += 2
+			case strings.HasPrefix(line[i:], ml):
+				// A multi-line string that also ends on this line keeps its text, as a basic string
+				// (dependencies = ["""fastapi"""]); one that spans lines is masked.
+				text := ""
+				if start >= 0 {
+					text = strings.NewReplacer(`"`, "", `\`, "").Replace(line[start:i])
+				}
+				i += len(ml)
+				ml, start = "", -1
+				b.WriteString(`"` + text + `"`)
+			default:
+				i++
+			}
+			continue
+		}
+		c := line[i]
+		switch {
+		case c == '#':
+			return b.String(), ""
+		case strings.HasPrefix(line[i:], `"""`), strings.HasPrefix(line[i:], "'''"):
+			ml = line[i : i+3]
+			i += 3
+			start = i
+		case c == '"' || c == '\'':
+			j := i + 1
+			for j < len(line) && line[j] != c {
+				if c == '"' && line[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			j = min(j+1, len(line))
+			b.WriteString(line[i:j])
+			i = j
+		default:
+			b.WriteByte(c)
+			i++
+		}
+	}
+	return b.String(), ml
+}
+
+// quotedTOMLStringRe matches a basic or literal TOML string on one line.
+var quotedTOMLStringRe = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"|'([^']*)'`)
+
+// inlineTableRe matches a one-line TOML inline table ({ include-group = "dev" }).
+var inlineTableRe = regexp.MustCompile(`\{[^{}]*\}`)
+
+// requirementNameRe reads the distribution name at the start of a PEP 508 requirement.
+var requirementNameRe = regexp.MustCompile(`^\s*([A-Za-z0-9][A-Za-z0-9._-]*)`)
+
+// usesFastAPI reports whether pyproject.toml configures fastapi-cli ([tool.fastapi]) or lists FastAPI as a
+// dependency: in [project] dependencies, [project.optional-dependencies], [dependency-groups], or as a
+// key of a Poetry dependency table. Names compare as pip does (case-insensitive, PEP 503), and quoted
+// "fastapi" elsewhere (keywords, tool settings) does not count.
+func usesFastAPI(dir string) bool {
+	b, ok := readSmallRegularFile(dir, "pyproject.toml")
+	if !ok {
+		return false
+	}
+	isFastAPI := func(req string) bool {
+		m := requirementNameRe.FindStringSubmatch(req)
+		return m != nil && pep503(m[1]) == "fastapi"
+	}
+	table, inArray := "", false
+	multiline := "" // the delimiter of a multi-line string still open at the end of the last line, else ""
+	for line := range strings.Lines(string(b)) {
+		// code is the line without its comment, with multi-line string contents replaced by "".
+		var code string
+		code, multiline = scanTOMLLine(line, multiline)
+		t := strings.TrimSpace(code)
+		if t == "" {
+			continue
+		}
+		if !inArray && strings.HasPrefix(t, "[") {
+			table = strings.TrimSpace(strings.Trim(t, "[]"))
+			if table == "tool.fastapi" {
+				return true
+			}
+			continue
+		}
+		if !inArray {
+			key, value, ok := strings.Cut(t, "=")
+			if !ok {
+				continue
+			}
+			key = strings.Trim(strings.TrimSpace(key), `"'`)
+			if table == "tool.poetry.dependencies" ||
+				(strings.HasPrefix(table, "tool.poetry.group.") && strings.HasSuffix(table, ".dependencies")) {
+				if pep503(key) == "fastapi" {
+					return true
+				}
+				continue
+			}
+			depArray := (table == "project" && key == "dependencies") ||
+				table == "project.optional-dependencies" || table == "dependency-groups"
+			if !depArray {
+				continue
+			}
+			t = strings.TrimSpace(value)
+			if !strings.HasPrefix(t, "[") {
+				continue
+			}
+			inArray = true
+		}
+		// Inline tables in a dependency group ({ include-group = "x" }) name groups, not packages.
+		t = inlineTableRe.ReplaceAllString(t, "")
+		for _, m := range quotedTOMLStringRe.FindAllStringSubmatch(t, -1) {
+			if isFastAPI(m[1] + m[2]) {
+				return true
+			}
+		}
+		// The array ends at a "]" outside the strings ("fastapi[standard]" has one inside).
+		if strings.Contains(quotedTOMLStringRe.ReplaceAllString(t, ""), "]") {
+			inArray = false
+		}
+	}
+	return false
 }
 
 func packageJSONName(dir, file string) string {

@@ -32,8 +32,8 @@ var components = []Component{
 	{Name: "github", Description: "GitHub issue and pull request templates", Patterns: []string{".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md"}},
 	{Name: "docs", Description: "docs/ index and architecture page", Patterns: []string{"docs/*"}},
 	{Name: "makefile", Description: "Makefile with standard developer tasks", Patterns: []string{"Makefile"}},
-	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", ".shellcheckrc", ".clang-format", ".rubocop.yml", "phpstan.dist.neon", ".swift-format"}},
-	{Name: "agents", Description: "AGENTS.md guide for AI coding assistants", Extra: "agents"},
+	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", "eslint.config.mjs", ".shellcheckrc", ".clang-format", ".rubocop.yml", "phpstan.dist.neon", ".swift-format"}},
+	{Name: "agents", Description: "AGENTS.md guide for AI coding agents (+ CLAUDE.md importing it)", Extra: "agents"},
 }
 
 // Components returns all components that can be added to a project.

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -58,6 +59,54 @@ type File struct {
 	Path    string // slash-separated, relative to the project root
 	Content []byte
 	Mode    fs.FileMode
+	// KeepExisting marks a file the user is likely to have written already (CLAUDE.md): if it exists,
+	// it is left as it is, also with --force, and it does not count as a conflict.
+	KeepExisting bool
+}
+
+// keepExistingPaths are the rendered paths that get File.KeepExisting.
+var keepExistingPaths = map[string]bool{"CLAUDE.md": true}
+
+// Kept returns the paths of the KeepExisting files in files that already exist in dir, which Write
+// leaves alone.
+func Kept(dir string, files []File) []string {
+	var kept []string
+	for _, f := range files {
+		if f.KeepExisting && exists(dir, f.Path) {
+			kept = append(kept, f.Path)
+		}
+	}
+	return kept
+}
+
+// KeptNote explains a kept file: for a CLAUDE.md that does not mention AGENTS.md (or cannot be read,
+// e.g. a dangling symlink), how to make Claude Code read AGENTS.md too; otherwise "".
+func KeptNote(dir, rel string) string {
+	if rel != "CLAUDE.md" {
+		return ""
+	}
+	const hint = "add a line @AGENTS.md to CLAUDE.md so Claude Code also reads AGENTS.md"
+	// Read only a regular file (also through a symlink), and only its start: a CLAUDE.md that points at
+	// /dev/zero or a FIFO must not hang forge.
+	p := filepath.Join(dir, filepath.FromSlash(rel))
+	if info, err := os.Stat(p); err != nil || !info.Mode().IsRegular() {
+		return hint
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return hint
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	if err == nil && strings.Contains(string(data), "AGENTS.md") {
+		return ""
+	}
+	return hint
+}
+
+func exists(dir, rel string) bool {
+	_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
+	return err == nil
 }
 
 // The methods below are used by templates for conditional content.
@@ -70,6 +119,12 @@ func (o Options) IsPython() bool { return o.Lang() == "python" }
 
 // IsNodeWeb reports whether the project type is the Node.js web app (frontend in public/, server in src/).
 func (o Options) IsNodeWeb() bool { return o.Type == "node-web" }
+
+// IsNextjs reports whether the project type is the Next.js app.
+func (o Options) IsNextjs() bool { return o.Type == "nextjs" }
+
+// IsFastAPI reports whether the project type is the FastAPI web API.
+func (o Options) IsFastAPI() bool { return o.Type == "fastapi" }
 
 // IsNode reports whether the project type is a Node.js project.
 func (o Options) IsNode() bool { return o.Lang() == "node" }
@@ -285,8 +340,95 @@ func (o Options) CheckNewProject() error {
 	if o.IsSwift() && slices.ContainsFunc(swiftReservedModules, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
 		return fmt.Errorf("invalid project name %q for a Swift project: module %q clashes with a module the toolchain provides", o.Name, o.Pascal)
 	}
+	if o.IsPython() {
+		// Python project names must start and end with a letter or digit (PEP 508 / packaging specs).
+		if last := rune(o.Name[len(o.Name)-1]); !unicode.IsLetter(last) && !unicode.IsDigit(last) {
+			return fmt.Errorf("invalid project name %q for a Python project: it must end with a letter or digit", o.Name)
+		}
+		if slices.Contains(pythonKeywords, o.Snake) {
+			return fmt.Errorf("invalid project name %q for a Python project: package %q is a Python keyword", o.Name, o.Snake)
+		}
+		if slices.Contains(pythonStdlibModules, o.Snake) {
+			return fmt.Errorf("invalid project name %q for a Python project: package %q is hidden by the standard library module of that name", o.Name, o.Snake)
+		}
+	}
+	if o.IsFastAPI() && (slices.Contains(fastapiReservedDists, pep503(o.Name)) || slices.Contains(fastapiReservedDists, pep503(o.Snake)) ||
+		slices.Contains(fastapiReservedImports, o.Snake)) {
+		return fmt.Errorf("invalid project name %q for a FastAPI project: it is the name of a package the app installs (fastapi[standard] or its dev tools)", o.Name)
+	}
+	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
+		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
+	}
 	return nil
 }
+
+// pythonKeywords are Python's hard keywords (lowercase ones; project names are lowercased into Snake),
+// which cannot be package names: `from class import ...` is a syntax error.
+var pythonKeywords = strings.Fields(`and as assert async await break class continue def del elif else except
+	finally for from global if import in is lambda nonlocal not or pass raise return try while with yield`)
+
+// pythonStdlibModules are the standard library's public top-level modules (sys.stdlib_module_names of
+// Python 3.12, plus test). The standard library comes first on sys.path, so a package of the same name
+// is never imported.
+var pythonStdlibModules = strings.Fields(`abc aifc antigravity argparse array ast asyncio atexit audioop base64
+	bdb binascii bisect builtins bz2 calendar cgi cgitb chunk cmath cmd code codecs codeop collections
+	colorsys compileall concurrent configparser contextlib contextvars copy copyreg cprofile crypt csv ctypes
+	curses dataclasses datetime dbm decimal difflib dis doctest email encodings ensurepip enum errno
+	faulthandler fcntl filecmp fileinput fnmatch fractions ftplib functools gc genericpath getopt getpass
+	gettext glob graphlib grp gzip hashlib heapq hmac html http idlelib imaplib imghdr importlib inspect io
+	ipaddress itertools json keyword lib2to3 linecache locale logging lzma mailbox mailcap marshal math
+	mimetypes mmap modulefinder msilib msvcrt multiprocessing netrc nis nntplib nt ntpath nturl2path
+	numbers opcode operator optparse os ossaudiodev pathlib pdb pickle pickletools pipes pkgutil platform
+	plistlib poplib posix posixpath pprint profile pstats pty pwd py_compile pyclbr pydoc pydoc_data
+	pyexpat queue quopri random re readline reprlib resource rlcompleter runpy sched secrets select
+	selectors shelve shlex shutil signal site smtplib sndhdr socket socketserver spwd sqlite3 sre_compile
+	sre_constants sre_parse ssl stat statistics string stringprep struct subprocess sunau symtable sys
+	sysconfig syslog tabnanny tarfile telnetlib tempfile termios test textwrap this threading time timeit
+	tkinter token tokenize tomllib trace traceback tracemalloc tty turtle turtledemo types typing
+	unicodedata unittest urllib uu uuid venv warnings wave weakref webbrowser winreg winsound wsgiref
+	xdrlib xml xmlrpc zipapp zipfile zipimport zlib zoneinfo`)
+
+// fastapiReservedDists are the distributions a new FastAPI project installs (fastapi[standard] and its
+// dependencies, plus pytest, ruff and mypy), as PEP 503 names. A project of the same name makes pip's
+// resolver fail, or hides the real package.
+var fastapiReservedDists = strings.Fields(`agent-detector annotated-doc annotated-types anyio ast-serialize
+	certifi charset-normalizer click detect-installer dnspython email-validator fastapi fastapi-cli
+	fastapi-cloud-cli fastar googleapis-common-protos h11 httpcore httpcore2 httptools httpx httpx2 idna
+	iniconfig jinja2 librt markdown-it-py markupsafe mdurl multipart mypy mypy-extensions opentelemetry-api
+	opentelemetry-exporter-http-transport opentelemetry-exporter-otlp-common
+	opentelemetry-exporter-otlp-proto-common opentelemetry-exporter-otlp-proto-http opentelemetry-proto
+	opentelemetry-sdk opentelemetry-semantic-conventions packaging pathspec pip pluggy protobuf pydantic
+	pydantic-core pydantic-extra-types pydantic-settings pygments pytest python-dotenv python-multipart
+	pyyaml requests rich rich-toolkit rignore ruff sentry-sdk setuptools shellingham starlette truststore
+	typer typing-extensions typing-inspection urllib3 uvicorn uvloop watchfiles websockets`)
+
+// fastapiReservedImports are top-level import names those distributions install that differ from their
+// distribution names (PyYAML installs yaml, python-dotenv dotenv, ...). An editable install would let them
+// hide the app's own package.
+var fastapiReservedImports = strings.Fields(`dns dotenv google markdown_it multipart mypyc opentelemetry py yaml`)
+
+// pep503 normalizes a Python distribution name: lowercase, with runs of "-", "_" and "." as one "-".
+func pep503(name string) string {
+	var b strings.Builder
+	sep := false
+	for _, r := range strings.ToLower(name) {
+		if r == '-' || r == '_' || r == '.' {
+			sep = true
+			continue
+		}
+		if sep && b.Len() > 0 {
+			b.WriteByte('-')
+		}
+		sep = false
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// nextjsReservedPackages are the Next.js template's dependencies; npm will not install a dependency into
+// a package of the same name.
+var nextjsReservedPackages = strings.Fields(`next react react-dom typescript eslint eslint-config-next vitest jsdom
+	@vitejs/plugin-react @testing-library/react`)
 
 // rubyReservedModules are Ruby core constants (plus RubyGems and the gems the template uses) that a
 // generated `module <Pascal>` would collide with.
@@ -538,7 +680,7 @@ func renderSet(set string, opts Options) ([]File, error) {
 		if strings.HasSuffix(dest, ".sh") || bytes.HasPrefix(content, []byte("#!")) {
 			mode = 0o755
 		}
-		files = append(files, File{Path: dest, Content: content, Mode: mode})
+		files = append(files, File{Path: dest, Content: content, Mode: mode, KeepExisting: keepExistingPaths[dest]})
 		return nil
 	})
 	if err != nil {
@@ -606,12 +748,13 @@ func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Conflicts returns the paths in files that already exist under dir.
+// Conflicts returns the paths in files that already exist under dir (KeepExisting files excepted).
 func Conflicts(dir string, files []File) ([]string, error) {
 	var conflicts []string
 	for _, f := range files {
 		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(f.Path)))
 		switch {
+		case err == nil && f.KeepExisting:
 		case err == nil:
 			conflicts = append(conflicts, f.Path)
 		case errors.Is(err, fs.ErrNotExist):
@@ -686,6 +829,7 @@ func writeFileAtomic(dir, rel string, content []byte, mode fs.FileMode) error {
 
 // Write writes files beneath dir, creating directories as needed. Existing files are
 // never overwritten unless force is true; otherwise Write fails before touching anything.
+// Existing KeepExisting files are skipped, also when force is true.
 func Write(dir string, files []File, force bool) error {
 	if !force {
 		conflicts, err := Conflicts(dir, files)
@@ -696,12 +840,19 @@ func Write(dir string, files []File, force bool) error {
 			return &ConflictError{Paths: conflicts}
 		}
 	}
+	// Existing KeepExisting files (also symlinks, dangling or not) are left alone, so they are neither
+	// checked for symlinks nor written.
+	var write []File
 	for _, f := range files {
+		if f.KeepExisting && exists(dir, f.Path) {
+			continue
+		}
 		if err := rejectSymlinksUnder(dir, f.Path); err != nil {
 			return err
 		}
+		write = append(write, f)
 	}
-	for _, f := range files {
+	for _, f := range write {
 		mode := f.Mode
 		if mode == 0 {
 			mode = 0o644

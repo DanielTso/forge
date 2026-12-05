@@ -31,8 +31,8 @@ through a symlink) get a 404, and only regular files are served. Add a content t
 | --- | --- | --- |
 | `PORT` | `3000` | Port to listen on |
 
-The server shuts down cleanly on `SIGTERM` or `SIGINT` (e.g. `docker stop`), waiting up to 10 seconds for open
-requests.
+The server shuts down cleanly on `SIGTERM` or `SIGINT` (e.g. `docker stop`): open requests get 5 seconds to finish,
+and the process exits before Docker's 10-second stop timeout.
 
 ## Decisions
 

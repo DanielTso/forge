@@ -1,0 +1,31 @@
+# Architecture
+
+<% .Name %> is a web API built with [FastAPI](https://fastapi.tiangolo.com): Python type hints on each route
+describe its input and output, FastAPI validates requests against them, and it publishes interactive API
+documentation at `/docs` (OpenAPI schema at `/openapi.json`).
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/<% .Snake %>/main.py` | The FastAPI `app` and its routes: `/healthz` and the JSON API under `/api/` |
+| `src/<% .Snake %>/greeting.py` | Logic with no HTTP in it, so it is easy to test and reuse |
+| `tests/` | pytest suites; `TestClient` calls the app in-process (no server needed) |
+| `pyproject.toml` | Dependencies, tool settings, and `[tool.fastapi] entrypoint` for `fastapi run` / `fastapi dev` |
+| `Dockerfile` | Production image on `python:3.13-slim`, runs as `nobody`, listens on port 8000 |
+
+## Adding an API route
+
+Put the logic in its own module, add a function with `@app.get(...)` (or `post`, ...) in `main.py` with typed
+parameters and a pydantic model as its return type, and add a test using `TestClient`. When the routes outgrow one
+file, move each area into an `APIRouter` in `src/<% .Snake %>/routers/` and `app.include_router(...)` it.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8000` | Port the Docker image listens on (`make run PORT=...` locally) |
+
+## Decisions
+
+Record significant decisions as short ADRs in `docs/adr/` (one file per decision).

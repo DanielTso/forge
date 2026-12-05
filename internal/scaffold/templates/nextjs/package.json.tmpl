@@ -1,0 +1,38 @@
+{
+  "name": "<% .NpmName %>",
+  "version": "0.1.0",
+  "private": true,
+  "description": <% quote .Description %>,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+<%- if ne .License "none" %>
+  "license": "<% .License %>",
+<%- end %>
+  "author": <% quote .Author %>,
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.0.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "jsdom": "^31.0.0",
+    "typescript": "~6.0",
+    "vitest": "^5.1.0"
+  }
+}

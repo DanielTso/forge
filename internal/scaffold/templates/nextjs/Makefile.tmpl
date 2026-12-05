@@ -1,0 +1,45 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install dependencies
+	npm install
+
+.PHONY: dev
+dev: ## Start the dev server with hot reload on http://localhost:3000
+	npm run dev --silent
+
+.PHONY: build
+build: ## Production build into .next/
+	npm run build --silent
+
+.PHONY: run
+run: build ## Build, then serve the production build on http://localhost:3000
+	npm start --silent
+
+.PHONY: test
+test: ## Run the tests (Vitest)
+	npm test --silent
+
+.PHONY: lint
+lint: ## Lint with ESLint (Next.js rules)
+	npm run lint --silent
+
+.PHONY: typecheck
+typecheck: ## Type-check with tsc (generates route types first)
+	npm run typecheck --silent
+
+.PHONY: check
+check: lint typecheck test ## Lint, type-check and test
+
+.PHONY: docker
+docker: ## Build the Docker image and run it on port 3000
+	docker build -t <% .DockerName %> .
+	docker run --rm -p 3000:3000 <% .DockerName %>
+
+.PHONY: clean
+clean: ## Remove build output and caches
+	rm -rf .next out coverage *.tsbuildinfo
