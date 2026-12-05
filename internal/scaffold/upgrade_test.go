@@ -458,7 +458,7 @@ func TestImagePinsFromTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ImagePin{
-		{Image: "alpine", Version: "3.24", Suffix: ""},
+		{Image: "alpine", Version: "3.25", Suffix: ""},
 		{Image: "debian", Version: "13", Suffix: "-slim"},
 		{Image: "denoland/deno", Version: "2.9.8", Suffix: ""},
 		{Image: "eclipse-temurin", Version: "25", Suffix: "-jre"},
@@ -651,7 +651,7 @@ func TestUpgradeAdvisoryImagePins(t *testing.T) {
 		"FROM mcr.microsoft.com/dotnet/runtime:9.0",
 		// Must be ignored: floating, current, unsuffixed or variant tags, and untracked images.
 		"FROM alpine:3",
-		"FROM alpine:3.24",
+		"FROM alpine:3.25",
 		"FROM debian:trixie-slim",
 		"FROM debian:13-slim",
 		"FROM debian:bookworm",
@@ -672,7 +672,7 @@ func TestUpgradeAdvisoryImagePins(t *testing.T) {
 		t.Fatalf("advisory images must never be rewritten, got %+v", plan.Changes)
 	}
 	wantAdvice := []string{
-		"Dockerfile:1  alpine 3.19 -> 3.24",
+		"Dockerfile:1  alpine 3.19 -> 3.25",
 		"Dockerfile:2  debian bookworm-slim -> 13-slim",
 		"Dockerfile:3  debian 12-slim -> 13-slim",
 		"Dockerfile:4  mcr.microsoft.com/dotnet/sdk 9.0 -> 10.0",

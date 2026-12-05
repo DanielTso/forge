@@ -14,7 +14,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
     -ldflags "-s -w -X github.com/DanielTso/forge/cmd.version=${VERSION} -X github.com/DanielTso/forge/cmd.commit=${COMMIT}" \
     -o /out/forge .
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache git ca-certificates
 COPY --from=build /out/forge /usr/local/bin/forge
 WORKDIR /work
