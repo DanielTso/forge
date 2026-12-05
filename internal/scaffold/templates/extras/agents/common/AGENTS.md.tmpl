@@ -16,7 +16,7 @@ Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copi
 <%- end %>
 <%- else if eq .Type "python" %>
 - **Package:** `<% .Snake %>`
-<%- else if or (eq .Type "node") (eq .Type "typescript") (eq .Type "bun") %>
+<%- else if or (eq .Type "node") (eq .Type "node-web") (eq .Type "typescript") (eq .Type "bun") %>
 - **Package:** `<% .NpmName %>`
 <%- else if eq .Type "java" %>
 - **Package:** `<% .JavaPackage %>`
@@ -72,6 +72,19 @@ make lint       # ruff check . && ruff format --check .
 make typecheck  # .venv/bin/python -m mypy
 make check      # lint, typecheck, and test
 ```
+<%- else if eq .Type "node-web" %>
+
+```sh
+make install  # npm install (dev tools only; no runtime dependencies)
+make run      # npm start: server on http://localhost:3000 (PORT to change)
+make dev      # node --watch src/server.js
+make test     # npm test (node --test: unit tests and HTTP tests against the real server)
+make lint     # npm run lint (eslint)
+make check    # lint and test
+```
+
+Keep the backend dependency-free unless the user asks for a framework. Frontend code in `public/js/` runs in the
+browser: put server data into the page with `textContent`, never `innerHTML`.
 <%- else if eq .Type "node" %>
 
 ```sh
@@ -268,6 +281,13 @@ No build or test runner is configured yet for this language-agnostic (`<% .Type 
 - `tests/` — `pytest` test suite
 - `pyproject.toml` — packaging, dependencies, and tool config (`ruff`, `mypy`, `pytest`)
 - `docs/` — documentation and architecture decision records
+<%- else if eq .Type "node-web" %>
+
+- `public/` — browser frontend: `index.html`, `css/styles.css`, `js/app.js` (no build step)
+- `src/server.js` — `node:http` server: `/healthz`, JSON API under `/api/`, static files from `public/`
+- `src/lib/` — logic with no HTTP in it (unit-tested)
+- `test/` — `node:test` suites (`greeting.test.js`, `server.test.js`)
+- `Dockerfile` — production image on port 3000
 <%- else if eq .Type "node" %>
 
 - `src/index.js` — public ES module API

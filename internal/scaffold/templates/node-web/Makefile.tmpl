@@ -1,0 +1,37 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install dev dependencies (ESLint)
+	npm install
+
+.PHONY: run
+run: ## Start the server on http://localhost:3000 (PORT=... to change)
+	npm start --silent
+
+.PHONY: dev
+dev: ## Start the server and restart it when a file changes
+	npm run dev --silent
+
+.PHONY: test
+test: ## Run the tests (node --test)
+	npm test
+
+.PHONY: lint
+lint: ## Lint with ESLint
+	npm run lint
+
+.PHONY: check
+check: lint test ## Lint and test
+
+.PHONY: docker
+docker: ## Build the Docker image and run it on port 3000
+	docker build -t <% .DockerName %> .
+	docker run --rm -p 3000:3000 <% .DockerName %>
+
+.PHONY: clean
+clean: ## Remove installed dependencies and coverage
+	rm -rf node_modules coverage

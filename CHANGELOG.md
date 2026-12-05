@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New project type `node-web` (23 total): a web app with a plain HTML/CSS/JavaScript frontend in `public/` and a zero-dependency Node.js backend in `src/server.js` (`node:http`). The server answers `/healthz` and a JSON API under `/api/` (sample `/api/greeting?name=`), serves the files in `public/` (refusing paths that leave it, including through symlinks), returns 405 for methods other than GET/HEAD, and shuts down cleanly on SIGTERM. `node:test` HTTP tests start the real server. Includes a Dockerfile (`node:24-slim`, port 3000, non-root, health check), `make run`/`make dev`/`make docker`, and CI on Node 22 and 24. `forge add`, `forge doctor` and `forge mcp` detect it from `package.json` with `src/server.js` and `public/index.html`. `forge new --guide` offers it under "Web API or service".
+
+### Changed
+
+- The `node` template requires Node.js 22 or newer and tests on Node 22 and 24 (Node 20 reached end of life in April 2026).
+- `forge add <extra>` prefers a set made for the project type over the language's, so `forge add dockerfile` on `node-web` gives the web Dockerfile.
+
 ## [0.11.0] - 2026-12-05
 
 ### Added

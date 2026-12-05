@@ -1,0 +1,25 @@
+{
+  "name": "<% .NpmName %>",
+  "version": "0.1.0",
+  "private": true,
+  "description": <% quote .Description %>,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "lint": "eslint ."
+  },
+  "engines": {
+    "node": ">=22"
+  },
+<%- if ne .License "none" %>
+  "license": "<% .License %>",
+<%- end %>
+  "author": <% quote .Author %>,
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^16.0.0"
+  }
+}

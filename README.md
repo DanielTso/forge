@@ -6,7 +6,7 @@
 
 `forge` scaffolds new projects using industry-standard structure — README, LICENSE, `.gitignore`,
 `.editorconfig`, CHANGELOG, CONTRIBUTING, `docs/`, CI workflows, a Makefile and starter code with tests —
-so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift and OpenTofu.
+so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift and OpenTofu, plus a Node.js web app.
 
 **📖 [Read the wiki](https://github.com/DanielTso/forge/wiki)**: [Quick Start](https://github.com/DanielTso/forge/wiki/Quick-Start) · [Project Types](https://github.com/DanielTso/forge/wiki/Project-Types) · [Using forge with AI](https://github.com/DanielTso/forge/wiki/Using-forge-with-AI) · [Troubleshooting](https://github.com/DanielTso/forge/wiki/Troubleshooting-and-FAQ)
 
@@ -119,6 +119,7 @@ forge new                                    # interactive: asks for each option
 forge new --guide                            # beginner wizard: picks a type from what you are building
 forge new my-tool                            # Go CLI in ./my-tool (default type)
 forge new my-api -t go-service -m github.com/me/my-api
+forge new my-site -t node-web                # web app: HTML/CSS/JS frontend + Node backend
 forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, opentofu, go-lib, generic
 forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
@@ -142,7 +143,7 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 
 | Flag | Meaning |
 | --- | --- |
-| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `generic` |
+| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `generic` |
 | `-m, --module` | Go, Java, Kotlin or PHP module path (default: project name); Java and Kotlin derive their package from it (`io.github.<user>`), PHP its namespace |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
@@ -165,7 +166,7 @@ When creating a project, forge refuses names that would clash with the language 
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
+TypeScript, or with `src/server.js` and `public/index.html` for node-web), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` beats `package.json` (Laravel and Rails apps ship one for frontend tooling), `pom.xml` still wins over Gradle, and a `Gemfile` alone counts as Ruby only when no other manifest matches.
 
@@ -226,7 +227,7 @@ Example MCP server configuration:
 
 ### Agent skill
 
-AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.md) as an Agent Skill for non-interactive CLI flags, all 22 project types and 13 components, and `forge mcp` usage conventions. Copy or symlink `skills/forge/` into your agent's skills directory (for example `.agents/skills/forge`).
+AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.md) as an Agent Skill for non-interactive CLI flags, all 23 project types and 13 components, and `forge mcp` usage conventions. Copy or symlink `skills/forge/` into your agent's skills directory (for example `.agents/skills/forge`).
 
 ## Project types
 
@@ -237,6 +238,7 @@ AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.
 | `go-lib` | root package, godoc example, `examples/`, CI |
 | `python` | `src/` layout, `pyproject.toml` (hatchling), pytest, ruff, mypy, Makefile, CI |
 | `node` | ESM package, `bin/` entry point, `node:test`, ESLint, Makefile, CI |
+| `node-web` | web app: plain HTML/CSS/JS frontend in `public/`, zero-dependency `node:http` backend in `src/` (`/healthz`, JSON API under `/api/`, safe static file serving, graceful shutdown), `node:test` HTTP tests, Dockerfile on port 3000, CI |
 | `rust` | binary + library crate, integration test, rustfmt, clippy, Makefile, CI |
 | `typescript` | strict TypeScript on Node (pinned to 6.x for language-server support), node:test, typescript-eslint, Dockerfile-ready |
 | `deno` | Deno + TypeScript using its built-in fmt, lint, type-check and test; `deno compile` to a single binary |

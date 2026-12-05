@@ -174,4 +174,72 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 
 		assertNonRootImage(t, image)
 	})
+
+	t.Run("node-web", func(t *testing.T) {
+		name := "dkr-node-web"
+		parent := t.TempDir()
+		if out, err := run(t, "new", name, "-t", "node-web", "-o", parent, "--no-git", "-y"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		dir := filepath.Join(parent, name)
+
+		// node-web includes its Dockerfile by default, like go-service.
+		image := "forge-test/" + name
+		buildDockerImage(t, dir, image)
+
+		out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::3000", image).CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker run: %v\n%s", err, out)
+		}
+		cid := strings.TrimSpace(string(out))
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", cid).Run() })
+
+		portOut, err := exec.Command("docker", "port", cid, "3000/tcp").CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker port: %v\n%s", err, portOut)
+		}
+		line := strings.TrimSpace(strings.Split(strings.TrimSpace(string(portOut)), "\n")[0])
+		_, port, err := net.SplitHostPort(line)
+		if err != nil {
+			t.Fatalf("parse docker port output %q: %v", line, err)
+		}
+		base := "http://127.0.0.1:" + port
+		client := &http.Client{Timeout: 500 * time.Millisecond}
+
+		// Wait for the server, then check the page, the API and the health check.
+		var lastErr error
+		for range 50 {
+			resp, err := client.Get(base + "/healthz")
+			if err == nil {
+				_ = resp.Body.Close()
+				lastErr = nil
+				break
+			}
+			lastErr = err
+			time.Sleep(100 * time.Millisecond)
+		}
+		if lastErr != nil {
+			logs, _ := exec.Command("docker", "logs", cid).CombinedOutput()
+			t.Fatalf("server did not start: %v\nlogs:\n%s", lastErr, logs)
+		}
+		for _, c := range []struct{ path, wantType, wantBody string }{
+			{"/healthz", "application/json", `{"status":"ok"}`},
+			{"/api/greeting?name=Ada", "application/json", `{"message":"Hello, Ada!"}`},
+			{"/", "text/html", `<form id="greet-form">`},
+			{"/js/app.js", "text/javascript", "fetch(`/api/greeting"},
+		} {
+			resp, err := client.Get(base + c.path)
+			if err != nil {
+				t.Errorf("GET %s: %v", c.path, err)
+				continue
+			}
+			b, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), c.wantType) || !strings.Contains(string(b), c.wantBody) {
+				t.Errorf("GET %s = %d %q %q, want 200 %s containing %q", c.path, resp.StatusCode, resp.Header.Get("Content-Type"), b, c.wantType, c.wantBody)
+			}
+		}
+
+		assertNonRootImage(t, image)
+	})
 }

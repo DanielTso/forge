@@ -153,6 +153,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make init", "make test"},
 	},
 	{
+		ID: "node-web", Lang: "node",
+		Description: "Node.js web app: HTML/CSS/JS frontend + zero-dependency node:http backend, Dockerfile",
+		Sets:        []string{"common", "extras/dockerfile/node-web", "node-web"},
+		NextSteps:   []string{"make install", "make test", "make run   # then open http://localhost:3000"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

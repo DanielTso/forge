@@ -1,0 +1,39 @@
+# Architecture
+
+<% .Name %> is one Node process that serves both the web page and its API, so there is one thing to run and
+deploy, and no CORS setup.
+
+## Layout
+
+| Path | Runs in | Purpose |
+| --- | --- | --- |
+| `public/` | the browser | Static frontend: `index.html`, `css/styles.css`, `js/app.js` (ES module, no build step) |
+| `src/server.js` | Node | HTTP server (`node:http`, no framework): `/healthz`, the JSON API under `/api/`, and the files in `public/` |
+| `src/lib/` | Node | Logic with no HTTP in it (`greeting.js`), so it is easy to test |
+| `test/` | Node | `node:test` suites: unit tests for `src/lib/` and HTTP tests that start the real server |
+| `Dockerfile` | Docker | Production image on `node:24-slim`, runs as the `node` user, listens on port 3000 |
+
+## Adding an API route
+
+Put the logic in `src/lib/`, add a branch for the path in `handleAPI` in `src/server.js`, call it from
+`public/js/app.js` with `fetch("/api/...")`, and add a test to `test/server.test.js`. When the routes outgrow one
+function, move them into `src/routes/` (one file per area).
+
+## Static files
+
+Anything in `public/` is served as is: `/` serves `public/index.html`. Paths that would leave `public/` (including
+through a symlink) get a 404, and only regular files are served. Add a content type to `contentTypes` in
+`src/server.js` for new file kinds.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3000` | Port to listen on |
+
+The server shuts down cleanly on `SIGTERM` or `SIGINT` (e.g. `docker stop`), waiting up to 10 seconds for open
+requests.
+
+## Decisions
+
+Record significant decisions as short ADRs in `docs/adr/` (one file per decision).

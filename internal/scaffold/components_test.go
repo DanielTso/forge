@@ -238,6 +238,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"kotlin":     "gradle test",
 		"swift":      "swift test",
 		"opentofu":   "tofu test",
+		"node-web":   "src/server.js",
 		"generic":    "my-proj",
 	}
 
