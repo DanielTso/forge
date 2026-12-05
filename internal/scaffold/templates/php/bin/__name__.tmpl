@@ -1,0 +1,10 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use <% .PHPNamespace %>\Greeter;
+
+echo Greeter::greet($argv[1] ?? null), PHP_EOL;
