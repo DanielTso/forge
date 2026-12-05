@@ -325,6 +325,7 @@ func mixAppName(file string) string {
 
 func detectCSharp(dir string) (string, bool) {
 	patterns := []string{
+		filepath.Join(dir, "*.slnx"),
 		filepath.Join(dir, "*.sln"),
 		filepath.Join(dir, "*.csproj"),
 		filepath.Join(dir, "src", "*", "*.csproj"),
