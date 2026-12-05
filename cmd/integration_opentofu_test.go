@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,9 +23,28 @@ func testOpenTofuProject(t *testing.T) {
 	if out := check(t, dir); !strings.Contains(out, "3 passed, 0 failed") {
 		t.Errorf("tofu test did not run the generated tests:\n%s", out)
 	}
-	makeCheck(t, dir)
+	checkTofuOverride(t, dir)
 
-	// TOFU= swaps the CLI (e.g. TOFU=terraform). A wrapper that logs its calls proves every target uses it.
+	// The tests must really check something: break the greeting and expect tofu test to fail.
+	replaceInFile(t, filepath.Join(dir, "main.tf"), "Hello, ", "Howdy, ")
+	mustFail(t, dir, "tofu", "test", "-no-color")
+
+	// The module never embeds the project name, so names that are HCL keywords or odd still work.
+	for _, name := range []string{"test", "main", "my.tool", "x-cli", "terraform", "variable"} {
+		t.Run(name, func(t *testing.T) {
+			check(t, genType(t, "opentofu", name))
+		})
+	}
+}
+
+// checkTofuOverride runs make check with TOFU= pointing at a wrapper that logs its calls, proving every
+// target uses the variable (as TOFU=terraform would). Skipped, like makeCheck, when make is missing.
+func checkTofuOverride(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Log("make not installed; skipped the TOFU= override check")
+		return
+	}
 	shimDir := t.TempDir()
 	logFile := filepath.Join(shimDir, "calls.log")
 	shim := filepath.Join(shimDir, "tf-shim")
@@ -41,16 +61,5 @@ func testOpenTofuProject(t *testing.T) {
 		if !strings.Contains(string(calls), sub+"\n") {
 			t.Errorf("make check TOFU=... did not run %q through the wrapper; calls:\n%s", sub, calls)
 		}
-	}
-
-	// The tests must really check something: break the greeting and expect tofu test to fail.
-	replaceInFile(t, filepath.Join(dir, "main.tf"), "Hello, ", "Howdy, ")
-	mustFail(t, dir, "tofu", "test", "-no-color")
-
-	// The module never embeds the project name, so names that are HCL keywords or odd still work.
-	for _, name := range []string{"test", "main", "my.tool", "x-cli", "terraform", "variable"} {
-		t.Run(name, func(t *testing.T) {
-			check(t, genType(t, "opentofu", name))
-		})
 	}
 }
