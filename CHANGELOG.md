@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-05
+
 ### Added
 
 - New project type `opentofu` (22 total): an OpenTofu/Terraform module (`versions.tf`, `variables.tf` with validation, `main.tf`, `outputs.tf`) with a plan-only `tofu test` suite, `tofu fmt`/`tofu validate`, a Makefile and CI via `opentofu/setup-opentofu` (OpenTofu 1.13). It needs no providers or cloud account; use `make check TOFU=terraform` with Terraform. `forge add`, `forge doctor` and `forge mcp` detect a folder with a top-level `*.tf` or `*.tofu` file as `opentofu` (a language manifest such as `go.mod`, or a `.shellcheckrc`, still wins). `forge add dockerfile` does not apply to it. `forge new --guide` has a new "Infrastructure as code" goal.
@@ -241,7 +243,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/DanielTso/forge/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/DanielTso/forge/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/DanielTso/forge/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/DanielTso/forge/compare/v0.8.0...v0.8.1
