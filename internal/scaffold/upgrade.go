@@ -344,6 +344,37 @@ func recordToolPin(pins map[string]map[string]string, action, key, ver string) {
 	}
 }
 
+// blockScalarRe matches a YAML block scalar header: the whole value of a `key:` or a bare `- ` is
+// `|` or `>`, with optional chomping/indent indicators and a trailing comment. Group 1 is the
+// line's indentation plus any `- ` markers, group 2 the `key: ` (empty for a bare `- |`).
+var blockScalarRe = regexp.MustCompile(`^(\s*(?:-\s+)*)([^\s#:][^#:]*:\s+)?[|>][0-9+-]{0,2}(?:\s+#.*)?\s*$`)
+
+// blockScalar tracks whether the line being read is inside a YAML block scalar (a `run: |` script,
+// say), whose text is data: a `- uses: x@v3` there must not be mistaken for a workflow step.
+type blockScalar struct {
+	active bool
+	col    int // indentation of the owning key; the block holds the lines indented deeper
+}
+
+// inside reports whether line is part of a block scalar's text, and starts tracking one when line
+// is itself a block scalar header (the header is not part of the text).
+func (b *blockScalar) inside(line string) bool {
+	if b.active {
+		if strings.TrimSpace(line) == "" || leadingIndent(line) > b.col {
+			return true
+		}
+		b.active = false
+	}
+	if m := blockScalarRe.FindStringSubmatch(line); m != nil && (m[2] != "" || strings.Contains(m[1], "-")) {
+		b.active = true
+		b.col = len(m[1])
+		if m[2] == "" {
+			b.col = leadingIndent(line) // `- |` text only has to be deeper than the dash
+		}
+	}
+	return false
+}
+
 func leadingIndent(line string) int {
 	n := 0
 	for i := 0; i < len(line); i++ {
@@ -381,7 +412,11 @@ func ToolPins() (map[string]map[string]string, error) {
 		}
 		action := ""
 		stepIndent := -1
+		var block blockScalar
 		for _, line := range strings.Split(templateVersionVars().Replace(string(b)), "\n") {
+			if block.inside(line) {
+				continue
+			}
 			trimmed := strings.TrimSpace(line)
 			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 				continue
@@ -480,8 +515,12 @@ func upgradeWorkflow(rel string, src []byte, pins map[string]ActionPin, tools ma
 		stepIndent = -1
 		lines      = strings.Split(string(src), "\n")
 		modified   bool
+		block      blockScalar
 	)
 	for i, line := range lines {
+		if block.inside(line) {
+			continue
+		}
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
