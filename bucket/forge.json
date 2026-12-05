@@ -1,0 +1,22 @@
+{
+    "version": "0.10.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/DanielTso/forge/releases/download/v0.10.0/forge_0.10.0_windows_amd64.zip",
+            "bin": [
+                "forge.exe"
+            ],
+            "hash": "cff2cb195e4a9c6dd9193bbbf216e21c8b1a87272632f523edf30f88d11e4344"
+        },
+        "arm64": {
+            "url": "https://github.com/DanielTso/forge/releases/download/v0.10.0/forge_0.10.0_windows_arm64.zip",
+            "bin": [
+                "forge.exe"
+            ],
+            "hash": "83b7f9088e2c848bce0844fcbb270bc9e0c11a65a4a50b1a48dffd2b40d4cd58"
+        }
+    },
+    "homepage": "https://github.com/DanielTso/forge",
+    "license": "MIT",
+    "description": "Scaffold projects with industry-standard structure"
+}
