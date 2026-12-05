@@ -1,0 +1,16 @@
+// swift-tools-version: 6.0
+
+import PackageDescription
+
+let package = Package(
+  name: "<% .Name %>",
+  products: [
+    .executable(name: "<% .Name %>", targets: ["<% .Pascal %>CLI"]),
+    .library(name: "<% .Pascal %>", targets: ["<% .Pascal %>"]),
+  ],
+  targets: [
+    .target(name: "<% .Pascal %>"),
+    .executableTarget(name: "<% .Pascal %>CLI", dependencies: ["<% .Pascal %>"]),
+    .testTarget(name: "<% .Pascal %>Tests", dependencies: ["<% .Pascal %>"]),
+  ]
+)

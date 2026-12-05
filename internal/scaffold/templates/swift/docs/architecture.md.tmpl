@@ -1,0 +1,12 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `Package.swift` | SwiftPM manifest: library `<% .Pascal %>`, executable `<% .Name %>` |
+| `Sources/<% .Pascal %>/` | Library target with the public API (`Greeting.swift`) |
+| `Sources/<% .Pascal %>CLI/` | Executable target (`main.swift`) that calls the library |
+| `Tests/<% .Pascal %>Tests/` | swift-testing suite |
+| `.swift-format` | swift-format rules (checked by `make lint` and CI) |
+| `Makefile` | Common tasks (`make help`) |

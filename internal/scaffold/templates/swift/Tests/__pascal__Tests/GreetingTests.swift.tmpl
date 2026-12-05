@@ -1,0 +1,11 @@
+import Testing
+
+@testable import <% .Pascal %>
+
+@Test func greetsTheWorldByDefault() {
+  #expect(greet() == "Hello, world!")
+}
+
+@Test func greetsByName() {
+  #expect(greet("Ada") == "Hello, Ada!")
+}

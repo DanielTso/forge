@@ -1,2 +1,13 @@
 # syntax=docker/dockerfile:1
-FROM scratch
+FROM swift:6.4 AS build
+WORKDIR /src
+COPY Package.swift ./
+COPY Sources Sources
+COPY Tests Tests
+RUN swift build -c release --product <% .Name %> --static-swift-stdlib
+
+# The runtime image must match the glibc of the build image (Debian 13 is too old for swift:6.4).
+FROM swift:6.4-slim
+COPY --from=build /src/.build/release/<% .Name %> /usr/local/bin/<% .Name %>
+USER 65534:65534
+ENTRYPOINT ["<% .Name %>"]
