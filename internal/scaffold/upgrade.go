@@ -170,6 +170,7 @@ var toolKeys = map[string]map[string]toolPolicy{
 	"mlugg/setup-zig":             {"version": toolAdvise},
 	"actions/setup-java":          {"java-version": toolAdvise},
 	"actions/setup-dotnet":        {"dotnet-version": toolAdvise},
+	"opentofu/setup-opentofu":     {"tofu_version": toolAdvise},
 }
 
 var (
@@ -177,7 +178,7 @@ var (
 	anyUsesRe   = regexp.MustCompile(`^\s*(?:-\s*)?uses:\s*["']?([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@`)
 	// withKeyRe groups: 1 indent, 2 key, 3 spacing, 4 opening quote and "v", 5 version,
 	// 6 wildcard suffix (".x", as in "10.0.x" or "v2.x"), 7 closing quote, 8 trailing comment.
-	withKeyRe        = regexp.MustCompile(`^(\s+)([a-z-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)((?:\.x)?)(["']?)(\s*(?:#.*)?)$`)
+	withKeyRe        = regexp.MustCompile(`^(\s+)([a-z_-]+):(\s*)(["']?v?)(\d+(?:\.\d+)*)((?:\.x)?)(["']?)(\s*(?:#.*)?)$`)
 	matrixKeyRe      = regexp.MustCompile(`^\s+(node-version|python-version):\s*\[([^\]]+)\]`)
 	versionTokenRe   = regexp.MustCompile(`\d+(?:\.\d+)*`)
 	dockerFromRe     = regexp.MustCompile(`(?m)^FROM\s+([^\s:]+):(\d+(?:\.\d+)*)`)

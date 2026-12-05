@@ -116,6 +116,9 @@ func (o Options) IsKotlin() bool { return o.Lang() == "kotlin" }
 // IsSwift reports whether the project type is a Swift project.
 func (o Options) IsSwift() bool { return o.Lang() == "swift" }
 
+// IsOpenTofu reports whether the project type is an OpenTofu/Terraform module.
+func (o Options) IsOpenTofu() bool { return o.Lang() == "opentofu" }
+
 // PHPVendor is the Composer vendor: the GitHub user for a github.com/<user>/... module, else "app".
 func (o Options) PHPVendor() string {
 	parts := strings.Split(o.Module, "/")

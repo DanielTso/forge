@@ -1,0 +1,25 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: init
+init: ## Initialise the working directory (no remote backend)
+	tofu init -backend=false -input=false
+
+.PHONY: fmt
+fmt: ## Format .tf and .tftest.hcl files
+	tofu fmt -recursive
+
+.PHONY: lint
+lint: init ## Check formatting and validate the configuration
+	tofu fmt -check -recursive
+	tofu validate
+
+.PHONY: test
+test: init ## Run tofu test (tests/*.tftest.hcl)
+	tofu test
+
+.PHONY: check
+check: lint test ## Lint and test

@@ -40,6 +40,11 @@ var guideGoals = []guideGoal{
 		types:   []string{"python", "shell", "ruby", "php", "bun", "deno", "node"},
 	},
 	{
+		label:   "Infrastructure as code",
+		summary: "cloud and infrastructure modules (OpenTofu / Terraform)",
+		types:   []string{"opentofu"},
+	},
+	{
 		label:   "General / docs / notes project",
 		summary: "documentation, notes, or language-agnostic repo",
 		types:   []string{"generic"},
@@ -294,6 +299,11 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 			entry: fmt.Sprintf("Sources/%sCLI/main.swift (executable) and Sources/%s/Greeting.swift", opts.Pascal, opts.Pascal),
 			tests: fmt.Sprintf("Tests/%sTests/GreetingTests.swift (swift-testing)", opts.Pascal),
 		}
+	case "opentofu":
+		return tourSpec{
+			entry: "main.tf (module logic), variables.tf (inputs) and outputs.tf",
+			tests: "tests/greeting.tftest.hcl (tofu test)",
+		}
 	default:
 		return tourSpec{
 			entry: "README.md",
@@ -315,7 +325,7 @@ func printProjectTour(w io.Writer, opts scaffold.Options) {
 	spec := tourForOptions(opts)
 	fmt.Fprintf(w, "  - Entry point: %s\n", spec.entry)
 	fmt.Fprintf(w, "  - Tests: %s\n", spec.tests)
-	fmt.Fprintln(w, "  - Build & CI: Makefile gives shortcut commands (test, run, lint); .github/workflows/ci.yml checks pushes and PRs")
+	fmt.Fprintln(w, "  - Build & CI: Makefile gives shortcut commands (\"make help\" lists them); .github/workflows/ci.yml checks pushes and PRs")
 	fmt.Fprintln(w, "  - Docs & repo files: README.md, docs/architecture.md, .gitignore, and LICENSE")
 	fmt.Fprintln(w, "  - Next up: run \"forge doctor\" to check project health or \"forge add -i\" to add optional extras")
 }

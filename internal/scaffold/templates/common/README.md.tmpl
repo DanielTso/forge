@@ -125,6 +125,14 @@ make test    # swift test
 make check   # swift format lint --strict and tests
 make run     # swift run <% .Name %>
 ```
+<% else if .IsOpenTofu -%>
+```sh
+make init    # tofu init -backend=false
+make test    # tofu test
+make check   # tofu fmt -check, tofu validate and tests
+```
+
+The commands work the same with `terraform` in place of `tofu`.
 <% else -%>
 TODO: installation and usage instructions.
 <% end %>

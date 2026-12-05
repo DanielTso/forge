@@ -1,0 +1,15 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `versions.tf` | Required OpenTofu version (and, once you add resources, `required_providers`) |
+| `variables.tf` | Module inputs, with types, defaults and validation |
+| `main.tf` | Module logic: locals, resources and data sources |
+| `outputs.tf` | Values the module exposes to its callers |
+| `tests/greeting.tftest.hcl` | `tofu test` suite (plan-only runs, so no cloud credentials are needed) |
+| `Makefile` | Common tasks (`make help`) |
+
+The module works with both OpenTofu (`tofu`) and Terraform (`terraform`); the commands are the same.
+Commit `.terraform.lock.hcl` once `tofu init` creates it (it appears when you add a provider).

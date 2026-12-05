@@ -362,6 +362,7 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"shivammathur/setup-php", "php-version", "8.5"},
 		{"gradle/actions/setup-gradle", "gradle-version", "9.9.3"},
 		{"actions/setup-java", "java-version", DefaultJavaVersion},
+		{"opentofu/setup-opentofu", "tofu_version", "1.13"},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -759,5 +760,32 @@ func TestUpgradeV090LanguagePins(t *testing.T) {
 		if !strings.Contains(all, w) {
 			t.Errorf("missing advisory %q in:\n%s", w, all)
 		}
+	}
+}
+
+// TestUpgradeReportsTofuVersion: tofu_version has an underscore, unlike every other tracked key.
+func TestUpgradeReportsTofuVersion(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkflow(t, dir, "ci.yml", `jobs:
+  t:
+    steps:
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: "1.6.x"
+          tofu_wrapper: false
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: 1.13.2
+`)
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 0 {
+		t.Fatalf("tofu_version is advise-only, got changes %+v", plan.Changes)
+	}
+	all := strings.Join(plan.Advisories, "\n")
+	if len(plan.Advisories) != 1 || !strings.Contains(all, "opentofu/setup-opentofu tofu_version 1.6.x -> 1.13.x") {
+		t.Fatalf("want one advisory 1.6.x -> 1.13.x, got:\n%s", all)
 	}
 }

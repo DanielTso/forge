@@ -237,6 +237,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"php":        "phpunit",
 		"kotlin":     "gradle test",
 		"swift":      "swift test",
+		"opentofu":   "tofu test",
 		"generic":    "my-proj",
 	}
 
