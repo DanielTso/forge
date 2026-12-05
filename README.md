@@ -6,7 +6,7 @@
 
 `forge` scaffolds new projects using industry-standard structure — README, LICENSE, `.gitignore`,
 `.editorconfig`, CHANGELOG, CONTRIBUTING, `docs/`, CI workflows, a Makefile and starter code with tests —
-so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin and Swift.
+so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift and OpenTofu.
 
 **📖 [Read the wiki](https://github.com/DanielTso/forge/wiki)**: [Quick Start](https://github.com/DanielTso/forge/wiki/Quick-Start) · [Project Types](https://github.com/DanielTso/forge/wiki/Project-Types) · [Using forge with AI](https://github.com/DanielTso/forge/wiki/Using-forge-with-AI) · [Troubleshooting](https://github.com/DanielTso/forge/wiki/Troubleshooting-and-FAQ)
 
@@ -43,7 +43,7 @@ Added dockerfile to this go-cli project:
 ```
 
 Every generated project is tested in CI with its own toolchain via `make test` (golangci-lint; ruff, mypy, pytest;
-eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam, Zig, Shell, Elixir, C#, C++, plus Ruby (`bundle exec rake test`, RuboCop), PHP (PHPUnit, PHPStan), Kotlin (`gradle check`, ktlint) and Swift (`swift test`, `swift format`)), and
+eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam, Zig, Shell, Elixir, C#, C++, plus Ruby (`bundle exec rake test`, RuboCop), PHP (PHPUnit, PHPStan), Kotlin (`gradle check`, ktlint), Swift (`swift test`, `swift format`) and OpenTofu (`tofu test`, `tofu validate`)), and
 `make test-docker` builds and runs every generated Dockerfile locally.
 
 ## Install
@@ -58,6 +58,8 @@ With Homebrew (macOS or Linux):
 brew tap DanielTso/forge https://github.com/DanielTso/forge
 brew install --cask DanielTso/forge/forge
 ```
+
+Use the full name `DanielTso/forge/forge`: Homebrew's own `forge` is an unrelated program.
 
 With Scoop (Windows):
 
@@ -76,9 +78,20 @@ F=forge_linux_amd64.deb    # or .rpm / .apk; use arm64 instead of amd64 on ARM
 curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
   grep " $F\$" checksums.txt | sha256sum -c - &&
   sudo dpkg -i "$F"
-# Fedora, RHEL, openSUSE: end with  sudo rpm -Uvh --nosignature "$F"   (the packages are unsigned)
-# Alpine, as root:        end with  apk add --allow-untrusted "$F"     (no curl? download with  wget -O "$F" "$U/$F" && wget -O checksums.txt "$U/checksums.txt")
+# Fedora, RHEL, openSUSE: end with  sudo rpm -Uvh "$F"   after a one-time key import (below)
+# Alpine, as root:        end with  apk add "$F"         after a one-time key install (below)
+#                         (no curl? download with  wget -O "$F" "$U/$F" && wget -O checksums.txt "$U/checksums.txt")
 ```
+
+The `.rpm` and `.apk` packages are signed (from v0.11.0). Trust the key once, then install as above:
+
+```sh
+K=https://raw.githubusercontent.com/DanielTso/forge/main/keys
+sudo rpm --import "$K/forge-packages.asc"                                # Fedora, RHEL, openSUSE
+wget -O /etc/apk/keys/forge-packages.rsa.pub "$K/forge-packages.rsa.pub"   # Alpine, as root
+```
+
+See [keys/README.md](keys/README.md) for the fingerprints.
 
 With Docker (no local Go or Homebrew install needed):
 
@@ -106,7 +119,7 @@ forge new                                    # interactive: asks for each option
 forge new --guide                            # beginner wizard: picks a type from what you are building
 forge new my-tool                            # Go CLI in ./my-tool (default type)
 forge new my-api -t go-service -m github.com/me/my-api
-forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, go-lib, generic
+forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, opentofu, go-lib, generic
 forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
 forge add                                    # list components
@@ -129,7 +142,7 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 
 | Flag | Meaning |
 | --- | --- |
-| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `generic` |
+| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `generic` |
 | `-m, --module` | Go, Java, Kotlin or PHP module path (default: project name); Java and Kotlin derive their package from it (`io.github.<user>`), PHP its namespace |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
@@ -152,14 +165,14 @@ When creating a project, forge refuses names that would clash with the language 
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift` or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
+TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, a top-level `*.tf` / `*.tofu` file or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` beats `package.json` (Laravel and Rails apps ship one for frontend tooling), `pom.xml` still wins over Gradle, and a `Gemfile` alone counts as Ruby only when no other manifest matches.
 
 | Component | Adds |
 | --- | --- |
 | `ci` | GitHub Actions workflow for the language |
-| `dockerfile` | multi-stage / slim `Dockerfile` + `.dockerignore` (not for `go-lib`, `gleam`, `zig`, `elixir` or `generic`) |
+| `dockerfile` | multi-stage / slim `Dockerfile` + `.dockerignore` (not for `go-lib`, `gleam`, `zig`, `elixir`, `opentofu` or `generic`) |
 | `license` | `LICENSE` (`--license`, `--author`) |
 | `gitignore`, `editorconfig` | language-aware `.gitignore`, `.editorconfig` |
 | `changelog`, `contributing` | `CHANGELOG.md`, `CONTRIBUTING.md` |
@@ -181,7 +194,7 @@ Works on any project, not only ones forge made.
 - Only the version on each matched `uses:`, `with:`, or `FROM` line changes; comments, quotes, `--platform`, `AS` stages and everything else stay as written.
 - Never downgrades; pins to a commit SHA, `@sha256:` digest, `:latest`, a branch, or mismatched image suffixes are left alone; unknown actions and images are left alone.
 - `--dry-run` lists every change with its file and line. Running it twice changes nothing the second time.
-- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, Elixir (`erlef/setup-beam` `elixir-version`), .NET (`actions/setup-dotnet` `dotnet-version`, wildcards like `10.0.x` keep their `.x`), Ruby (`ruby/setup-ruby` `ruby-version`), PHP (`shivammathur/setup-php` `php-version`), Gradle (`gradle/actions/setup-gradle` `gradle-version`), and Java versions are reported as advisories (moving to them can need code changes).
+- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, Elixir (`erlef/setup-beam` `elixir-version`), .NET (`actions/setup-dotnet` `dotnet-version`, wildcards like `10.0.x` keep their `.x`), Ruby (`ruby/setup-ruby` `ruby-version`), PHP (`shivammathur/setup-php` `php-version`), Gradle (`gradle/actions/setup-gradle` `gradle-version`), OpenTofu (`opentofu/setup-opentofu` `tofu_version`), and Java versions are reported as advisories (moving to them can need code changes).
 - Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, `maven`, `alpine`, `debian` (including `-slim` and the `bookworm`/`trixie` codenames), `mcr.microsoft.com/dotnet/sdk` and `/runtime`, `ruby` (`-slim`), `php` (`-cli`), `gradle` (the `-jdkNN` part is kept) and `swift` (with or without `-slim`) are reported as advisories. `composer:2` and `rust:1` are floating tags and are not tracked.
 - Suggests `forge add dependabot` (and `ci` for non-generic projects) when they're missing. Dependabot then keeps the versions current.
 
@@ -213,7 +226,7 @@ Example MCP server configuration:
 
 ### Agent skill
 
-AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.md) as an Agent Skill for non-interactive CLI flags, all 21 project types and 13 components, and `forge mcp` usage conventions. Copy or symlink `skills/forge/` into your agent's skills directory (for example `.agents/skills/forge`).
+AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.md) as an Agent Skill for non-interactive CLI flags, all 22 project types and 13 components, and `forge mcp` usage conventions. Copy or symlink `skills/forge/` into your agent's skills directory (for example `.agents/skills/forge`).
 
 ## Project types
 
@@ -239,6 +252,7 @@ AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.
 | `php` | PHP Composer package (PSR-4, PHPUnit 13, PHPStan level max; PHP 8.5 in CI, requires 8.4+); namespace from the module path (`github.com/you/x` gives `You\X`, otherwise `App\X`) |
 | `kotlin` | Kotlin 2.4 on the JVM with Gradle 9.9 Kotlin DSL, JUnit 6, ktlint (`gradle check`), JDK 25; package from the module path like `java`. No Gradle wrapper is generated: install Gradle or run `gradle wrapper` |
 | `swift` | Swift 6.4 package with an executable and a library, swift-testing, `swift-format`; CI runs in the `swift:6.4` container |
+| `opentofu` | OpenTofu/Terraform module (`variables.tf` with validation, `main.tf`, `outputs.tf`, `versions.tf`), plan-only `tofu test` suite, `tofu fmt`/`validate`, CI on OpenTofu 1.13; no providers or cloud account needed, and works with `terraform` too |
 | `generic` | only the language-agnostic files below |
 
 All types include: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.gitignore`, `.editorconfig`,

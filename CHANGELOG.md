@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New project type `opentofu` (22 total): an OpenTofu/Terraform module (`versions.tf`, `variables.tf` with validation, `main.tf`, `outputs.tf`) with a plan-only `tofu test` suite, `tofu fmt`/`tofu validate`, a Makefile and CI via `opentofu/setup-opentofu` (OpenTofu 1.13). It needs no providers or cloud account, and works the same with `terraform`. `forge init`/`add`/`doctor` detect a folder with a top-level `*.tf` or `*.tofu` file as `opentofu` (a language manifest such as `go.mod` still wins). `forge add dockerfile` does not apply to it. `forge new --guide` has a new "Infrastructure as code" goal.
+- Signed Linux packages: the `.rpm` and `.apk` packages (and `.deb`) are now signed. Import `keys/forge-packages.asc` (rpm) or install `keys/forge-packages.rsa.pub` into `/etc/apk/keys/` (Alpine), then install without `--nosignature` / `--allow-untrusted`. See `keys/README.md`.
+- winget manifests: each release commits them to `winget/` for submission to the Windows Package Manager catalogue (`winget install DanielTso.forge` once accepted there).
+
+### Changed
+
+- The shell template's Dockerfile and forge's own Docker image use Alpine 3.25.
+- `forge upgrade` also reports newer OpenTofu versions in `opentofu/setup-opentofu`'s `tofu_version` (it now reads `with:` keys that contain underscores).
+- The README says to install with the full Homebrew name `DanielTso/forge/forge`: Homebrew's own `forge` is an unrelated program.
+
 ## [0.10.0] - 2026-12-05
 
 ### Added
