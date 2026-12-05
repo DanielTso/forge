@@ -179,6 +179,7 @@ func TestDockerfileIsLanguageSpecific(t *testing.T) {
 		"go-cli": "golang:", "go-service": "golang:", "python": "python:", "node": "node:", "rust": "rust:",
 		"typescript": "node:", "deno": "denoland/deno:", "java": "eclipse-temurin:", "bun": "oven/bun:",
 		"shell": "alpine:", "csharp": "mcr.microsoft.com/dotnet/", "cpp": "debian:",
+		"ruby": "ruby:", "php": "php:", "kotlin": "eclipse-temurin:", "swift": "swift:",
 	}
 	c, _ := LookupComponent("dockerfile")
 	for typ, base := range want {

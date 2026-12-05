@@ -294,6 +294,10 @@ func TestRenderAllTypes(t *testing.T) {
 		"elixir":     {"mix.exs", ".formatter.exs", "lib/my_proj.ex", "test/my_proj_test.exs", "test/test_helper.exs", "Makefile", ".github/workflows/ci.yml"},
 		"csharp":     {"src/MyProj/MyProj.csproj", "src/MyProj/Program.cs", "src/MyProj/Greeter.cs", "tests/MyProj.Tests/MyProj.Tests.csproj", "tests/MyProj.Tests/GreeterTests.cs", "Makefile", ".github/workflows/ci.yml"},
 		"cpp":        {"CMakeLists.txt", "CMakePresets.json", ".clang-format", "include/my_proj/greeter.hpp", "src/greeter.cpp", "src/main.cpp", "tests/greeter_test.cpp", "Makefile", ".github/workflows/ci.yml"},
+		"ruby":       {"my_proj.gemspec", "Gemfile", "Rakefile", ".rubocop.yml", "lib/my_proj.rb", "lib/my_proj/version.rb", "exe/my-proj", "test/test_helper.rb", "test/my_proj_test.rb", "Makefile", ".github/workflows/ci.yml"},
+		"php":        {"composer.json", "phpunit.xml.dist", "phpstan.dist.neon", "src/Greeter.php", "tests/GreeterTest.php", "bin/my-proj", "Makefile", ".github/workflows/ci.yml"},
+		"kotlin":     {"settings.gradle.kts", "build.gradle.kts", "gradle.properties", "src/main/kotlin/com/example/myproj/App.kt", "src/test/kotlin/com/example/myproj/AppTest.kt", "Makefile", ".github/workflows/ci.yml"},
+		"swift":      {"Package.swift", ".swift-format", "Sources/MyProj/Greeting.swift", "Sources/MyProjCLI/main.swift", "Tests/MyProjTests/GreetingTests.swift", "Makefile", ".github/workflows/ci.yml"},
 	}
 	for _, pt := range Types() {
 		t.Run(pt.ID, func(t *testing.T) {

@@ -162,6 +162,11 @@ func (o Options) JavaGroup() string {
 	return "com.example"
 }
 
+// JavaPackageHasUnderscore reports whether JavaPackage contains an underscore (e.g. a GitHub user
+// that starts with a digit becomes "_1user"); ktlint's package-name rule rejects that, so the Kotlin
+// template suppresses it.
+func (o Options) JavaPackageHasUnderscore() bool { return strings.Contains(o.JavaPackage(), "_") }
+
 // JavaPackage is the project's Java package, e.g. io.github.me.mytool.
 func (o Options) JavaPackage() string { return o.JavaGroup() + "." + javaIdent(o.Pkg) }
 

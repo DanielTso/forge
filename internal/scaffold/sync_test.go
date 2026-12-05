@@ -60,6 +60,9 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"oven-sh/setup-bun", "bun-version"},
 		{"erlef/setup-beam", "elixir-version"},
 		{"actions/setup-dotnet", "dotnet-version"},
+		{"ruby/setup-ruby", "ruby-version"},
+		{"shivammathur/setup-php", "php-version"},
+		{"gradle/actions/setup-gradle", "gradle-version"},
 	}
 	for _, c := range checks {
 		want := toolPins[c.action][c.key]
@@ -196,4 +199,36 @@ func TestRootDockerfileAlpineMatchesTemplates(t *testing.T) {
 		}
 	}
 	t.Error("ImagePins() has no alpine pin")
+}
+
+// TestSwiftCIContainerMatchesImagePin keeps the swift CI container (generated projects' and
+// forge's own) on the Swift release the Dockerfile template pins; forge upgrade does not track
+// container: lines, so this test does.
+func TestSwiftCIContainerMatchesImagePin(t *testing.T) {
+	pins, err := ImagePins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ""
+	for _, p := range pins {
+		if p.Image == "swift" {
+			want = "swift:" + p.Version
+		}
+	}
+	if want == "" {
+		t.Fatal("ImagePins() has no swift pin")
+	}
+	tmpl, err := fs.ReadFile(templateFS, "templates/swift/.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, b := range map[string][]byte{"swift template CI": tmpl, "forge CI": own} {
+		if !strings.Contains(string(b), "container: "+want+"\n") {
+			t.Errorf("%s does not run in container %s", name, want)
+		}
+	}
 }

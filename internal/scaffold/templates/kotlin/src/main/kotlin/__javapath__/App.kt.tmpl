@@ -1,4 +1,4 @@
-<% if eq (slice .JavaPackage 10 11) "_" %>@file:Suppress("ktlint:standard:package-name")
+<% if .JavaPackageHasUnderscore %>@file:Suppress("ktlint:standard:package-name")
 
 <% end %>package <% .JavaPackage %>
 

@@ -200,6 +200,8 @@ type imagePolicy struct {
 	maven  bool
 	// gradle tags look like 9.9.3-jdk25: the Gradle version is tracked and the -jdkNN part is kept.
 	gradle bool
+	// optionalSuffix is a variant suffix (e.g. swift's "-slim") that a tag may carry; it is kept.
+	optionalSuffix string
 	// aliases maps codename tags (after the suffix is removed) to their version, e.g. "bookworm" -> "12".
 	aliases map[string]string
 }
@@ -220,7 +222,7 @@ var imagePolicies = map[string]imagePolicy{
 	"mcr.microsoft.com/dotnet/runtime": {policy: toolAdvise, suffix: ""},
 	"ruby":                             {policy: toolAdvise, suffix: "-slim"},
 	"php":                              {policy: toolAdvise, suffix: "-cli"},
-	"swift":                            {policy: toolAdvise, suffix: ""},
+	"swift":                            {policy: toolAdvise, suffix: "", optionalSuffix: "-slim"},
 	"gradle":                           {policy: toolAdvise, gradle: true},
 	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag;
 	// rust:1 and composer:2 are floating major tags.
@@ -243,6 +245,10 @@ func parseImageTag(pol imagePolicy, tag string) (ver, keep string, ok bool) {
 		}
 		return m[2], m[1] + "-eclipse-temurin-", true
 	}
+	if pol.optionalSuffix != "" && strings.HasSuffix(tag, pol.optionalSuffix) {
+		keep = pol.optionalSuffix
+		tag = strings.TrimSuffix(tag, pol.optionalSuffix)
+	}
 	if pol.suffix != "" && !strings.HasSuffix(tag, pol.suffix) {
 		return "", "", false
 	}
@@ -253,7 +259,7 @@ func parseImageTag(pol imagePolicy, tag string) (ver, keep string, ok bool) {
 	if !numericVersionRe.MatchString(ver) {
 		return "", "", false
 	}
-	return ver, "", true
+	return ver, keep, true
 }
 
 // ImagePins returns a deterministically sorted slice of tracked Dockerfile base image pins
@@ -593,7 +599,7 @@ func upgradeDockerfile(rel string, src []byte, pins []ImagePin) ([]byte, []Actio
 		switch {
 		case pol.maven:
 			wantTag = keep + pin.Version
-		case pol.gradle:
+		case pol.gradle, pol.optionalSuffix != "":
 			wantTag = pin.Version + keep
 		}
 		advice = append(advice, fmt.Sprintf("%s:%d  %s %s -> %s is available; update it by hand (it can need code changes)", rel, i+1, image, tag, wantTag))
