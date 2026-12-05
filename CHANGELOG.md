@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `csharp` projects now target .NET 10: the solution file is `<Pascal>.slnx` (was `.sln`), the Dockerfile uses `mcr.microsoft.com/dotnet/sdk:10.0` / `runtime:10.0`, and CI uses `actions/setup-dotnet@v6`. `make fmt` runs `dotnet format`; `make check` runs `dotnet format --verify-no-changes` and then the tests, and CI runs the same format check.
+- `cpp` projects: `make check` and CI now run `clang-format --dry-run --Werror` before the tests, the tests no longer use `assert`, and the CMake presets build Debug.
+- `shell` projects: `make lint` runs `shellcheck` and `shfmt -d -i 2 -ci`; strict mode (`set -euo pipefail`) applies only when the script is executed, so tests can source it.
+- Generated Dockerfile base images moved forward: `alpine:3.24` (shell, and forge's own Dockerfile), `debian:13-slim` (cpp), and `gcr.io/distroless/static-debian13:nonroot` / `cc-debian13:nonroot` for the Go and Rust runtime stages (were Debian 12).
+- `elixir` CI pins `elixir-version: "1.20.5"` (was 1.18.4).
+- `forge upgrade` and `forge doctor` now also report (advise only, never rewrite) newer versions of `erlef/setup-beam` `elixir-version`, `actions/setup-dotnet` `dotnet-version` (wildcards such as `10.0.x` are understood and keep their `.x`), and the Docker images `alpine`, `debian` (`-slim`; `bookworm` and `trixie` codenames are understood), `mcr.microsoft.com/dotnet/sdk` and `mcr.microsoft.com/dotnet/runtime`.
+- The `forge add agents` and generated README command lists match the new `csharp`, `cpp` and `shell` commands.
+
+### Fixed
+
+- Generated `.gitignore` files no longer end with stray blank lines.
+- `csharp` project names such as `greeter`, `console` and `program` now compile.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added

@@ -145,7 +145,7 @@ make check  # zig fmt --check . && zig build test
 ```sh
 make run    # ./bin/<% .Name %>
 make test   # bats tests/
-make lint   # shellcheck bin/<% .Name %>
+make lint   # shellcheck and shfmt -d -i 2 -ci on bin/<% .Name %>
 make fmt    # shfmt -w -i 2 -ci bin/<% .Name %>
 make check  # lint and test
 ```
@@ -164,8 +164,8 @@ make clean  # rm -rf _build deps
 make build  # dotnet build tests/<% .Pascal %>.Tests/<% .Pascal %>.Tests.csproj
 make run    # dotnet run --project src/<% .Pascal %>
 make test   # dotnet test tests/<% .Pascal %>.Tests/<% .Pascal %>.Tests.csproj
-make fmt    # dotnet format src/<% .Pascal %>/<% .Pascal %>.csproj
-make check  # test
+make fmt    # dotnet format
+make check  # dotnet format --verify-no-changes and dotnet test
 ```
 <%- else if eq .Type "cpp" %>
 
@@ -174,7 +174,7 @@ make build  # cmake --preset default && cmake --build --preset default
 make run    # build and run ./build/<% .Name %>
 make test   # build and run ctest --preset default
 make fmt    # clang-format -i include/<% .Snake %>/*.hpp src/*.cpp tests/*.cpp
-make check  # test
+make check  # clang-format check and ctest
 make clean  # rm -rf build
 ```
 <%- else %>
