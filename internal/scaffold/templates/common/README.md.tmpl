@@ -132,7 +132,8 @@ make test    # tofu test
 make check   # tofu fmt -check, tofu validate and tests
 ```
 
-The commands work the same with `terraform` in place of `tofu`.
+With Terraform instead of OpenTofu, run `make check TOFU=terraform`. Note that `tofu test` applies (creates real
+resources for) any test run that lacks `command = plan`; the starter's runs are all plan-only.
 <% else -%>
 TODO: installation and usage instructions.
 <% end %>

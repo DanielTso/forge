@@ -252,7 +252,7 @@ AI coding assistants can also load [`skills/forge/SKILL.md`](skills/forge/SKILL.
 | `php` | PHP Composer package (PSR-4, PHPUnit 13, PHPStan level max; PHP 8.5 in CI, requires 8.4+); namespace from the module path (`github.com/you/x` gives `You\X`, otherwise `App\X`) |
 | `kotlin` | Kotlin 2.4 on the JVM with Gradle 9.9 Kotlin DSL, JUnit 6, ktlint (`gradle check`), JDK 25; package from the module path like `java`. No Gradle wrapper is generated: install Gradle or run `gradle wrapper` |
 | `swift` | Swift 6.4 package with an executable and a library, swift-testing, `swift-format`; CI runs in the `swift:6.4` container |
-| `opentofu` | OpenTofu/Terraform module (`variables.tf` with validation, `main.tf`, `outputs.tf`, `versions.tf`), plan-only `tofu test` suite, `tofu fmt`/`validate`, CI on OpenTofu 1.13; no providers or cloud account needed, and works with `terraform` too |
+| `opentofu` | OpenTofu/Terraform module (`variables.tf` with validation, `main.tf`, `outputs.tf`, `versions.tf`), plan-only `tofu test` suite, `tofu fmt`/`validate`, CI on OpenTofu 1.13; no providers or cloud account needed; `make check TOFU=terraform` runs it with Terraform |
 | `generic` | only the language-agnostic files below |
 
 All types include: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.gitignore`, `.editorconfig`,

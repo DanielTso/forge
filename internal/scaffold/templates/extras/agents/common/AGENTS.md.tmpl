@@ -235,6 +235,9 @@ make lint   # tofu fmt -check -recursive and tofu validate
 make test   # tofu test (plan-only runs in tests/)
 make check  # lint and test
 ```
+
+Use `TOFU=terraform` (e.g. `make check TOFU=terraform`) with Terraform. `tofu test` applies any run without
+`command = plan`, creating real resources: keep test runs plan-only unless the user asks otherwise.
 <%- else %>
 
 No build or test runner is configured yet for this language-agnostic (`<% .Type %>`) project. Document project-specific build, test, lint, and format commands here as tooling is added.

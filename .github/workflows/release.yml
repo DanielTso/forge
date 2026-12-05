@@ -27,6 +27,12 @@ jobs:
           umask 077
           printf '%s\n' "$NFPM_GPG_KEY" > "$RUNNER_TEMP/forge-packages.secret.asc"
           printf '%s\n' "$NFPM_APK_KEY" > "$RUNNER_TEMP/forge-packages.rsa"
+          # The secrets must be the private halves of the public keys users are told to trust (keys/).
+          gpg_fpr() { GNUPGHOME="$(mktemp -d)" gpg --batch --with-colons --import-options show-only --import "$1" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}'; }
+          want=$(gpg_fpr keys/forge-packages.asc); got=$(gpg_fpr "$RUNNER_TEMP/forge-packages.secret.asc")
+          [ -n "$want" ] && [ "$got" = "$want" ] || { echo "::error::NFPM_GPG_KEY ($got) does not match keys/forge-packages.asc ($want)"; exit 1; }
+          openssl rsa -in "$RUNNER_TEMP/forge-packages.rsa" -pubout 2>/dev/null | cmp -s - keys/forge-packages.rsa.pub ||
+            { echo "::error::NFPM_APK_KEY does not match keys/forge-packages.rsa.pub"; exit 1; }
           echo "NFPM_GPG_KEY_FILE=$RUNNER_TEMP/forge-packages.secret.asc" >> "$GITHUB_ENV"
           echo "NFPM_APK_KEY_FILE=$RUNNER_TEMP/forge-packages.rsa" >> "$GITHUB_ENV"
       - uses: goreleaser/goreleaser-action@v7

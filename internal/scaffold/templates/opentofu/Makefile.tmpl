@@ -1,25 +1,30 @@
 .DEFAULT_GOAL := help
 
+# The CLI to run: OpenTofu by default; with Terraform use  make check TOFU=terraform
+TOFU ?= tofu
+
 .PHONY: help
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
 
 .PHONY: init
 init: ## Initialise the working directory (no remote backend)
-	tofu init -backend=false -input=false
+	$(TOFU) init -backend=false -input=false
 
 .PHONY: fmt
 fmt: ## Format .tf and .tftest.hcl files
-	tofu fmt -recursive
+	$(TOFU) fmt -recursive
 
 .PHONY: lint
 lint: init ## Check formatting and validate the configuration
-	tofu fmt -check -recursive
-	tofu validate
+	$(TOFU) fmt -check -recursive
+	$(TOFU) validate
 
 .PHONY: test
+# Careful: a run without `command = plan` creates real resources (and destroys them afterwards)
+# with whatever provider credentials are in your environment. The starter's runs are all plan-only.
 test: init ## Run tofu test (tests/*.tftest.hcl)
-	tofu test
+	$(TOFU) test
 
 .PHONY: check
 check: lint test ## Lint and test

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,6 +23,25 @@ func testOpenTofuProject(t *testing.T) {
 		t.Errorf("tofu test did not run the generated tests:\n%s", out)
 	}
 	makeCheck(t, dir)
+
+	// TOFU= swaps the CLI (e.g. TOFU=terraform). A wrapper that logs its calls proves every target uses it.
+	shimDir := t.TempDir()
+	logFile := filepath.Join(shimDir, "calls.log")
+	shim := filepath.Join(shimDir, "tf-shim")
+	script := "#!/bin/sh\necho \"$1\" >> '" + logFile + "'\nexec tofu \"$@\"\n"
+	if err := os.WriteFile(shim, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runIn(t, dir, "make", "check", "TOFU="+shim)
+	calls, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatalf("TOFU=%s was not used: %v", shim, err)
+	}
+	for _, sub := range []string{"init", "fmt", "validate", "test"} {
+		if !strings.Contains(string(calls), sub+"\n") {
+			t.Errorf("make check TOFU=... did not run %q through the wrapper; calls:\n%s", sub, calls)
+		}
+	}
 
 	// The tests must really check something: break the greeting and expect tofu test to fail.
 	replaceInFile(t, filepath.Join(dir, "main.tf"), "Hello, ", "Howdy, ")
