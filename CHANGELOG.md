@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `forge upgrade` no longer treats the text of YAML block scalars (`run: |` scripts and the like) as workflow steps or tool pins. Before, a `- uses: owner/repo@v3` line inside a heredoc was rewritten.
+- Project detection (`forge add`, `forge init`, `forge doctor`, MCP) reads files only inside the project folder: a symlink that points outside it (e.g. `go.mod`, `package.json` or `exe/`) is treated as absent instead of being followed.
+- `forge add ci` and `forge add makefile` on a C# project without exactly one root solution or project file now pass the detected one to `dotnet format` (e.g. `dotnet format src/App/App.csproj`), where a bare `dotnet format` failed. `forge doctor --json` reports it as `dotnetWorkspace`.
 
 ## [0.9.0] - 2026-12-05
 
