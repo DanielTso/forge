@@ -124,3 +124,16 @@ build/
 xcuserdata/
 DerivedData/
 <% end -%>
+<% if .IsOpenTofu %>
+# OpenTofu / Terraform (commit .terraform.lock.hcl)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+<% end -%>

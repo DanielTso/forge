@@ -362,6 +362,7 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"shivammathur/setup-php", "php-version", "8.5"},
 		{"gradle/actions/setup-gradle", "gradle-version", "9.9.3"},
 		{"actions/setup-java", "java-version", DefaultJavaVersion},
+		{"opentofu/setup-opentofu", "tofu_version", "1.13"},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -457,7 +458,7 @@ func TestImagePinsFromTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ImagePin{
-		{Image: "alpine", Version: "3.24", Suffix: ""},
+		{Image: "alpine", Version: "3.25", Suffix: ""},
 		{Image: "debian", Version: "13", Suffix: "-slim"},
 		{Image: "denoland/deno", Version: "2.9.8", Suffix: ""},
 		{Image: "eclipse-temurin", Version: "25", Suffix: "-jre"},
@@ -650,7 +651,7 @@ func TestUpgradeAdvisoryImagePins(t *testing.T) {
 		"FROM mcr.microsoft.com/dotnet/runtime:9.0",
 		// Must be ignored: floating, current, unsuffixed or variant tags, and untracked images.
 		"FROM alpine:3",
-		"FROM alpine:3.24",
+		"FROM alpine:3.25",
 		"FROM debian:trixie-slim",
 		"FROM debian:13-slim",
 		"FROM debian:bookworm",
@@ -671,7 +672,7 @@ func TestUpgradeAdvisoryImagePins(t *testing.T) {
 		t.Fatalf("advisory images must never be rewritten, got %+v", plan.Changes)
 	}
 	wantAdvice := []string{
-		"Dockerfile:1  alpine 3.19 -> 3.24",
+		"Dockerfile:1  alpine 3.19 -> 3.25",
 		"Dockerfile:2  debian bookworm-slim -> 13-slim",
 		"Dockerfile:3  debian 12-slim -> 13-slim",
 		"Dockerfile:4  mcr.microsoft.com/dotnet/sdk 9.0 -> 10.0",
@@ -759,5 +760,32 @@ func TestUpgradeV090LanguagePins(t *testing.T) {
 		if !strings.Contains(all, w) {
 			t.Errorf("missing advisory %q in:\n%s", w, all)
 		}
+	}
+}
+
+// TestUpgradeReportsTofuVersion: tofu_version has an underscore, unlike every other tracked key.
+func TestUpgradeReportsTofuVersion(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkflow(t, dir, "ci.yml", `jobs:
+  t:
+    steps:
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: "1.6.x"
+          tofu_wrapper: false
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: 1.13.2
+`)
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 0 {
+		t.Fatalf("tofu_version is advise-only, got changes %+v", plan.Changes)
+	}
+	all := strings.Join(plan.Advisories, "\n")
+	if len(plan.Advisories) != 1 || !strings.Contains(all, "opentofu/setup-opentofu tofu_version 1.6.x -> 1.13.x") {
+		t.Fatalf("want one advisory 1.6.x -> 1.13.x, got:\n%s", all)
 	}
 }

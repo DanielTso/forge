@@ -147,6 +147,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make test", "make run"},
 	},
 	{
+		ID: "opentofu", Lang: "opentofu",
+		Description: "OpenTofu/Terraform module: variables, outputs, tofu test, tofu fmt",
+		Sets:        []string{"common", "opentofu"},
+		NextSteps:   []string{"make init", "make test"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

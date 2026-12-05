@@ -272,6 +272,7 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 	t.Run("php", testPHPProject)
 	t.Run("kotlin", testKotlinProject)
 	t.Run("swift", testSwiftProject)
+	t.Run("opentofu", testOpenTofuProject)
 }
 
 // genType generates a project of type typ named name in a fresh temp dir and returns its path.

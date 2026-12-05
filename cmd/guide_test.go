@@ -65,8 +65,8 @@ func TestNewGuideWebAPIGoService(t *testing.T) {
 
 func TestNewGuideGeneralGeneric(t *testing.T) {
 	dir := t.TempDir()
-	// Goal 5 (General / docs / notes) skips type/language step; then name and blank description.
-	in := "5\nmy-notes\n\n"
+	// Goal 6 (General / docs / notes) skips type/language step; then name and blank description.
+	in := "6\nmy-notes\n\n"
 	out, err := runWithInput(t, in, "new", "--guide", "-o", dir, "--no-git")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)

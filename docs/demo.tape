@@ -2,7 +2,7 @@
 # Re-record locally with:
 #   vhs docs/demo.tape
 # Or with Docker (no local vhs/ffmpeg/chromium install needed):
-#   CGO_ENABLED=0 go build -buildvcs=false -ldflags "-s -w -X github.com/DanielTso/forge/cmd.version=v0.10.0" -o /tmp/forge-vhs/forge .
+#   CGO_ENABLED=0 go build -buildvcs=false -ldflags "-s -w -X github.com/DanielTso/forge/cmd.version=v0.11.0" -o /tmp/forge-vhs/forge .
 #   docker run --rm -v "$PWD:/vhs" -v "/tmp/forge-vhs/forge:/usr/local/bin/forge:ro" ghcr.io/charmbracelet/vhs docs/demo.tape
 
 Output docs/demo.gif

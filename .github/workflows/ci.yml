@@ -99,8 +99,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: "1.13.x"
+          tofu_wrapper: false
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format
-      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp)$' ./cmd
+      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

@@ -38,6 +38,8 @@ Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copi
 - **Package:** `<% .JavaPackage %>`
 <%- else if eq .Type "swift" %>
 - **Package:** `<% .Name %>` (library `<% .Pascal %>`, executable `<% .Name %>`)
+<%- else if eq .Type "opentofu" %>
+- **Module:** `<% .Name %>` (OpenTofu/Terraform module; the directory is the module)
 <%- end %>
 
 ## Commands
@@ -224,6 +226,18 @@ make fmt    # swift format --in-place
 make lint   # swift format lint --strict
 make check  # lint and test
 ```
+<%- else if eq .Type "opentofu" %>
+
+```sh
+make init   # tofu init -backend=false -input=false
+make fmt    # tofu fmt -recursive
+make lint   # tofu fmt -check -recursive and tofu validate
+make test   # tofu test (plan-only runs in tests/)
+make check  # lint and test
+```
+
+Use `TOFU=terraform` (e.g. `make check TOFU=terraform`) with Terraform. `tofu test` applies any run without
+`command = plan`, creating real resources: keep test runs plan-only unless the user asks otherwise.
 <%- else %>
 
 No build or test runner is configured yet for this language-agnostic (`<% .Type %>`) project. Document project-specific build, test, lint, and format commands here as tooling is added.
@@ -353,6 +367,12 @@ No build or test runner is configured yet for this language-agnostic (`<% .Type 
 - `Sources/<% .Pascal %>/Greeting.swift` — library target; `Sources/<% .Pascal %>CLI/main.swift` — executable
 - `Tests/<% .Pascal %>Tests/GreetingTests.swift` — swift-testing suite
 - `Package.swift`, `.swift-format` — SwiftPM manifest and formatter config
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "opentofu" %>
+
+- `versions.tf` — required OpenTofu version and providers
+- `variables.tf`, `main.tf`, `outputs.tf` — module inputs, logic and outputs
+- `tests/greeting.tftest.hcl` — `tofu test` suite (plan-only)
 - `docs/` — documentation and architecture decision records
 <%- else %>
 

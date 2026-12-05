@@ -17,6 +17,24 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # Package signing keys (see keys/README.md): written to files only for this job.
+      - name: Write package signing keys
+        env:
+          NFPM_GPG_KEY: ${{ secrets.NFPM_GPG_KEY }}
+          NFPM_APK_KEY: ${{ secrets.NFPM_APK_KEY }}
+        run: |
+          test -n "$NFPM_GPG_KEY" && test -n "$NFPM_APK_KEY" || { echo "::error::missing NFPM_GPG_KEY / NFPM_APK_KEY secret"; exit 1; }
+          umask 077
+          printf '%s\n' "$NFPM_GPG_KEY" > "$RUNNER_TEMP/forge-packages.secret.asc"
+          printf '%s\n' "$NFPM_APK_KEY" > "$RUNNER_TEMP/forge-packages.rsa"
+          # The secrets must be the private halves of the public keys users are told to trust (keys/).
+          gpg_fpr() { GNUPGHOME="$(mktemp -d)" gpg --batch --with-colons --import-options show-only --import "$1" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}'; }
+          want=$(gpg_fpr keys/forge-packages.asc); got=$(gpg_fpr "$RUNNER_TEMP/forge-packages.secret.asc")
+          [ -n "$want" ] && [ "$got" = "$want" ] || { echo "::error::NFPM_GPG_KEY ($got) does not match keys/forge-packages.asc ($want)"; exit 1; }
+          openssl rsa -in "$RUNNER_TEMP/forge-packages.rsa" -pubout 2>/dev/null | cmp -s - keys/forge-packages.rsa.pub ||
+            { echo "::error::NFPM_APK_KEY does not match keys/forge-packages.rsa.pub"; exit 1; }
+          echo "NFPM_GPG_KEY_FILE=$RUNNER_TEMP/forge-packages.secret.asc" >> "$GITHUB_ENV"
+          echo "NFPM_APK_KEY_FILE=$RUNNER_TEMP/forge-packages.rsa" >> "$GITHUB_ENV"
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
@@ -25,6 +43,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker:
+    # Only publish the image once the GitHub release itself succeeded.
+    needs: goreleaser
     runs-on: ubuntu-latest
     permissions:
       contents: read

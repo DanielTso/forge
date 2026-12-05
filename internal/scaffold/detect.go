@@ -130,6 +130,9 @@ func Detect(dir string) (Detected, error) {
 		d.Name = cmakeProjectName(dir)
 	case fileExists(dir, ".shellcheckrc"):
 		d.Type = "shell"
+	// Last: a *.tf file beside a manifest (or .shellcheckrc) is that project's infrastructure code.
+	case hasTofuFiles(dir):
+		d.Type = "opentofu"
 	}
 	return d, nil
 }
@@ -770,6 +773,18 @@ func cmakeProjectName(dir string) string {
 		return ""
 	}
 	return string(m[1])
+}
+
+// hasTofuFiles reports whether dir holds a regular *.tf or *.tofu file at its top level (an
+// OpenTofu/Terraform module). *.tfvars alone is only input values, not a module.
+func hasTofuFiles(dir string) bool {
+	for _, e := range projectReadDir(dir, ".") {
+		n := e.Name()
+		if (strings.HasSuffix(n, ".tf") || strings.HasSuffix(n, ".tofu")) && projectIsFile(dir, n) {
+			return true
+		}
+	}
+	return false
 }
 
 // fileExists reports whether name is a regular file inside dir; a symlink that leaves dir counts as

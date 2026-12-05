@@ -125,11 +125,11 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
 <div class="wrap">
 
 <header>
-  <span class="eyebrow">forge v0.10.0 · field guide</span>
+  <span class="eyebrow">forge v0.11.0 · field guide</span>
   <h1>Start every project with the right bones</h1>
   <p class="lede">forge is a command you type once at the start of a project. In about a second it builds the folder structure, tests, docs, license and automatic checks that professional teams use, so you (and your AI assistant) build on a solid base instead of a pile of loose files.</p>
   <div class="facts">
-    <span>21 project types</span>
+    <span>22 project types</span>
     <span>never overwrites your files</span>
     <span>preview before it writes</span>
   </div>
@@ -149,15 +149,15 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="term-bar"><span>terminal</span><button class="copy" data-copy="go install github.com/DanielTso/forge@latest" type="button">Copy</button></div>
 <pre><span class="p">$ </span><span class="c">go install github.com/DanielTso/forge@latest</span>
 <span class="p">$ </span><span class="c">forge --version</span>
-<span class="d">forge v0.10.0</span>
+<span class="d">forge v0.11.0</span>
 <span class="p">$ </span><span class="c">forge list</span>
 <span class="d">TYPE        DESCRIPTION
 go-cli      Go command-line application …</span></pre>
   </div>
   <p class="note">If <code>forge</code> isn't found after installing, open a new terminal so it picks up Go's install folder (<code>~/go/bin</code>).</p>
-  <p class="note">On a Mac (or Linux) with Homebrew: <code>brew tap DanielTso/forge https://github.com/DanielTso/forge</code> then <code>brew install --cask DanielTso/forge/forge</code>.</p>
+  <p class="note">On a Mac (or Linux) with Homebrew: <code>brew tap DanielTso/forge https://github.com/DanielTso/forge</code> then <code>brew install --cask DanielTso/forge/forge</code> (use that full name: Homebrew's own <code>forge</code> is a different program).</p>
   <p class="note">On Windows with Scoop: <code>scoop bucket add forge https://github.com/DanielTso/forge</code> then <code>scoop install forge/forge</code>.</p>
-  <p class="note">On Debian or Ubuntu without Go: download <code>forge_linux_amd64.deb</code> and <code>checksums.txt</code> from the <a href="https://github.com/DanielTso/forge/releases/latest">latest release</a>, check it with <code>sha256sum -c --ignore-missing checksums.txt</code>, then run <code>sudo dpkg -i forge_linux_amd64.deb</code> (there are also <code>.rpm</code> and <code>.apk</code> packages, and <code>arm64</code> builds).</p>
+  <p class="note">On Debian or Ubuntu without Go: download <code>forge_linux_amd64.deb</code> and <code>checksums.txt</code> from the <a href="https://github.com/DanielTso/forge/releases/latest">latest release</a>, check it with <code>sha256sum -c --ignore-missing checksums.txt</code>, then run <code>sudo dpkg -i forge_linux_amd64.deb</code> (there are also signed <code>.rpm</code> and <code>.apk</code> packages, and <code>arm64</code> builds; see the README for the one-time key import).</p>
   <p class="note">Prefer Docker (no local Go or Homebrew install needed)? Run <code>docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge new my-app -t python</code>.</p>
   <p class="note">No Go or Docker? Download a ready-made file for Windows, Mac or Linux from the <a href="https://github.com/DanielTso/forge/releases/latest">latest release page</a>, unzip it, and run it.</p>
 </section>
@@ -194,6 +194,7 @@ ruby        Ruby gem with Bundler, Minitest and RuboCop
 php         PHP Composer package (PSR-4, PHPUnit, PHPStan)
 kotlin      Kotlin/JVM app with Gradle Kotlin DSL, JUnit and ktlint
 swift       Swift package: executable + library, swift-testing, swift-format
+opentofu    OpenTofu/Terraform module: variables, outputs, tofu test, tofu fmt
 generic     Language-agnostic project: README, LICENSE, docs/, contributing guides
 
 Licenses: Apache-2.0, BSD-3-Clause, MIT, none</pre></div>
@@ -222,7 +223,8 @@ What are you building?
   2) Web API or service            — HTTP servers, backends, and microservices
   3) Reusable library or package   — shared code or modules for other projects
   4) Quick script or prototype     — small scripts, experiments, and automation
-  5) General / docs / notes project — documentation, notes, or language-agnostic repo
+  5) Infrastructure as code        — cloud and infrastructure modules (OpenTofu / Terraform)
+  6) General / docs / notes project — documentation, notes, or language-agnostic repo
 Choose [1]: <span class="in">1</span>
 
 Which language or stack fits best?
@@ -241,7 +243,7 @@ Go module path (e.g. github.com/you/todo-app) [todo-app]: <span class="in">githu
 What was created:
   - Entry point: cmd/todo-app/main.go (CLI entry point) and internal/app/app.go (core logic)
   - Tests: internal/app/app_test.go
-  - Build &amp; CI: Makefile gives shortcut commands (test, run, lint); .github/workflows/ci.yml checks pushes and PRs
+  - Build &amp; CI: Makefile gives shortcut commands ("make help" lists them); .github/workflows/ci.yml checks pushes and PRs
   - Docs &amp; repo files: README.md, docs/architecture.md, .gitignore, and LICENSE
   - Next up: run "forge doctor" to check project health or "forge add -i" to add optional extras</pre></div>
       <p class="note">Already know what you want? <code>forge new todo-app -t python</code> skips the questions and uses sensible defaults, or run bare <code>forge new</code> to choose from the full list.</p>
@@ -317,7 +319,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
   <span class="eyebrow">Explore</span>
   <h2>What each project type looks like</h2>
   <p>Every type shares the same base (README, LICENSE, docs, CI, issue templates). The difference is where the code lives and which tools check it.</p>
-  <p class="note">There are 21 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
+  <p class="note">There are 22 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code>, <code>opentofu</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
   <div class="tabs" role="tablist" aria-label="Project type">
     <button class="tab" role="tab" id="tab-go-cli" aria-selected="true" data-type="go-cli" type="button">go-cli</button>
     <button class="tab" role="tab" id="tab-go-service" aria-selected="false" data-type="go-service" type="button">go-service</button>
@@ -377,7 +379,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
       <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
       <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
       <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
-      <tr><td><code>forge list</code></td><td>Shows all 21 project types and licenses</td></tr>
+      <tr><td><code>forge list</code></td><td>Shows all 22 project types and licenses</td></tr>
       <tr><td><code>make help</code></td><td>Inside a project: lists its shortcuts (test, run, lint …)</td></tr>
       <tr><td><code>make check</code></td><td>Inside a project: format, lint and test in one go</td></tr>
     </tbody>
@@ -395,7 +397,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
 </section>
 
 <footer>
-  forge v0.10.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.10.0.
+  forge v0.11.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.11.0.
 </footer>
 </div>
 

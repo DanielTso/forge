@@ -63,6 +63,7 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"ruby/setup-ruby", "ruby-version"},
 		{"shivammathur/setup-php", "php-version"},
 		{"gradle/actions/setup-gradle", "gradle-version"},
+		{"opentofu/setup-opentofu", "tofu_version"},
 	}
 	for _, c := range checks {
 		want := toolPins[c.action][c.key]
