@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The official image carries the Swift toolchain (including swift-format).
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift format lint --strict --recursive Package.swift Sources Tests
+      - run: swift test
