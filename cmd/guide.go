@@ -27,7 +27,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Web API or service",
 		summary: "HTTP servers, backends, and microservices",
-		types:   []string{"go-service", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp", "ruby", "php", "kotlin"},
+		types:   []string{"go-service", "node-web", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp", "ruby", "php", "kotlin"},
 	},
 	{
 		label:   "Reusable library or package",
@@ -298,6 +298,11 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("Sources/%sCLI/main.swift (executable) and Sources/%s/Greeting.swift", opts.Pascal, opts.Pascal),
 			tests: fmt.Sprintf("Tests/%sTests/GreetingTests.swift (swift-testing)", opts.Pascal),
+		}
+	case "node-web":
+		return tourSpec{
+			entry: "src/server.js (Node backend) serving public/index.html, css/ and js/app.js (the web page)",
+			tests: "test/server.test.js (HTTP tests against the real server) and test/greeting.test.js",
 		}
 	case "opentofu":
 		return tourSpec{

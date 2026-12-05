@@ -55,7 +55,7 @@ jobs:
           python-version: "3.13"
       - run: pip install pytest ruff mypy
       # Rust (cargo/clippy/rustfmt) is preinstalled on ubuntu-latest.
-      - run: go test -v -run 'TestGeneratedGoProjectsBuildAndPass|TestGeneratedNonGoProjectsWork/^(python|node|typescript|rust)$' ./cmd
+      - run: go test -v -run 'TestGeneratedGoProjectsBuildAndPass|TestGeneratedNonGoProjectsWork/^(python|node|node-web|typescript|rust)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

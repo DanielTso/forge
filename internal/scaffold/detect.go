@@ -100,6 +100,10 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "package.json") && fileExists(dir, "tsconfig.json"):
 		d.Type = "typescript"
 		d.Name = packageJSONName(dir, "package.json")
+	// A web app laid out like forge's node-web: a server in src/ and a static frontend in public/.
+	case fileExists(dir, "package.json") && fileExists(dir, "src/server.js") && fileExists(dir, "public/index.html"):
+		d.Type = "node-web"
+		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "package.json"):
 		d.Type = "node"
 		d.Name = packageJSONName(dir, "package.json")

@@ -17,6 +17,18 @@ make test      # run pytest
 make check     # lint (ruff), type-check (mypy), test
 make run       # run the CLI
 ```
+<% else if .IsNodeWeb -%>
+```sh
+make install   # npm install (ESLint; the app itself has no dependencies)
+make run       # start the server, then open http://localhost:3000
+make dev       # same, restarting when a file changes
+make test      # node --test (unit and HTTP tests)
+make check     # lint and test
+make docker    # build the Docker image and run it on port 3000
+```
+
+The frontend is plain HTML, CSS and JavaScript in `public/`; the Node backend in `src/server.js` serves it and the
+JSON API under `/api/`.
 <% else if .IsNode -%>
 ```sh
 make install   # npm install

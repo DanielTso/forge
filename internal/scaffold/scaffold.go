@@ -68,6 +68,9 @@ func (o Options) IsGo() bool { return o.Lang() == "go" }
 // IsPython reports whether the project type is a Python project.
 func (o Options) IsPython() bool { return o.Lang() == "python" }
 
+// IsNodeWeb reports whether the project type is the Node.js web app (frontend in public/, server in src/).
+func (o Options) IsNodeWeb() bool { return o.Type == "node-web" }
+
 // IsNode reports whether the project type is a Node.js project.
 func (o Options) IsNode() bool { return o.Lang() == "node" }
 
@@ -471,8 +474,12 @@ func Render(opts Options) ([]File, error) {
 // falling back to the "common" variant when no language-specific template exists.
 // opts must already be normalized.
 func RenderExtra(opts Options, name string) ([]File, error) {
-	if lang := opts.Lang(); lang != "" {
-		set := path.Join("extras", name, lang)
+	// A type-specific set (e.g. extras/dockerfile/node-web) wins over the language's (extras/dockerfile/node).
+	for _, key := range []string{opts.Type, opts.Lang()} {
+		if key == "" {
+			continue
+		}
+		set := path.Join("extras", name, key)
 		if _, err := fs.Stat(templateFS, path.Join("templates", set)); err == nil {
 			return renderSet(set, opts)
 		}
