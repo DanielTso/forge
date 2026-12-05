@@ -90,7 +90,7 @@ func Detect(dir string) (Detected, error) {
 		if ok {
 			d.Type = "csharp"
 			d.Name = name
-			d.DotnetVersion = csharpTargetFramework(dir)
+			d.DotnetVersion = csharpTargetFramework(dir, name)
 		}
 		return ok
 	}():
@@ -357,22 +357,44 @@ func detectCSharp(dir string) (string, bool) {
 // netstandard2.0, net48, or a multi-target <TargetFrameworks> list).
 var targetFrameworkRe = regexp.MustCompile(`<TargetFramework>\s*net(\d+\.\d+)\s*</TargetFramework>`)
 
-// csharpTargetFramework returns the .NET version of the first project file found at the root or
-// under src/*/ (the forge layout), or "" if none states one.
-func csharpTargetFramework(dir string) string {
+// maxProjectFileSize bounds how much of a detected project file forge reads.
+const maxProjectFileSize = 1 << 20
+
+// csharpTargetFramework returns the .NET version a C# project targets, or "". It prefers the
+// project named after the detected name (src/<name>/<name>.csproj in the forge layout, which is
+// what the generated Dockerfile publishes), then any project file at the root or under src/*/.
+func csharpTargetFramework(dir, name string) string {
+	var candidates []string
+	if name != "" {
+		candidates = append(candidates,
+			filepath.Join(dir, "src", name, name+".csproj"),
+			filepath.Join(dir, name+".csproj"))
+	}
 	for _, pat := range []string{filepath.Join(dir, "*.csproj"), filepath.Join(dir, "src", "*", "*.csproj")} {
 		matches, _ := filepath.Glob(pat)
-		for _, match := range matches {
-			b, err := os.ReadFile(match)
-			if err != nil {
-				continue
-			}
-			if m := targetFrameworkRe.FindSubmatch(b); m != nil {
-				return string(m[1])
-			}
+		candidates = append(candidates, matches...)
+	}
+	for _, c := range candidates {
+		b, ok := readSmallRegularFile(c)
+		if !ok {
+			continue
+		}
+		if m := targetFrameworkRe.FindSubmatch(b); m != nil {
+			return string(m[1])
 		}
 	}
 	return ""
+}
+
+// readSmallRegularFile reads a regular file of at most maxProjectFileSize bytes. Anything else
+// (a directory, pipe, device, or oversized file) is skipped so detection can never block on it.
+func readSmallRegularFile(path string) ([]byte, bool) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxProjectFileSize {
+		return nil, false
+	}
+	b, err := os.ReadFile(path)
+	return b, err == nil
 }
 
 func cmakeProjectName(file string) string {

@@ -162,3 +162,34 @@ func TestCSharpDockerfileFollowsDetectedTargetFramework(t *testing.T) {
 		}
 	}
 }
+
+// In a workspace with several projects, the version comes from the project the Dockerfile builds.
+func TestCSharpTargetFrameworkPrefersNamedProject(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, tfm string) {
+		t.Helper()
+		p := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		body := "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>" + tfm + "</TargetFramework></PropertyGroup></Project>"
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("src/Aaa.Tools/Aaa.Tools.csproj", "net10.0")
+	write("src/MyApp/MyApp.csproj", "net9.0")
+	if err := os.WriteFile(filepath.Join(dir, "MyApp.slnx"), []byte("<Solution />"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	det, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if det.Name != "MyApp" || det.DotnetVersion != "9.0" {
+		t.Errorf("Detect = %+v, want name MyApp with DotnetVersion 9.0", det)
+	}
+	if got := csharpTargetFramework(dir, ""); got != "10.0" && got != "9.0" {
+		t.Errorf("csharpTargetFramework without a name = %q", got)
+	}
+}
