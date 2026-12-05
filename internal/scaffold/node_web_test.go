@@ -150,3 +150,14 @@ func TestNodeWebDetect(t *testing.T) {
 		})
 	}
 }
+
+func TestDockerName(t *testing.T) {
+	for name, want := range map[string]string{
+		"sample-app": "sample-app", "MyShop": "myshop", "my..app": "my-app", "my_app": "my-app",
+		"app-": "app", "a.b-c_d": "a-b-c-d", "x__y": "x-y",
+	} {
+		if got := (Options{Name: name}).DockerName(); got != want {
+			t.Errorf("DockerName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

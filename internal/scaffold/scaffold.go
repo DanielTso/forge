@@ -205,6 +205,23 @@ func (o Options) HasMakefile() bool { return o.Lang() != "" }
 // NpmName is the project name as a valid (lowercase) npm package name.
 func (o Options) NpmName() string { return strings.ToLower(o.Name) }
 
+// DockerName is a valid Docker image name for the project: lowercase letters and digits, with each run
+// of other characters ("." "_" "-", which Docker restricts) turned into one "-", e.g. "My..App" -> "my-app".
+func (o Options) DockerName() string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(o.Name) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+		} else if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	return strings.TrimSuffix(b.String(), "-")
+}
+
 // Lang returns the programming language of the project type, or "" for language-agnostic types.
 func (o Options) Lang() string {
 	pt, err := Lookup(o.Type)

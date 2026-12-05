@@ -2,17 +2,22 @@
 // textContent, which treats it as plain text, so it can't inject markup.
 const form = document.querySelector("#greet-form");
 const output = document.querySelector("#greeting");
+let latest = 0; // only the newest request may update the page
 
 async function showGreeting(name) {
+  const request = ++latest;
+  let text;
   try {
     const res = await fetch(`/api/greeting?name=${encodeURIComponent(name)}`);
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const { message } = await res.json();
-    output.textContent = message;
+    text = (await res.json()).message;
   } catch (err) {
-    output.textContent = `Could not reach the server (${err.message}).`;
+    text = `Could not reach the server (${err.message}).`;
+  }
+  if (request === latest) {
+    output.textContent = text;
   }
 }
 

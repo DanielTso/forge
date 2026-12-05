@@ -29,8 +29,8 @@ check: lint test ## Lint and test
 
 .PHONY: docker
 docker: ## Build the Docker image and run it on port 3000
-	docker build -t <% .NpmName %> .
-	docker run --rm -p 3000:3000 <% .NpmName %>
+	docker build -t <% .DockerName %> .
+	docker run --rm -p 3000:3000 <% .DockerName %>
 
 .PHONY: clean
 clean: ## Remove installed dependencies and coverage

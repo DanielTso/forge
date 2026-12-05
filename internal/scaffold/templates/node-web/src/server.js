@@ -68,7 +68,7 @@ function handleAPI(req, res, url) {
 }
 
 /**
- * Resolve a URL path inside publicDir. Returns { file, size }, { redirect } for a directory asked for
+ * Resolve a URL path inside publicDir. Returns { file }, { redirect } for a directory asked for
  * without its trailing slash, or null. Paths that leave publicDir, also through a symlink, give null.
  */
 async function resolveStatic(publicDir, urlPath) {
@@ -96,7 +96,7 @@ async function resolveStatic(publicDir, urlPath) {
       const parts = path.relative(root, candidate).split(path.sep).filter(Boolean);
       return { redirect: "/" + parts.map(encodeURIComponent).join("/") + (parts.length ? "/" : "") };
     }
-    return info.isFile() ? { file: real, size: info.size } : null;
+    return info.isFile() ? { file: real } : null;
   } catch {
     return null;
   }
@@ -112,10 +112,18 @@ async function serveStatic(req, res, publicDir, url) {
     send(res, 301, "Moved Permanently\n", undefined, { Location: found.redirect + url.search });
     return;
   }
-  // Open before sending headers, so an unreadable file still gets a proper error response.
+  // Open before sending headers, so an unreadable file still gets a proper error response, and take the
+  // size from the opened file, so it matches the bytes sent even if the file was just replaced.
   const file = await open(found.file, "r");
+  let size;
+  try {
+    size = (await file.stat()).size;
+  } catch (err) {
+    await file.close();
+    throw err;
+  }
   const type = contentTypes[path.extname(found.file).toLowerCase()] ?? "application/octet-stream";
-  res.writeHead(200, headers(type, { "Content-Length": found.size }));
+  res.writeHead(200, headers(type, { "Content-Length": size }));
   if (req.method === "HEAD") {
     await file.close();
     res.end();

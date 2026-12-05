@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-var nodeTestCountRe = regexp.MustCompile(`(?m)^# pass (\d+)$`)
+// Node 22 prints TAP ("# pass 14") when not on a terminal; Node 23+ prints spec ("ℹ pass 14").
+var nodeTestCountRe = regexp.MustCompile(`(?m)^(?:# |ℹ )pass (\d+)$`)
 
 // testNodeWebProject checks a generated node-web app with the real Node toolchain: ESLint over the
 // backend (Node globals) and the frontend (browser globals), and node --test, which starts the real server.
