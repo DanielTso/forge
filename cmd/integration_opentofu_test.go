@@ -23,6 +23,7 @@ func testOpenTofuProject(t *testing.T) {
 	if out := check(t, dir); !strings.Contains(out, "3 passed, 0 failed") {
 		t.Errorf("tofu test did not run the generated tests:\n%s", out)
 	}
+	makeCheck(t, dir)
 	checkTofuOverride(t, dir)
 
 	// The tests must really check something: break the greeting and expect tofu test to fail.
