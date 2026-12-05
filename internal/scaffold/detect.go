@@ -267,6 +267,52 @@ func nextjsApp(dir string) bool {
 	return dep || devDep
 }
 
+// scanTOMLLine removes the comment from one line of TOML, tracking strings of every kind: basic ("),
+// literal ('), and multi-line (""" and '''), which may start or end on other lines. ml is the delimiter
+// of a multi-line string open before this line. It returns the line's code, in which each multi-line
+// string's contents (also a part on this line) are replaced by "", and the delimiter still open after it.
+func scanTOMLLine(line, ml string) (code, open string) {
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if ml != "" {
+			switch {
+			case ml == `"""` && line[i] == '\\':
+				i += 2
+			case strings.HasPrefix(line[i:], ml):
+				i += len(ml)
+				ml = ""
+				b.WriteString(`""`)
+			default:
+				i++
+			}
+			continue
+		}
+		c := line[i]
+		switch {
+		case c == '#':
+			return b.String(), ""
+		case strings.HasPrefix(line[i:], `"""`), strings.HasPrefix(line[i:], "'''"):
+			ml = line[i : i+3]
+			i += 3
+		case c == '"' || c == '\'':
+			j := i + 1
+			for j < len(line) && line[j] != c {
+				if c == '"' && line[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			j = min(j+1, len(line))
+			b.WriteString(line[i:j])
+			i = j
+		default:
+			b.WriteByte(c)
+			i++
+		}
+	}
+	return b.String(), ml
+}
+
 // quotedTOMLStringRe matches a basic or literal TOML string on one line.
 var quotedTOMLStringRe = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"|'([^']*)'`)
 
@@ -290,25 +336,12 @@ func usesFastAPI(dir string) bool {
 		return m != nil && pep503(m[1]) == "fastapi"
 	}
 	table, inArray := "", false
-	multiline := "" // the delimiter (""" or ''') of a multi-line string we are inside, else ""
+	multiline := "" // the delimiter of a multi-line string still open at the end of the last line, else ""
 	for line := range strings.Lines(string(b)) {
-		if multiline != "" {
-			// Inside a multi-line string nothing is a table or a key; skip to its closing delimiter.
-			if strings.Count(line, multiline)%2 == 1 {
-				multiline = ""
-			}
-			continue
-		}
-		code := stripTOMLComment(line) // a delimiter in a comment opens nothing
-		for _, delim := range []string{`"""`, "'''"} {
-			if strings.Count(code, delim)%2 == 1 {
-				multiline = delim
-			}
-		}
-		if multiline != "" {
-			continue // a key whose value is a multi-line string (description = """...)
-		}
-		t := strings.TrimSpace(stripTOMLComment(line))
+		// code is the line without its comment, with multi-line string contents replaced by "".
+		var code string
+		code, multiline = scanTOMLLine(line, multiline)
+		t := strings.TrimSpace(code)
 		if t == "" {
 			continue
 		}
