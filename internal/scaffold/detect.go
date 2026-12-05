@@ -269,19 +269,27 @@ func nextjsApp(dir string) bool {
 
 // scanTOMLLine removes the comment from one line of TOML, tracking strings of every kind: basic ("),
 // literal ('), and multi-line (three double or three single quotes), which may start or end on other lines. ml is the delimiter
-// of a multi-line string open before this line. It returns the line's code, in which each multi-line
-// string's contents (also a part on this line) are replaced by "", and the delimiter still open after it.
+// of a multi-line string open before this line. It returns the line's code, in which a multi-line string
+// that spans lines is replaced by "" (one that opens and closes on this line becomes a basic string), and
+// the delimiter still open after it.
 func scanTOMLLine(line, ml string) (code, open string) {
 	var b strings.Builder
+	start := -1 // where a multi-line string opened on this line begins, else -1
 	for i := 0; i < len(line); {
 		if ml != "" {
 			switch {
 			case ml == `"""` && line[i] == '\\':
 				i += 2
 			case strings.HasPrefix(line[i:], ml):
+				// A multi-line string that also ends on this line keeps its text, as a basic string
+				// (dependencies = ["""fastapi"""]); one that spans lines is masked.
+				text := ""
+				if start >= 0 {
+					text = strings.NewReplacer(`"`, "", `\\`, "").Replace(line[start:i])
+				}
 				i += len(ml)
-				ml = ""
-				b.WriteString(`""`)
+				ml, start = "", -1
+				b.WriteString(`"` + text + `"`)
 			default:
 				i++
 			}
@@ -294,6 +302,7 @@ func scanTOMLLine(line, ml string) (code, open string) {
 		case strings.HasPrefix(line[i:], `"""`), strings.HasPrefix(line[i:], "'''"):
 			ml = line[i : i+3]
 			i += 3
+			start = i
 		case c == '"' || c == '\'':
 			j := i + 1
 			for j < len(line) && line[j] != c {
