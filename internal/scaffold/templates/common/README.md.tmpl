@@ -10,6 +10,18 @@ make build   # compile
 make test    # run tests
 make lint    # run linters (requires golangci-lint)
 ```
+<% else if .IsFastAPI -%>
+```sh
+make install   # create .venv and install the app with dev tools
+make dev       # serve with auto-reload; interactive API docs at http://localhost:8000/docs
+make test      # pytest (TestClient calls the app in-process)
+make check     # lint (ruff), type-check (mypy), test
+make run       # serve without reload on http://localhost:8000
+make docker    # build the Docker image and run it on port 8000
+```
+
+The app lives in `src/<% .Snake %>/main.py`; `fastapi run` and `fastapi dev` find it through `[tool.fastapi]` in
+`pyproject.toml`.
 <% else if .IsPython -%>
 ```sh
 make install   # create .venv and install the package with dev tools
@@ -43,6 +55,18 @@ make test    # cargo test
 make check   # fmt, clippy, test
 make run     # cargo run
 ```
+<% else if .IsNextjs -%>
+```sh
+make install     # npm install
+make dev         # dev server with hot reload, then open http://localhost:3000
+make check       # eslint, tsc type-check, Vitest tests
+make build       # production build
+make run         # build and serve the production build
+make docker      # build the standalone Docker image and run it on port 3000
+```
+
+Pages and API route handlers live in `app/` (Next.js App Router); logic without React lives in `lib/`. Next.js
+collects anonymous telemetry; `npx next telemetry disable` turns it off.
 <% else if .IsTypeScript -%>
 ```sh
 make install     # npm install

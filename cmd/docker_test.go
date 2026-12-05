@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,28 +22,6 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
 		t.Skipf("docker daemon not reachable: %v", err)
-	}
-
-	buildDockerImage := func(t *testing.T, dir, image string) {
-		t.Helper()
-		build := exec.Command("docker", "build", "-q", "-t", image,
-			"--build-arg", "VERSION=1.2.3", "--build-arg", "COMMIT=abc1234", ".")
-		build.Dir = dir
-		if out, err := build.CombinedOutput(); err != nil {
-			t.Fatalf("docker build: %v\n%s", err, out)
-		}
-		t.Cleanup(func() { _ = exec.Command("docker", "rmi", "-f", image).Run() })
-	}
-
-	assertNonRootImage := func(t *testing.T, image string) {
-		t.Helper()
-		user, err := exec.Command("docker", "image", "inspect", "-f", "{{.Config.User}}", image).Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if u := strings.TrimSpace(string(user)); u == "" || u == "root" || u == "0" {
-			t.Errorf("image runs as root (User=%q)", u)
-		}
 	}
 
 	cases := []struct {
@@ -176,70 +155,121 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 	})
 
 	t.Run("node-web", func(t *testing.T) {
-		name := "dkr-node-web"
-		parent := t.TempDir()
-		if out, err := run(t, "new", name, "-t", "node-web", "-o", parent, "--no-git", "-y"); err != nil {
-			t.Fatalf("%v\n%s", err, out)
-		}
-		dir := filepath.Join(parent, name)
-
-		// node-web includes its Dockerfile by default, like go-service.
-		image := "forge-test/" + name
-		buildDockerImage(t, dir, image)
-
-		out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::3000", image).CombinedOutput()
-		if err != nil {
-			t.Fatalf("docker run: %v\n%s", err, out)
-		}
-		cid := strings.TrimSpace(string(out))
-		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", cid).Run() })
-
-		portOut, err := exec.Command("docker", "port", cid, "3000/tcp").CombinedOutput()
-		if err != nil {
-			t.Fatalf("docker port: %v\n%s", err, portOut)
-		}
-		line := strings.TrimSpace(strings.Split(strings.TrimSpace(string(portOut)), "\n")[0])
-		_, port, err := net.SplitHostPort(line)
-		if err != nil {
-			t.Fatalf("parse docker port output %q: %v", line, err)
-		}
-		base := "http://127.0.0.1:" + port
-		client := &http.Client{Timeout: 500 * time.Millisecond}
-
-		// Wait for the server, then check the page, the API and the health check.
-		var lastErr error
-		for range 50 {
-			resp, err := client.Get(base + "/healthz")
-			if err == nil {
-				_ = resp.Body.Close()
-				lastErr = nil
-				break
-			}
-			lastErr = err
-			time.Sleep(100 * time.Millisecond)
-		}
-		if lastErr != nil {
-			logs, _ := exec.Command("docker", "logs", cid).CombinedOutput()
-			t.Fatalf("server did not start: %v\nlogs:\n%s", lastErr, logs)
-		}
-		for _, c := range []struct{ path, wantType, wantBody string }{
+		checkWebImage(t, "node-web", 3000, []webCheck{
 			{"/healthz", "application/json", `{"status":"ok"}`},
 			{"/api/greeting?name=Ada", "application/json", `{"message":"Hello, Ada!"}`},
 			{"/", "text/html", `<form id="greet-form">`},
 			{"/js/app.js", "text/javascript", "fetch(`/api/greeting"},
-		} {
-			resp, err := client.Get(base + c.path)
-			if err != nil {
-				t.Errorf("GET %s: %v", c.path, err)
-				continue
-			}
-			b, _ := io.ReadAll(resp.Body)
-			_ = resp.Body.Close()
-			if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), c.wantType) || !strings.Contains(string(b), c.wantBody) {
-				t.Errorf("GET %s = %d %q %q, want 200 %s containing %q", c.path, resp.StatusCode, resp.Header.Get("Content-Type"), b, c.wantType, c.wantBody)
-			}
-		}
-
-		assertNonRootImage(t, image)
+		})
 	})
+
+	t.Run("nextjs", func(t *testing.T) {
+		checkWebImage(t, "nextjs", 3000, []webCheck{
+			{"/healthz", "application/json", `{"status":"ok"}`},
+			{"/api/greeting?name=Ada", "application/json", `{"message":"Hello, Ada!"}`},
+			{"/", "text/html", "<h1>dkr-nextjs</h1>"},
+			{"/robots.txt", "text/plain", "User-agent: *"},
+		})
+	})
+
+	t.Run("fastapi", func(t *testing.T) {
+		checkWebImage(t, "fastapi", 8000, []webCheck{
+			{"/healthz", "application/json", `{"status":"ok"}`},
+			{"/api/greeting?name=Ada", "application/json", `{"message":"Hello, Ada!"}`},
+			{"/openapi.json", "application/json", `"/api/greeting"`},
+			{"/docs", "text/html", "swagger-ui"},
+		})
+	})
+}
+
+// webCheck is one request checkWebImage makes against a running web app image.
+type webCheck struct{ path, wantType, wantBody string }
+
+// checkWebImage generates a project of a web type (which includes its Dockerfile by default), builds and
+// runs the image, waits for /healthz on containerPort, then makes each check and asserts the image runs
+// as a non-root user.
+func checkWebImage(t *testing.T, typ string, containerPort int, checks []webCheck) {
+	t.Helper()
+	name := "dkr-" + typ
+	parent := t.TempDir()
+	if out, err := run(t, "new", name, "-t", typ, "-o", parent, "--no-git", "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	dir := filepath.Join(parent, name)
+
+	image := "forge-test/" + name
+	buildDockerImage(t, dir, image)
+
+	cport := strconv.Itoa(containerPort)
+	out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::"+cport, image).CombinedOutput()
+	if err != nil {
+		t.Fatalf("docker run: %v\n%s", err, out)
+	}
+	cid := strings.TrimSpace(string(out))
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", cid).Run() })
+
+	portOut, err := exec.Command("docker", "port", cid, cport+"/tcp").CombinedOutput()
+	if err != nil {
+		t.Fatalf("docker port: %v\n%s", err, portOut)
+	}
+	line := strings.TrimSpace(strings.Split(strings.TrimSpace(string(portOut)), "\n")[0])
+	_, port, err := net.SplitHostPort(line)
+	if err != nil {
+		t.Fatalf("parse docker port output %q: %v", line, err)
+	}
+	base := "http://127.0.0.1:" + port
+	client := &http.Client{Timeout: 2 * time.Second}
+
+	// Wait for the server, then make the checks.
+	var lastErr error
+	for range 150 {
+		resp, err := client.Get(base + "/healthz")
+		if err == nil {
+			_ = resp.Body.Close()
+			lastErr = nil
+			break
+		}
+		lastErr = err
+		time.Sleep(100 * time.Millisecond)
+	}
+	if lastErr != nil {
+		logs, _ := exec.Command("docker", "logs", cid).CombinedOutput()
+		t.Fatalf("server did not start: %v\nlogs:\n%s", lastErr, logs)
+	}
+	for _, c := range checks {
+		resp, err := client.Get(base + c.path)
+		if err != nil {
+			t.Errorf("GET %s: %v", c.path, err)
+			continue
+		}
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), c.wantType) || !strings.Contains(string(b), c.wantBody) {
+			t.Errorf("GET %s = %d %q %q, want 200 %s containing %q", c.path, resp.StatusCode, resp.Header.Get("Content-Type"), b, c.wantType, c.wantBody)
+		}
+	}
+
+	assertNonRootImage(t, image)
+}
+
+func buildDockerImage(t *testing.T, dir, image string) {
+	t.Helper()
+	build := exec.Command("docker", "build", "-q", "-t", image,
+		"--build-arg", "VERSION=1.2.3", "--build-arg", "COMMIT=abc1234", ".")
+	build.Dir = dir
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("docker build: %v\n%s", err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "rmi", "-f", image).Run() })
+}
+
+func assertNonRootImage(t *testing.T, image string) {
+	t.Helper()
+	user, err := exec.Command("docker", "image", "inspect", "-f", "{{.Config.User}}", image).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u := strings.TrimSpace(string(user)); u == "" || u == "root" || u == "0" {
+		t.Errorf("image runs as root (User=%q)", u)
+	}
 }

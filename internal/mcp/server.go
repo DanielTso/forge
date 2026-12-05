@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/DanielTso/forge/internal/scaffold"
@@ -485,11 +486,14 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 			"components": args.Components,
 			"files":      paths,
 			"conflicts":  conflicts,
+			"kept":       nonNil(scaffold.Kept(args.Dir, files)),
 			"dry_run":    true,
 			"written":    false,
 		}, nil
 	}
 
+	// Files the user already has and forge never overwrites (CLAUDE.md) are reported as kept, not written.
+	kept := nonNil(scaffold.Kept(args.Dir, files))
 	if err := scaffold.Write(args.Dir, files, args.Force); err != nil {
 		return nil, err
 	}
@@ -498,10 +502,18 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		"dir":        args.Dir,
 		"type":       opts.Type,
 		"components": args.Components,
-		"files":      paths,
+		"files":      slices.DeleteFunc(paths, func(p string) bool { return slices.Contains(kept, p) }),
+		"kept":       kept,
 		"dry_run":    false,
 		"written":    true,
 	}, nil
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 func toolUpgrade(rawArgs json.RawMessage) (any, error) {

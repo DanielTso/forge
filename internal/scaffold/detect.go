@@ -61,6 +61,9 @@ func Detect(dir string) (Detected, error) {
 	// Python project (and was detected as one before those types existed).
 	case fileExists(dir, "pyproject.toml"):
 		d.Type = "python"
+		if usesFastAPI(dir) {
+			d.Type = "fastapi"
+		}
 		d.Name = tomlName(dir, "pyproject.toml", "project")
 	// A gemspec, or a Gemfile with a Rakefile or config.ru, is a Ruby project even next to a
 	// package.json (Rails apps ship one). A Gemfile alone is checked much later: React Native and
@@ -97,6 +100,10 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "build.zig"):
 		d.Type = "zig"
 		d.Name = zonName(dir)
+	// Next.js before TypeScript: a Next app has a tsconfig.json too.
+	case fileExists(dir, "package.json") && nextjsApp(dir):
+		d.Type = "nextjs"
+		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "package.json") && fileExists(dir, "tsconfig.json"):
 		d.Type = "typescript"
 		d.Name = packageJSONName(dir, "package.json")
@@ -230,6 +237,48 @@ func usesBun(dir string) bool {
 	_, dep := pkg.Dependencies["@types/bun"]
 	_, devDep := pkg.DevDependencies["@types/bun"]
 	return strings.HasPrefix(pkg.PackageManager, "bun@") || dep || devDep
+}
+
+// nextjsApp reports whether dir is a Next.js app: a next.config.* file, or "next" among the
+// package.json dependencies.
+func nextjsApp(dir string) bool {
+	for _, ext := range []string{"ts", "mts", "js", "mjs", "cjs"} {
+		if fileExists(dir, "next.config."+ext) {
+			return true
+		}
+	}
+	b, ok := readSmallRegularFile(dir, "package.json")
+	if !ok {
+		return false
+	}
+	var pkg struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if json.Unmarshal(b, &pkg) != nil {
+		return false
+	}
+	_, dep := pkg.Dependencies["next"]
+	_, devDep := pkg.DevDependencies["next"]
+	return dep || devDep
+}
+
+// fastapiDepRe matches fastapi as a quoted PEP 508 requirement ("fastapi", "fastapi[standard]>=0.1",
+// 'fastapi; python_version>"3"'), or as a Poetry/uv-style table key (fastapi = "^0.1").
+var fastapiDepRe = regexp.MustCompile(`(?m)["']fastapi(\[[A-Za-z0-9_,\s-]*\])?\s*([<>=!~;@][^"'\n]*)?["']|^\s*fastapi\s*=`)
+
+// usesFastAPI reports whether pyproject.toml configures fastapi-cli or depends on FastAPI.
+func usesFastAPI(dir string) bool {
+	b, ok := readSmallRegularFile(dir, "pyproject.toml")
+	if !ok {
+		return false
+	}
+	for line := range strings.Lines(string(b)) {
+		if strings.TrimSpace(line) == "[tool.fastapi]" {
+			return true
+		}
+	}
+	return fastapiDepRe.Match(b)
 }
 
 func packageJSONName(dir, file string) string {

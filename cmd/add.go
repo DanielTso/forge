@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -140,7 +141,10 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				fmt.Fprintf(out, "Would add %s to this %s project:\n", strings.Join(args, ", "), opts.Type)
 				for _, f := range files {
 					note := ""
-					if existing[f.Path] {
+					switch {
+					case f.KeepExisting && keptNote(dir, f.Path) != "":
+						note = "  (exists: kept as is)"
+					case existing[f.Path]:
 						note = "  (exists: would need --force)"
 					}
 					fmt.Fprintf(out, "  %s%s\n", f.Path, note)
@@ -148,11 +152,15 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				return nil
 			}
 
+			kept := scaffold.Kept(dir, files)
 			if err := scaffold.Write(dir, files, force); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "Added %s to this %s project:\n", strings.Join(args, ", "), opts.Type)
-			printFiles(out, files)
+			printFiles(out, slices.DeleteFunc(slices.Clone(files), func(f scaffold.File) bool { return slices.Contains(kept, f.Path) }))
+			for _, p := range kept {
+				fmt.Fprintf(out, "Kept your existing %s%s\n", p, keptNote(dir, p))
+			}
 			return nil
 		},
 	}
@@ -195,4 +203,17 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// keptNote explains a KeepExisting file that already exists: for a CLAUDE.md that does not mention
+// AGENTS.md, how to make Claude Code read AGENTS.md too. It returns "" if the file does not exist.
+func keptNote(dir, rel string) string {
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+	if err != nil {
+		return ""
+	}
+	if rel == "CLAUDE.md" && !strings.Contains(string(data), "AGENTS.md") {
+		return ": add a line @AGENTS.md to it so Claude Code also reads AGENTS.md"
+	}
+	return " (unchanged)"
 }

@@ -159,6 +159,18 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make install", "make test", "make run   # then open http://localhost:3000"},
 	},
 	{
+		ID: "nextjs", Lang: "typescript",
+		Description: "Next.js app (App Router, React, TypeScript, route handlers, Vitest, ESLint, Dockerfile)",
+		Sets:        []string{"common", "extras/dockerfile/nextjs", "nextjs"},
+		NextSteps:   []string{"make install", "make check", "make dev   # then open http://localhost:3000"},
+	},
+	{
+		ID: "fastapi", Lang: "python",
+		Description: "FastAPI web API (src layout, pydantic models, pytest TestClient, ruff, mypy, Dockerfile)",
+		Sets:        []string{"common", "extras/dockerfile/fastapi", "fastapi"},
+		NextSteps:   []string{"make install", "make test", "make dev   # then open http://localhost:8000/docs"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

@@ -58,6 +58,29 @@ type File struct {
 	Path    string // slash-separated, relative to the project root
 	Content []byte
 	Mode    fs.FileMode
+	// KeepExisting marks a file the user is likely to have written already (CLAUDE.md): if it exists,
+	// it is left as it is, also with --force, and it does not count as a conflict.
+	KeepExisting bool
+}
+
+// keepExistingPaths are the rendered paths that get File.KeepExisting.
+var keepExistingPaths = map[string]bool{"CLAUDE.md": true}
+
+// Kept returns the paths of the KeepExisting files in files that already exist in dir, which Write
+// leaves alone.
+func Kept(dir string, files []File) []string {
+	var kept []string
+	for _, f := range files {
+		if f.KeepExisting && exists(dir, f.Path) {
+			kept = append(kept, f.Path)
+		}
+	}
+	return kept
+}
+
+func exists(dir, rel string) bool {
+	_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
+	return err == nil
 }
 
 // The methods below are used by templates for conditional content.
@@ -70,6 +93,12 @@ func (o Options) IsPython() bool { return o.Lang() == "python" }
 
 // IsNodeWeb reports whether the project type is the Node.js web app (frontend in public/, server in src/).
 func (o Options) IsNodeWeb() bool { return o.Type == "node-web" }
+
+// IsNextjs reports whether the project type is the Next.js app.
+func (o Options) IsNextjs() bool { return o.Type == "nextjs" }
+
+// IsFastAPI reports whether the project type is the FastAPI web API.
+func (o Options) IsFastAPI() bool { return o.Type == "fastapi" }
 
 // IsNode reports whether the project type is a Node.js project.
 func (o Options) IsNode() bool { return o.Lang() == "node" }
@@ -285,8 +314,24 @@ func (o Options) CheckNewProject() error {
 	if o.IsSwift() && slices.ContainsFunc(swiftReservedModules, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
 		return fmt.Errorf("invalid project name %q for a Swift project: module %q clashes with a module the toolchain provides", o.Name, o.Pascal)
 	}
+	if o.IsFastAPI() && slices.Contains(fastapiReservedPackages, o.Snake) {
+		return fmt.Errorf("invalid project name %q for a FastAPI project: package %q would hide a package the app depends on", o.Name, o.Snake)
+	}
+	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
+		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
+	}
 	return nil
 }
+
+// fastapiReservedPackages are import names a FastAPI project's own package must not take: the app or
+// its tests import the real ones (a package named fastapi would also make the project depend on itself).
+var fastapiReservedPackages = strings.Fields(`fastapi fastapi_cli starlette pydantic pydantic_core uvicorn httpx
+	anyio jinja2 email_validator multipart python_multipart pytest mypy ruff`)
+
+// nextjsReservedPackages are the Next.js template's dependencies; npm will not install a dependency into
+// a package of the same name.
+var nextjsReservedPackages = strings.Fields(`next react react-dom typescript eslint eslint-config-next vitest jsdom
+	@vitejs/plugin-react @testing-library/react`)
 
 // rubyReservedModules are Ruby core constants (plus RubyGems and the gems the template uses) that a
 // generated `module <Pascal>` would collide with.
@@ -538,7 +583,7 @@ func renderSet(set string, opts Options) ([]File, error) {
 		if strings.HasSuffix(dest, ".sh") || bytes.HasPrefix(content, []byte("#!")) {
 			mode = 0o755
 		}
-		files = append(files, File{Path: dest, Content: content, Mode: mode})
+		files = append(files, File{Path: dest, Content: content, Mode: mode, KeepExisting: keepExistingPaths[dest]})
 		return nil
 	})
 	if err != nil {
@@ -606,12 +651,13 @@ func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Conflicts returns the paths in files that already exist under dir.
+// Conflicts returns the paths in files that already exist under dir (KeepExisting files excepted).
 func Conflicts(dir string, files []File) ([]string, error) {
 	var conflicts []string
 	for _, f := range files {
 		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(f.Path)))
 		switch {
+		case err == nil && f.KeepExisting:
 		case err == nil:
 			conflicts = append(conflicts, f.Path)
 		case errors.Is(err, fs.ErrNotExist):
@@ -686,6 +732,7 @@ func writeFileAtomic(dir, rel string, content []byte, mode fs.FileMode) error {
 
 // Write writes files beneath dir, creating directories as needed. Existing files are
 // never overwritten unless force is true; otherwise Write fails before touching anything.
+// Existing KeepExisting files are skipped, also when force is true.
 func Write(dir string, files []File, force bool) error {
 	if !force {
 		conflicts, err := Conflicts(dir, files)
@@ -702,6 +749,9 @@ func Write(dir string, files []File, force bool) error {
 		}
 	}
 	for _, f := range files {
+		if f.KeepExisting && exists(dir, f.Path) {
+			continue
+		}
 		mode := f.Mode
 		if mode == 0 {
 			mode = 0o644

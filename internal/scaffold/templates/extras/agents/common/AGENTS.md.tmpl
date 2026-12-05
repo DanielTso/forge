@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copilot) working on **<% .Name %>**.
+Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Cursor, Copilot) working on **<% .Name %>**.
 
 ## Project Overview
 
@@ -14,9 +14,9 @@ Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copi
 <%- if eq .Type "go-lib" %>
 - **Package:** `<% .Pkg %>`
 <%- end %>
-<%- else if eq .Type "python" %>
+<%- else if or (eq .Type "python") (eq .Type "fastapi") %>
 - **Package:** `<% .Snake %>`
-<%- else if or (eq .Type "node") (eq .Type "node-web") (eq .Type "typescript") (eq .Type "bun") %>
+<%- else if or (eq .Type "node") (eq .Type "node-web") (eq .Type "nextjs") (eq .Type "typescript") (eq .Type "bun") %>
 - **Package:** `<% .NpmName %>`
 <%- else if eq .Type "java" %>
 - **Package:** `<% .JavaPackage %>`
@@ -72,6 +72,34 @@ make lint       # ruff check . && ruff format --check .
 make typecheck  # .venv/bin/python -m mypy
 make check      # lint, typecheck, and test
 ```
+<%- else if eq .Type "fastapi" %>
+
+```sh
+make install    # create .venv, pip install -e ".[dev]"
+make dev        # fastapi dev: auto-reload on http://localhost:8000 (docs at /docs)
+make run        # fastapi run on http://localhost:8000
+make test       # .venv/bin/python -m pytest
+make lint       # ruff check + ruff format --check
+make typecheck  # mypy (strict, pydantic plugin)
+make check      # lint, typecheck, and test
+```
+
+Give every route typed parameters and a pydantic model as its return type, so FastAPI validates input and documents
+the API. Keep logic out of `main.py` in plain modules, and test routes through `TestClient`.
+<%- else if eq .Type "nextjs" %>
+
+```sh
+make install    # npm install
+make dev        # next dev on http://localhost:3000
+make build      # next build
+make test       # npm test (vitest run)
+make lint       # npm run lint (eslint, Next.js rules)
+make typecheck  # next typegen && tsc --noEmit
+make check      # lint, typecheck, and test
+```
+
+Next.js App Router: pages are React Server Components by default; add `"use client"` only to components that need
+state or browser APIs. API endpoints are route handlers (`app/**/route.ts`). Keep TypeScript on 6.x.
 <%- else if eq .Type "node-web" %>
 
 ```sh
@@ -281,6 +309,21 @@ No build or test runner is configured yet for this language-agnostic (`<% .Type 
 - `tests/` — `pytest` test suite
 - `pyproject.toml` — packaging, dependencies, and tool config (`ruff`, `mypy`, `pytest`)
 - `docs/` — documentation and architecture decision records
+<%- else if eq .Type "fastapi" %>
+
+- `src/<% .Snake %>/main.py` — the FastAPI `app`: `/healthz` and the JSON API under `/api/`
+- `src/<% .Snake %>/greeting.py` — logic with no HTTP in it (unit-tested)
+- `tests/` — `pytest` suite using FastAPI's `TestClient`
+- `pyproject.toml` — dependencies, tool config, and `[tool.fastapi] entrypoint`
+- `Dockerfile` — production image on port 8000
+<%- else if eq .Type "nextjs" %>
+
+- `app/` — App Router: `layout.tsx`, `page.tsx` (Server Components), `greeter.tsx` (Client Component)
+- `app/api/greeting/route.ts`, `app/healthz/route.ts` — route handlers (JSON)
+- `lib/` — logic with no React in it (imported as `@/lib/...`)
+- `tests/` — Vitest suites (jsdom for components)
+- `next.config.ts`, `tsconfig.json`, `eslint.config.mjs` — Next.js, TypeScript and ESLint configuration
+- `Dockerfile` — standalone production image on port 3000
 <%- else if eq .Type "node-web" %>
 
 - `public/` — browser frontend: `index.html`, `css/styles.css`, `js/app.js` (no build step)

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "<% .Name %>"
+version = "0.1.0"
+description = <% quote .Description %>
+readme = "README.md"
+requires-python = ">=3.11"
+<% if ne .License "none" -%>
+license = "<% .License %>"
+<% end -%>
+authors = [{ name = <% quote .Author %> }]
+dependencies = ["fastapi[standard]>=0.165"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+
+# `fastapi run` and `fastapi dev` start this app.
+[tool.fastapi]
+entrypoint = "<% .Snake %>.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/<% .Snake %>"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+plugins = ["pydantic.mypy"]

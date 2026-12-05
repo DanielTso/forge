@@ -1,0 +1,155 @@
+package cmd
+
+import (
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// vitestPassedRe reads Vitest's summary line, e.g. "      Tests  6 passed (6)".
+var vitestPassedRe = regexp.MustCompile(`(?m)^\s*Tests\s+(\d+) passed`)
+
+// pytestPassedRe reads pytest's summary, e.g. "6 passed in 0.30s".
+var pytestPassedRe = regexp.MustCompile(`(?m)\b(\d+) passed\b`)
+
+// nextEnv runs Next.js without its anonymous telemetry, as the generated CI does.
+func nextEnv() []string { return append(os.Environ(), "NEXT_TELEMETRY_DISABLED=1") }
+
+func runInEnv(t *testing.T, dir string, env []string, name string, args ...string) string {
+	t.Helper()
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	c.Env = env
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s %v failed: %v\n%s", name, args, err, out)
+	}
+	return string(out)
+}
+
+// testNextjsProject checks a generated Next.js app with the real toolchain, as its CI does: ESLint with
+// the Next.js rules, next typegen + tsc, Vitest (jsdom), and a production build.
+func testNextjsProject(t *testing.T) {
+	for _, tool := range []string{"node", "npm"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			missingTool(t, tool+" not installed")
+		}
+	}
+	env := nextEnv()
+	dir := genType(t, "nextjs", "sample-app")
+	runInEnv(t, dir, env, "npm", "install", "--no-audit", "--no-fund")
+	runInEnv(t, dir, env, "npm", "run", "lint")
+	runInEnv(t, dir, env, "npm", "run", "typecheck")
+	out := runInEnv(t, dir, env, "npm", "test")
+	if m := vitestPassedRe.FindStringSubmatch(out); m == nil || m[1] != "6" {
+		t.Errorf("npm test did not pass the 6 generated tests:\n%s", out)
+	}
+	out = runInEnv(t, dir, env, "npm", "run", "build")
+	for _, route := range []string{"/api/greeting", "/healthz"} {
+		if !regexp.MustCompile(`(?m)\s` + regexp.QuoteMeta(route) + `$`).MatchString(out) {
+			t.Errorf("next build did not list route %s:\n%s", route, out)
+		}
+	}
+	makeCheck(t, dir)
+
+	// The tests must really check something: break the greeting and expect npm test to fail.
+	replaceInFile(t, filepath.Join(dir, "lib", "greeting.ts"), "Hello, ", "Howdy, ")
+	c := exec.Command("npm", "test")
+	c.Dir, c.Env = dir, env
+	if out, err := c.CombinedOutput(); err == nil {
+		t.Fatalf("npm test passed with a broken greeting:\n%s", out)
+	}
+
+	// Names that differ from the npm name or look like the app's own folders must still give a working app.
+	for _, name := range []string{"app", "my.app", "MyShop"} {
+		t.Run(name, func(t *testing.T) {
+			d := genType(t, "nextjs", name)
+			runInEnv(t, d, env, "npm", "install", "--no-audit", "--no-fund")
+			runInEnv(t, d, env, "npm", "run", "lint")
+			runInEnv(t, d, env, "npm", "run", "typecheck")
+			runInEnv(t, d, env, "npm", "test")
+		})
+	}
+}
+
+// testFastAPIProject checks a generated FastAPI app the way a user starts it: make install (a .venv with
+// the app and its dev tools), then make check (ruff, mypy with the pydantic plugin, pytest).
+func testFastAPIProject(t *testing.T) {
+	for _, tool := range []string{"python3", "make"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			missingTool(t, tool+" not installed")
+		}
+	}
+	dir := genType(t, "fastapi", "sample-api")
+	runIn(t, dir, "make", "install")
+	makeCheck(t, dir)
+	py := filepath.Join(dir, ".venv", "bin", "python")
+	out := runIn(t, dir, py, "-m", "pytest", "-q")
+	if m := pytestPassedRe.FindStringSubmatch(out); m == nil || m[1] != "6" {
+		t.Errorf("pytest did not pass the 6 generated tests:\n%s", out)
+	}
+	// fastapi run must find the app through [tool.fastapi] in pyproject.toml and serve it.
+	serveAndGet(t, dir, filepath.Join(dir, ".venv", "bin", "fastapi"), "/healthz", `{"status":"ok"}`, "run", "--host", "127.0.0.1", "--port")
+
+	// The tests must really check something: break the greeting and expect pytest to fail.
+	replaceInFile(t, filepath.Join(dir, "src", "sample_api", "greeting.py"), "Hello, ", "Howdy, ")
+	mustFail(t, dir, py, "-m", "pytest", "-q")
+
+	// Names that look like the app's modules or test folder, or need converting, must still work.
+	for _, name := range []string{"app", "main", "tests", "my.api"} {
+		t.Run(name, func(t *testing.T) {
+			d := genType(t, "fastapi", name)
+			runIn(t, d, "make", "install")
+			makeCheck(t, d)
+		})
+	}
+}
+
+// serveAndGet starts a server (cmdName args... <free port>) in dir, waits until path answers, and checks the
+// body contains want. The server is stopped at the end of the test.
+func serveAndGet(t *testing.T, dir, cmdName, path, want string, args ...string) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+
+	var log strings.Builder
+	c := exec.Command(cmdName, append(args, strconv.Itoa(port))...)
+	c.Dir, c.Stdout, c.Stderr = dir, &log, &log
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = c.Process.Kill()
+		_ = c.Wait()
+	})
+	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, path)
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		res, err := http.Get(url)
+		if err == nil {
+			body, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			if res.StatusCode != http.StatusOK || !strings.Contains(string(body), want) {
+				t.Fatalf("GET %s = %d %q, want 200 containing %q\nserver log:\n%s", path, res.StatusCode, body, want, log.String())
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("server did not answer %s within 30s: %v\nserver log:\n%s", url, err, log.String())
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
