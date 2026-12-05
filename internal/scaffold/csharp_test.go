@@ -1,6 +1,8 @@
 package scaffold
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -98,5 +100,65 @@ func TestCSharpReservedNameStillRendersComponents(t *testing.T) {
 	}
 	if files, err := RenderComponent(o, c); err != nil || len(files) == 0 {
 		t.Errorf("RenderComponent(dependabot) for xunit = %d files, %v", len(files), err)
+	}
+}
+
+// A Dockerfile added to an existing project must use the .NET version the project targets, or the
+// framework-dependent app would not start on the runtime image.
+func TestCSharpDockerfileFollowsDetectedTargetFramework(t *testing.T) {
+	dir := t.TempDir()
+	proj := filepath.Join(dir, "src", "OldApp")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	csproj := "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net9.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n"
+	if err := os.WriteFile(filepath.Join(proj, "OldApp.csproj"), []byte(csproj), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	det, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if det.Type != "csharp" || det.DotnetVersion != "9.0" {
+		t.Fatalf("Detect = %+v, want csharp with DotnetVersion 9.0", det)
+	}
+
+	o := Options{Name: det.Name, Type: det.Type, DotnetVersion: det.DotnetVersion}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LookupComponent("dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := RenderComponent(o, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var df string
+	for _, f := range files {
+		if f.Path == "Dockerfile" {
+			df = string(f.Content)
+		}
+	}
+	for _, want := range []string{"dotnet/sdk:9.0 AS build", "dotnet/runtime:9.0"} {
+		if !strings.Contains(df, want) {
+			t.Errorf("Dockerfile missing %q:\n%s", want, df)
+		}
+	}
+
+	// A new project targets the default (current LTS) version everywhere.
+	n := Options{Name: "fresh", Type: "csharp"}
+	if err := n.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	all, err := Render(n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range all {
+		if strings.HasSuffix(f.Path, ".csproj") && !strings.Contains(string(f.Content), "<TargetFramework>net"+DefaultDotnetVersion+"</TargetFramework>") {
+			t.Errorf("%s does not target net%s", f.Path, DefaultDotnetVersion)
+		}
 	}
 }

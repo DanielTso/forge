@@ -34,7 +34,10 @@ type Options struct {
 	License     string // license ID, or "none"
 	Type        string // project type ID
 	GoVersion   string // e.g. "1.27"
-	Year        int
+	// DotnetVersion is the .NET major.minor a C# project targets, e.g. "10.0" (net10.0). forge add
+	// reads it from an existing project so a new Dockerfile uses a runtime the app can start on.
+	DotnetVersion string
+	Year          int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -237,6 +240,9 @@ func PackageName(name string) string {
 	return pkg
 }
 
+// DefaultDotnetVersion is the .NET version new C# projects target (the current LTS).
+const DefaultDotnetVersion = "10.0"
+
 // DefaultGoVersion returns the major.minor of the Go toolchain forge was built with.
 func DefaultGoVersion() string {
 	v := strings.TrimPrefix(runtime.Version(), "go")
@@ -290,6 +296,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.Description == "" {
 		o.Description = "TODO: describe " + o.Name
+	}
+	if o.DotnetVersion == "" {
+		o.DotnetVersion = DefaultDotnetVersion
 	}
 	if o.GoVersion == "" {
 		o.GoVersion = DefaultGoVersion()

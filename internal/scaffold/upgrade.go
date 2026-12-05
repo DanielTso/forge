@@ -248,7 +248,7 @@ func ImagePins() ([]ImagePin, error) {
 		if err != nil {
 			return err
 		}
-		text := strings.ReplaceAll(string(b), "<% .GoVersion %>", DefaultGoVersion())
+		text := strings.NewReplacer("<% .GoVersion %>", DefaultGoVersion(), "<% .DotnetVersion %>", DefaultDotnetVersion).Replace(string(b))
 		for _, line := range strings.Split(text, "\n") {
 			m := dockerFromLineRe.FindStringSubmatch(line)
 			if m == nil {

@@ -19,6 +19,8 @@ type Detected struct {
 	Name      string // suggested project name ("" if unknown)
 	Module    string // Go module path, if any
 	GoVersion string // from go.mod, if any
+	// DotnetVersion is the .NET major.minor from a C# project's <TargetFramework>, e.g. "9.0".
+	DotnetVersion string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -88,6 +90,7 @@ func Detect(dir string) (Detected, error) {
 		if ok {
 			d.Type = "csharp"
 			d.Name = name
+			d.DotnetVersion = csharpTargetFramework(dir)
 		}
 		return ok
 	}():
@@ -348,6 +351,28 @@ func detectCSharp(dir string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// targetFrameworkRe matches a single modern .NET target such as net9.0 or net10.0 (not
+// netstandard2.0, net48, or a multi-target <TargetFrameworks> list).
+var targetFrameworkRe = regexp.MustCompile(`<TargetFramework>\s*net(\d+\.\d+)\s*</TargetFramework>`)
+
+// csharpTargetFramework returns the .NET version of the first project file found at the root or
+// under src/*/ (the forge layout), or "" if none states one.
+func csharpTargetFramework(dir string) string {
+	for _, pat := range []string{filepath.Join(dir, "*.csproj"), filepath.Join(dir, "src", "*", "*.csproj")} {
+		matches, _ := filepath.Glob(pat)
+		for _, match := range matches {
+			b, err := os.ReadFile(match)
+			if err != nil {
+				continue
+			}
+			if m := targetFrameworkRe.FindSubmatch(b); m != nil {
+				return string(m[1])
+			}
+		}
+	}
+	return ""
 }
 
 func cmakeProjectName(file string) string {

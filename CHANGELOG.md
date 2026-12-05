@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `cpp` tests now fail when the greeting is wrong in every build type (`assert` was compiled out under `NDEBUG`), and the presets set a configuration so `ctest --preset default` works with multi-config generators such as Visual Studio. `cmake_minimum_required` is 3.21, which the presets need.
 - Sourcing a generated `shell` script no longer turns on `set -euo pipefail` in the caller's shell.
 - `forge init` and `forge doctor` detect a C# project from a `*.slnx` solution file.
+- `forge add dockerfile` in an existing C# project uses the .NET version its `.csproj` targets (for example `sdk:9.0` / `runtime:9.0` for a `net9.0` project), so the app can start in the image; new projects target .NET 10.
 
 ## [0.8.0] - 2026-12-03
 

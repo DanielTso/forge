@@ -30,10 +30,11 @@ type DoctorReport struct {
 // MarshalJSON serializes DoctorReport cleanly without UpgradePlan.Updated raw file bytes.
 func (r DoctorReport) MarshalJSON() ([]byte, error) {
 	type detectedJSON struct {
-		Type      string `json:"type"`
-		Name      string `json:"name,omitempty"`
-		Module    string `json:"module,omitempty"`
-		GoVersion string `json:"goVersion,omitempty"`
+		Type          string `json:"type"`
+		Name          string `json:"name,omitempty"`
+		Module        string `json:"module,omitempty"`
+		GoVersion     string `json:"goVersion,omitempty"`
+		DotnetVersion string `json:"dotnetVersion,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -115,11 +116,12 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 	}
 
 	base := Options{
-		Name:      name,
-		Type:      projectType,
-		Module:    det.Module,
-		GoVersion: det.GoVersion,
-		License:   "MIT",
+		Name:          name,
+		Type:          projectType,
+		Module:        det.Module,
+		GoVersion:     det.GoVersion,
+		DotnetVersion: det.DotnetVersion,
+		License:       "MIT",
 	}
 	opts := base
 	if err := opts.Normalize(); err != nil {
