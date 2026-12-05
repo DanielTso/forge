@@ -271,6 +271,11 @@ func TestNormalizeErrors(t *testing.T) {
 	if err := (&Options{Name: "x", Type: "generic", License: "WTFPL"}).Normalize(); err == nil {
 		t.Error("expected error for unknown license")
 	}
+	for _, lic := range []string{"x/../MIT", "./MIT", `MIT", "evil`} {
+		if err := (&Options{Name: "x", Type: "generic", License: lic}).Normalize(); err == nil {
+			t.Errorf("license %q accepted, want only exact IDs", lic)
+		}
+	}
 	if err := (&Options{Name: "bad name", Type: "generic"}).Normalize(); err == nil {
 		t.Error("expected error for invalid name")
 	}

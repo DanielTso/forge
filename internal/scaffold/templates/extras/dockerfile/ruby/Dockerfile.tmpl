@@ -4,7 +4,8 @@ ENV BUNDLE_WITHOUT=development:test
 RUN useradd --create-home app
 WORKDIR /app
 # The gemspec reads its version file, so both come before `bundle install`.
-COPY Gemfile <% .Snake %>.gemspec ./
+# Gemfile.lock is optional: when the project has one, the image gets exactly the locked gems.
+COPY Gemfile Gemfile.lock* <% .Snake %>.gemspec ./
 COPY lib/<% .Snake %>/version.rb lib/<% .Snake %>/version.rb
 RUN bundle install
 COPY lib ./lib

@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A `--description` or `--author` with quotes, backslashes or markup no longer breaks the generated manifest. They are now encoded for each file format: `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml`, `gleam.toml`, `pom.xml` and the Ruby gemspec.
+- `--license` accepts only the exact IDs `forge list` shows. Before, a path such as `x/../MIT` found the template, and the raw value went into manifests.
 
 ## [0.8.1] - 2026-12-04
 

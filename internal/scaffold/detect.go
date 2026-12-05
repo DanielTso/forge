@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -428,7 +429,6 @@ var (
 	kotlinPluginRe    = regexp.MustCompile(`kotlin\("jvm"\)|org\.jetbrains\.kotlin|libs\.plugins\.kotlin`)
 	gradleRootNameRe  = regexp.MustCompile(`rootProject\.name\s*=\s*["']([^"']+)["']`)
 	androidPluginRe   = regexp.MustCompile(`com\.android\.|kotlin\("android"\)|org\.jetbrains\.kotlin\.android|kotlin-android|libs\.plugins\.android`)
-	gradleCommentRe   = regexp.MustCompile(`(?s)/\*.*?\*/|//[^\n]*`)
 	javaToolchainRe   = regexp.MustCompile(`jvmToolchain\(\s*(\d+)\s*\)|JavaLanguageVersion\.of\(\s*(\d+)\s*\)`)
 	swiftNameRe       = regexp.MustCompile(`name:\s*"([^"]+)"`)
 )
@@ -511,7 +511,47 @@ func gradleScript(file string) ([]byte, bool) {
 	if !ok {
 		return nil, false
 	}
-	return gradleCommentRe.ReplaceAll(b, nil), true
+	return stripCComments(b), true
+}
+
+// stripCComments removes // and /* */ comments from Kotlin or Groovy source, leaving string
+// literals (which can hold "https://...") intact.
+func stripCComments(b []byte) []byte {
+	out := make([]byte, 0, len(b))
+	var quote byte
+	for i := 0; i < len(b); i++ {
+		c := b[i]
+		switch {
+		case quote != 0:
+			out = append(out, c)
+			if c == '\\' && i+1 < len(b) {
+				i++
+				out = append(out, b[i])
+			} else if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			quote = c
+			out = append(out, c)
+		case c == '/' && i+1 < len(b) && b[i+1] == '/':
+			for i < len(b) && b[i] != '\n' {
+				i++
+			}
+			if i < len(b) {
+				out = append(out, '\n')
+			}
+		case c == '/' && i+1 < len(b) && b[i+1] == '*':
+			end := bytes.Index(b[i+2:], []byte("*/"))
+			if end < 0 {
+				return out
+			}
+			i += 2 + end + 1
+			out = append(out, ' ')
+		default:
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // gradleBuildFiles lists the build scripts a Kotlin Gradle project may keep at the root or in app/.

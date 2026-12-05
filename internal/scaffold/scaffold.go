@@ -369,7 +369,8 @@ func (o *Options) Normalize() error {
 		o.License = "MIT"
 	}
 	if o.License != "none" {
-		if _, err := fs.Stat(templateFS, path.Join("templates", "licenses", o.License+".tmpl")); err != nil {
+		// Exact IDs only: a path such as "x/../MIT" would find the template yet reach manifests raw.
+		if !slices.Contains(Licenses(), o.License) {
 			return fmt.Errorf("unknown license %q (available: %s, none)", o.License, strings.Join(Licenses(), ", "))
 		}
 	}
