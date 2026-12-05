@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-05
+
 ### Added
 
 - New project type `nextjs` (24 total): a Next.js 16.5 App Router app with React 19 and TypeScript 6. It includes a Server Component page with a Client Component form, route handlers for `/api/greeting` and `/healthz`, and ESLint with `eslint-config-next`. Vitest runs with jsdom and Testing Library, and `typecheck` runs `next typegen` and then `tsc`. There are `make dev`/`build`/`run`/`docker` targets, CI on Node 22 and 24 (lint, typecheck, test, build), and a Dockerfile that builds Next's standalone server (`node:24-slim`, port 3000, non-root, health check). `forge add`, `forge doctor` and `forge mcp` detect it from a `next.config.*` file or a `next` dependency.
@@ -272,7 +274,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/DanielTso/forge/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/DanielTso/forge/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/DanielTso/forge/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/DanielTso/forge/compare/v0.9.0...v0.10.0
