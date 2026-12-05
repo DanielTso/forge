@@ -197,3 +197,22 @@ func TestDoctorWeirdDirectoryName(t *testing.T) {
 		t.Error("expected compatible components even with weird directory name")
 	}
 }
+
+// A C# project whose detected name is reserved (it clashes with a package the template uses)
+// must still get a report: doctor falls back to a placeholder name.
+func TestDoctorReservedCSharpNameFallsBack(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "xunit.csproj"), []byte("<Project/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if report.Type != "csharp" {
+		t.Errorf("Type = %q, want csharp", report.Type)
+	}
+	if len(report.Compatible) == 0 {
+		t.Error("expected component checks in the report")
+	}
+}

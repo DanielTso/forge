@@ -114,17 +114,21 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		name = filepath.Base(absDir)
 	}
 
-	opts := Options{
+	base := Options{
 		Name:      name,
 		Type:      projectType,
 		Module:    det.Module,
 		GoVersion: det.GoVersion,
 		License:   "MIT",
 	}
+	opts := base
 	if err := opts.Normalize(); err != nil {
-		if opts.Name == "app" {
+		if base.Name == "app" {
 			return DoctorReport{}, err
 		}
+		// Retry from the undecorated options: Normalize may already have derived Pkg, Snake or
+		// Pascal from the rejected name, and those would be kept otherwise.
+		opts = base
 		opts.Name = "app"
 		if err := opts.Normalize(); err != nil {
 			return DoctorReport{}, err
