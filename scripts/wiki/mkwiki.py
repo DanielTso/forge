@@ -94,7 +94,7 @@ curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
 
 ### Fedora, RHEL, Rocky, AlmaLinux, openSUSE
 
-The `.rpm` is signed: the first command trusts forge's signing key (once), and `rpm -K` checks the signature.
+The `.rpm` is signed: the first command trusts forge's signing key (once). The install only runs if `rpm -K` reports `signatures OK` (older rpm versions, as on RHEL 9, would otherwise also pass a package that has no signature).
 
 ```sh
 U=https://github.com/DanielTso/forge/releases/latest/download
@@ -102,7 +102,7 @@ F=forge_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').rpm
 sudo rpm --import https://raw.githubusercontent.com/DanielTso/forge/main/keys/forge-packages.asc
 curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
   grep " $F\\$" checksums.txt | sha256sum -c - &&
-  rpm -K "$F" && sudo rpm -Uvh "$F"
+  rpm -K "$F" | grep "signatures OK" && sudo rpm -Uvh "$F"
 ```
 
 ### Alpine
@@ -136,7 +136,7 @@ curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
   ~/.local/bin/forge --version
 ```
 
-If `forge` then says `command not found`, run `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc` and open a new terminal.
+Then check that `command -v forge` prints the new `~/.local/bin/forge`. If it prints nothing (or an older copy elsewhere), put the folder first on your `PATH` by adding `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc` (bash) or `~/.zshrc` (zsh), and open a new terminal.
 
 ## Option 5: download a ready-made binary (no Go needed)
 
