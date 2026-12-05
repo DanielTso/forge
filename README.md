@@ -77,7 +77,7 @@ curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
   grep " $F\$" checksums.txt | sha256sum -c - &&
   sudo dpkg -i "$F"
 # Fedora, RHEL, openSUSE: end with  sudo rpm -Uvh --nosignature "$F"   (the packages are unsigned)
-# Alpine, as root:        end with  apk add --allow-untrusted "$F"     (BusyBox: wget -O "$F" "$U/$F" if there is no curl)
+# Alpine, as root:        end with  apk add --allow-untrusted "$F"     (no curl? download with  wget -O "$F" "$U/$F" && wget -O checksums.txt "$U/checksums.txt")
 ```
 
 With Docker (no local Go or Homebrew install needed):
