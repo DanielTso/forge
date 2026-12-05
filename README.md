@@ -73,9 +73,9 @@ install bash, zsh and fish completions:
 # Debian, Ubuntu
 curl -fsSLO https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.deb
 sudo dpkg -i forge_linux_amd64.deb
-# Fedora, RHEL, openSUSE
-sudo rpm -i https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.rpm
-# Alpine (the package is unsigned, so apk needs --allow-untrusted)
+# Fedora, RHEL, openSUSE (the packages are unsigned, so rpm needs --nosignature)
+sudo rpm -i --nosignature https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.rpm
+# Alpine (unsigned too, so apk needs --allow-untrusted)
 wget https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.apk
 sudo apk add --allow-untrusted forge_linux_amd64.apk
 ```

@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Linux packages: every release now has `.deb`, `.rpm` and `.apk` packages for amd64 and arm64 (`forge_linux_<arch>.<ext>`, so `releases/latest/download/…` links stay stable). They install `forge` to `/usr/bin` with bash, zsh and fish completions. The packages are unsigned: use `rpm -i --nosignature` and `apk add --allow-untrusted`.
+- Scoop (Windows): `scoop bucket add forge https://github.com/DanielTso/forge` then `scoop install forge/forge`. The release commits the manifest to `bucket/forge.json`.
+
+### Fixed
+
+- `forge upgrade` no longer treats the text of YAML block scalars (`run: |` scripts and the like) as workflow steps or tool pins. Before, a `- uses: owner/repo@v3` line inside a heredoc was rewritten.
+
 ## [0.9.0] - 2026-12-05
 
 ### Added

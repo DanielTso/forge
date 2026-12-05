@@ -85,15 +85,15 @@ Each release has packages for amd64 and arm64 (swap `amd64` for `arm64` on ARM).
 curl -fsSLO https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.deb
 sudo dpkg -i forge_linux_amd64.deb
 
-# Fedora, RHEL, openSUSE
-sudo rpm -i https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.rpm
+# Fedora, RHEL, openSUSE (the packages are unsigned, so rpm needs --nosignature)
+sudo rpm -i --nosignature https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.rpm
 
-# Alpine (the package is unsigned, so apk needs --allow-untrusted)
+# Alpine (unsigned too, so apk needs --allow-untrusted)
 wget https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.apk
 sudo apk add --allow-untrusted forge_linux_amd64.apk
 ```
 
-To update, download the newer package and install it the same way (`rpm -U` for rpm).
+To update, download the newer package and install it the same way (`rpm -U --nosignature` for rpm).
 
 ## Option 5: download a ready-made binary (no Go needed)
 
