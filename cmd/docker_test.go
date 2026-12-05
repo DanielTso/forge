@@ -61,6 +61,10 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 		{"shell", []string{"Ada"}, "Hello, Ada!"},
 		{"csharp", []string{"Ada"}, "Hello, Ada!"},
 		{"cpp", []string{"Ada"}, "Hello, Ada!"},
+		{"ruby", []string{"Ada"}, "Hello, Ada!"},
+		{"php", []string{"Ada"}, "Hello, Ada!"},
+		{"kotlin", []string{"Ada"}, "Hello, Ada!"},
+		{"swift", []string{"Ada"}, "Hello, Ada!"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.typ, func(t *testing.T) {

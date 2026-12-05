@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -110,12 +111,14 @@ func TestLanguageSpecificGitignore(t *testing.T) {
 		"python": ".venv/", "node": "node_modules/", "rust": "/target/", "go-cli": "/bin/",
 		"typescript": "node_modules/", "deno": "/bin/", "gleam": "erl_crash.dump", "zig": ".zig-cache/",
 		"java": "*.class", "bun": "node_modules/", "shell": "*.log", "elixir": "/_build/",
-		"csharp": "obj/", "cpp": "*.so",
+		"csharp": "obj/", "cpp": "*.so", "ruby": "/vendor/bundle/", "php": ".phpunit.cache/",
+		"kotlin": ".gradle/", "swift": ".build/",
 	}
 	// ...and these entries belong to one language only, so no other type may carry them.
 	exclusive := map[string]string{
 		"python": ".venv/", "rust": "/target/", "gleam": "*.beam", "zig": ".zig-cache/", "java": "*.class",
-		"elixir": "/_build/", "csharp": "obj/", "cpp": "*.so",
+		"elixir": "/_build/", "csharp": "obj/", "cpp": "*.so", "ruby": "/vendor/bundle/",
+		"php": ".phpunit.cache/", "kotlin": ".kotlin/", "swift": ".swiftpm/",
 	}
 	for typ, entry := range want {
 		files, _ := Render(newOpts(t, typ))
@@ -146,8 +149,9 @@ func TestDependabotMatchesLanguage(t *testing.T) {
 		"typescript": "npm", "deno": "", "gleam": "", "zig": "",
 		"java": "maven", "bun": "bun",
 		"shell": "", "elixir": "", "csharp": "nuget", "cpp": "",
+		"ruby": "bundler", "php": "composer", "kotlin": "gradle", "swift": "swift",
 	}
-	ecosystems := []string{"gomod", "pip", "npm", "cargo", "maven", "bun", "nuget"}
+	ecosystems := []string{"gomod", "pip", "npm", "cargo", "maven", "bun", "nuget", "bundler", "composer", "gradle", "swift"}
 	for typ, eco := range want {
 		files, err := Render(newOpts(t, typ))
 		if err != nil {
@@ -267,6 +271,11 @@ func TestNormalizeErrors(t *testing.T) {
 	if err := (&Options{Name: "x", Type: "generic", License: "WTFPL"}).Normalize(); err == nil {
 		t.Error("expected error for unknown license")
 	}
+	for _, lic := range []string{"x/../MIT", "./MIT", `MIT", "evil`} {
+		if err := (&Options{Name: "x", Type: "generic", License: lic}).Normalize(); err == nil {
+			t.Errorf("license %q accepted, want only exact IDs", lic)
+		}
+	}
 	if err := (&Options{Name: "bad name", Type: "generic"}).Normalize(); err == nil {
 		t.Error("expected error for invalid name")
 	}
@@ -291,6 +300,10 @@ func TestRenderAllTypes(t *testing.T) {
 		"elixir":     {"mix.exs", ".formatter.exs", "lib/my_proj.ex", "test/my_proj_test.exs", "test/test_helper.exs", "Makefile", ".github/workflows/ci.yml"},
 		"csharp":     {"src/MyProj/MyProj.csproj", "src/MyProj/Program.cs", "src/MyProj/Greeter.cs", "tests/MyProj.Tests/MyProj.Tests.csproj", "tests/MyProj.Tests/GreeterTests.cs", "Makefile", ".github/workflows/ci.yml"},
 		"cpp":        {"CMakeLists.txt", "CMakePresets.json", ".clang-format", "include/my_proj/greeter.hpp", "src/greeter.cpp", "src/main.cpp", "tests/greeter_test.cpp", "Makefile", ".github/workflows/ci.yml"},
+		"ruby":       {"my_proj.gemspec", "Gemfile", "Rakefile", ".rubocop.yml", "lib/my_proj.rb", "lib/my_proj/version.rb", "exe/my-proj", "test/test_helper.rb", "test/my_proj_test.rb", "Makefile", ".github/workflows/ci.yml"},
+		"php":        {"composer.json", "phpunit.xml.dist", "phpstan.dist.neon", "src/Greeter.php", "tests/GreeterTest.php", "bin/my-proj", "Makefile", ".github/workflows/ci.yml"},
+		"kotlin":     {"settings.gradle.kts", "build.gradle.kts", "gradle.properties", "src/main/kotlin/com/example/myproj/App.kt", "src/test/kotlin/com/example/myproj/AppTest.kt", "Makefile", ".github/workflows/ci.yml"},
+		"swift":      {"Package.swift", ".swift-format", "Sources/MyProj/Greeting.swift", "Sources/MyProjCLI/main.swift", "Tests/MyProjTests/GreetingTests.swift", "Makefile", ".github/workflows/ci.yml"},
 	}
 	for _, pt := range Types() {
 		t.Run(pt.ID, func(t *testing.T) {
@@ -478,7 +491,7 @@ func TestEditorconfigLanguageIndent(t *testing.T) {
 		t.Fatalf(".editorconfig has indent_size = 4 without section header:\n%s", ec)
 	}
 	section := ec[headerStart : idx+len("indent_size = 4")]
-	for _, ext := range []string{"py", "rs", "java", "zig", "cs"} {
+	for _, ext := range []string{"py", "rs", "java", "zig", "cs", "kt", "kts", "php"} {
 		if !strings.Contains(section, ext) {
 			t.Errorf(".editorconfig 4-space rule missing %q:\n%s", ext, section)
 		}
@@ -601,4 +614,136 @@ func TestWriteForceRejectsSymlinks(t *testing.T) {
 			t.Errorf("Write wrote %d entries before failing pre-validation, want only the symlink", len(entries))
 		}
 	})
+}
+
+func TestPHPNames(t *testing.T) {
+	tests := []struct {
+		name, module, pkg, ns, nsJSON string
+	}{
+		{"my-tool", "", "app/my-tool", `App\MyTool`, `App\\MyTool`},
+		{"My.Cool_App", "github.com/Me-Too/x", "me-too/my-cool-app", `MeToo\MyCoolApp`, `MeToo\\MyCoolApp`},
+		{"x", "github.com/1user/x", "1user/x", `V1user\X`, `V1user\\X`},
+	}
+	composerName := regexp.MustCompile(`^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$`)
+	for _, tc := range tests {
+		o := Options{Name: tc.name, Type: "php", Module: tc.module}
+		if err := o.Normalize(); err != nil {
+			t.Fatal(err)
+		}
+		if got := o.PHPPackage(); got != tc.pkg || !composerName.MatchString(got) {
+			t.Errorf("PHPPackage(%q, %q) = %q, want %q (valid Composer name)", tc.name, tc.module, got, tc.pkg)
+		}
+		if got := o.PHPNamespace(); got != tc.ns {
+			t.Errorf("PHPNamespace(%q, %q) = %q, want %q", tc.name, tc.module, got, tc.ns)
+		}
+		if got := o.PHPNamespaceJSON(); got != tc.nsJSON {
+			t.Errorf("PHPNamespaceJSON(%q) = %q, want %q", tc.name, got, tc.nsJSON)
+		}
+	}
+}
+
+func TestCheckNewProjectNewLanguages(t *testing.T) {
+	refused := map[string][]string{
+		"ruby":   {"array", "kernel", "minitest", "rake", "gem"},
+		"kotlin": {"fun", "object", "when"},
+		"swift":  {"swift", "foundation", "testing"},
+	}
+	allowed := map[string][]string{
+		"ruby":   {"greeter", "my-tool"},
+		"kotlin": {"kotlin", "app", "main"},
+		"swift":  {"greeter", "my-tool"},
+		"php":    {"class", "list", "greeter"},
+	}
+	for typ, names := range refused {
+		for _, n := range names {
+			o := Options{Name: n, Type: typ}
+			if err := o.Normalize(); err != nil {
+				t.Fatalf("Normalize(%q, %s): %v", n, typ, err)
+			}
+			if o.CheckNewProject() == nil {
+				t.Errorf("CheckNewProject(%q, %s) succeeded; want an error", n, typ)
+			}
+		}
+	}
+	for typ, names := range allowed {
+		for _, n := range names {
+			o := Options{Name: n, Type: typ}
+			if err := o.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			if err := o.CheckNewProject(); err != nil {
+				t.Errorf("CheckNewProject(%q, %s) = %v; want nil", n, typ, err)
+			}
+		}
+	}
+	// Reserved names are refused only on create: components still render.
+	o := Options{Name: "array", Type: "ruby"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := LookupComponent("dependabot")
+	if files, err := RenderComponent(o, c); err != nil || len(files) == 0 {
+		t.Errorf("RenderComponent(dependabot) for a reserved Ruby name = %d files, %v", len(files), err)
+	}
+}
+
+// TestManifestsEncodeFreeText: a description or author with quotes, backslashes or markup must stay
+// data in every manifest, never break it or inject into it.
+func TestManifestsEncodeFreeText(t *testing.T) {
+	const desc = "A \"quoted\" \\ tool #{x} <b> & \u00e9"
+	const author = `Ann "Ace" O'Brien\`
+	for _, typ := range []string{"node", "typescript", "bun", "php", "python", "rust", "gleam", "java", "ruby"} {
+		t.Run(typ, func(t *testing.T) {
+			o := newOpts(t, typ)
+			o.Description, o.Author = desc, author
+			files, err := Render(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := paths(files)
+			switch typ {
+			case "node", "typescript", "bun", "php":
+				name := map[string]string{"php": "composer.json"}[typ]
+				if name == "" {
+					name = "package.json"
+				}
+				var m map[string]any
+				if err := json.Unmarshal(got[name].Content, &m); err != nil {
+					t.Fatalf("%s is not valid JSON: %v\n%s", name, err, got[name].Content)
+				}
+				if m["description"] != desc {
+					t.Errorf("description = %q, want %q", m["description"], desc)
+				}
+				if a, ok := m["author"]; ok && a != author {
+					t.Errorf("author = %q, want %q", a, author)
+				}
+			case "python", "rust", "gleam":
+				name := map[string]string{"python": "pyproject.toml", "rust": "Cargo.toml", "gleam": "gleam.toml"}[typ]
+				want := `description = "A \"quoted\" \\ tool #{x} <b> & é"`
+				if !strings.Contains(string(got[name].Content), want+"\n") {
+					t.Errorf("%s lacks %s:\n%s", name, want, got[name].Content)
+				}
+			case "java":
+				var pom struct {
+					Description string `xml:"description"`
+				}
+				if err := xml.Unmarshal(got["pom.xml"].Content, &pom); err != nil {
+					t.Fatalf("pom.xml is not valid XML: %v", err)
+				}
+				if pom.Description != desc {
+					t.Errorf("pom description = %q, want %q", pom.Description, desc)
+				}
+			case "ruby":
+				gs := string(got["my_proj.gemspec"].Content)
+				for _, want := range []string{
+					`spec.summary = "A \"quoted\" \\ tool \#{x} <b> & é"`,
+					`spec.authors = ["Ann \"Ace\" O'Brien\\"]`,
+				} {
+					if !strings.Contains(gs, want+"\n") {
+						t.Errorf("gemspec lacks %s:\n%s", want, gs)
+					}
+				}
+			}
+		})
+	}
 }

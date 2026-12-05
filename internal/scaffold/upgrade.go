@@ -163,9 +163,13 @@ var toolKeys = map[string]map[string]toolPolicy{
 	"denoland/setup-deno":  {"deno-version": toolBump},
 	"oven-sh/setup-bun":    {"bun-version": toolBump},
 	"erlef/setup-beam":     {"gleam-version": toolBump, "otp-version": toolAdvise, "elixir-version": toolAdvise},
-	"mlugg/setup-zig":      {"version": toolAdvise},
-	"actions/setup-java":   {"java-version": toolAdvise},
-	"actions/setup-dotnet": {"dotnet-version": toolAdvise},
+	// A new Ruby, PHP or Gradle release can need code or build changes: report, never rewrite.
+	"ruby/setup-ruby":             {"ruby-version": toolAdvise},
+	"shivammathur/setup-php":      {"php-version": toolAdvise},
+	"gradle/actions/setup-gradle": {"gradle-version": toolAdvise},
+	"mlugg/setup-zig":             {"version": toolAdvise},
+	"actions/setup-java":          {"java-version": toolAdvise},
+	"actions/setup-dotnet":        {"dotnet-version": toolAdvise},
 }
 
 var (
@@ -180,6 +184,7 @@ var (
 	dockerFromLineRe = regexp.MustCompile(`^(\s*(?i:FROM)\s+(?:--[A-Za-z0-9_-]+=\S+\s+)*)([^\s#]+)(.*)$`)
 	numericVersionRe = regexp.MustCompile(`^\d+(?:\.\d+)*$`)
 	mavenTagRe       = regexp.MustCompile(`^(\d+(?:\.\d+)*)-eclipse-temurin-(\d+)$`)
+	gradleTagRe      = regexp.MustCompile(`^(\d+(?:\.\d+)*)(-jdk\d+)$`)
 )
 
 // ImagePin is the base image version forge's Dockerfile templates pin to.
@@ -193,6 +198,10 @@ type imagePolicy struct {
 	policy toolPolicy
 	suffix string
 	maven  bool
+	// gradle tags look like 9.9.3-jdk25: the Gradle version is tracked and the -jdkNN part is kept.
+	gradle bool
+	// optionalSuffix is a variant suffix (e.g. swift's "-slim") that a tag may carry; it is kept.
+	optionalSuffix string
 	// aliases maps codename tags (after the suffix is removed) to their version, e.g. "bookworm" -> "12".
 	aliases map[string]string
 }
@@ -211,17 +220,34 @@ var imagePolicies = map[string]imagePolicy{
 	"debian":                           {policy: toolAdvise, suffix: "-slim", aliases: map[string]string{"bullseye": "11", "bookworm": "12", "trixie": "13"}},
 	"mcr.microsoft.com/dotnet/sdk":     {policy: toolAdvise, suffix: ""},
 	"mcr.microsoft.com/dotnet/runtime": {policy: toolAdvise, suffix: ""},
-	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag, and
-	// rust:1 is a floating major tag.
+	"ruby":                             {policy: toolAdvise, suffix: "-slim"},
+	"php":                              {policy: toolAdvise, suffix: "-cli"},
+	"swift":                            {policy: toolAdvise, suffix: "", optionalSuffix: "-slim"},
+	"gradle":                           {policy: toolAdvise, gradle: true},
+	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag;
+	// rust:1 and composer:2 are floating major tags.
 }
 
-func parseImageTag(pol imagePolicy, tag string) (ver, mavenPrefix string, ok bool) {
+// parseImageTag returns the tracked version in tag and, for maven and gradle images, the part of
+// the tag to keep around a newer version (the maven prefix, or the gradle -jdkNN suffix).
+func parseImageTag(pol imagePolicy, tag string) (ver, keep string, ok bool) {
+	if pol.gradle {
+		m := gradleTagRe.FindStringSubmatch(tag)
+		if m == nil {
+			return "", "", false
+		}
+		return m[1], m[2], true
+	}
 	if pol.maven {
 		m := mavenTagRe.FindStringSubmatch(tag)
 		if m == nil {
 			return "", "", false
 		}
 		return m[2], m[1] + "-eclipse-temurin-", true
+	}
+	if pol.optionalSuffix != "" && strings.HasSuffix(tag, pol.optionalSuffix) {
+		keep = pol.optionalSuffix
+		tag = strings.TrimSuffix(tag, pol.optionalSuffix)
 	}
 	if pol.suffix != "" && !strings.HasSuffix(tag, pol.suffix) {
 		return "", "", false
@@ -233,7 +259,7 @@ func parseImageTag(pol imagePolicy, tag string) (ver, mavenPrefix string, ok boo
 	if !numericVersionRe.MatchString(ver) {
 		return "", "", false
 	}
-	return ver, "", true
+	return ver, keep, true
 }
 
 // ImagePins returns a deterministically sorted slice of tracked Dockerfile base image pins
@@ -248,7 +274,7 @@ func ImagePins() ([]ImagePin, error) {
 		if err != nil {
 			return err
 		}
-		text := strings.NewReplacer("<% .GoVersion %>", DefaultGoVersion(), "<% .DotnetVersion %>", DefaultDotnetVersion).Replace(string(b))
+		text := templateVersionVars().Replace(string(b))
 		for _, line := range strings.Split(text, "\n") {
 			m := dockerFromLineRe.FindStringSubmatch(line)
 			if m == nil {
@@ -329,6 +355,17 @@ func leadingIndent(line string) int {
 	return n
 }
 
+// templateVersionVars replaces the version variables templates use in pins (image tags, workflow
+// tool versions) with the versions a new project gets.
+func templateVersionVars() *strings.Replacer {
+	return strings.NewReplacer(
+		"<% .GoVersion %>", DefaultGoVersion(),
+		"<% .DotnetVersion %>", DefaultDotnetVersion,
+		"<% .RubyVersion %>", DefaultRubyVersion,
+		"<% .JavaVersion %>", DefaultJavaVersion,
+	)
+}
+
 // ToolPins returns the tool versions forge's templates set, keyed by action and `with:` key.
 func ToolPins() (map[string]map[string]string, error) {
 	pins := map[string]map[string]string{}
@@ -344,7 +381,7 @@ func ToolPins() (map[string]map[string]string, error) {
 		}
 		action := ""
 		stepIndent := -1
-		for _, line := range strings.Split(string(b), "\n") {
+		for _, line := range strings.Split(templateVersionVars().Replace(string(b)), "\n") {
 			trimmed := strings.TrimSpace(line)
 			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 				continue
@@ -540,7 +577,7 @@ func upgradeDockerfile(rel string, src []byte, pins []ImagePin) ([]byte, []Actio
 		if !ok || pin.Version == "" {
 			continue
 		}
-		ver, mavenPrefix, ok := parseImageTag(pol, tag)
+		ver, keep, ok := parseImageTag(pol, tag)
 		if !ok {
 			continue
 		}
@@ -559,8 +596,11 @@ func upgradeDockerfile(rel string, src []byte, pins []ImagePin) ([]byte, []Actio
 			continue
 		}
 		wantTag := pin.Version + pin.Suffix
-		if pol.maven {
-			wantTag = mavenPrefix + pin.Version
+		switch {
+		case pol.maven:
+			wantTag = keep + pin.Version
+		case pol.gradle, pol.optionalSuffix != "":
+			wantTag = pin.Version + keep
 		}
 		advice = append(advice, fmt.Sprintf("%s:%d  %s %s -> %s is available; update it by hand (it can need code changes)", rel, i+1, image, tag, wantTag))
 	}

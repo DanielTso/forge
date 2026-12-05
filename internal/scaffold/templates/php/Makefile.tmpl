@@ -1,0 +1,29 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install dependencies (composer install)
+	composer install --no-interaction --no-progress
+
+.PHONY: run
+run: ## Run the program
+	php bin/<% .Name %>
+
+.PHONY: test
+test: ## Run the PHPUnit tests
+	vendor/bin/phpunit
+
+.PHONY: lint
+lint: ## Validate composer.json and run PHPStan
+	composer validate --strict
+	vendor/bin/phpstan analyse --no-progress
+
+.PHONY: check
+check: lint test ## Lint and test (what CI runs)
+
+.PHONY: clean
+clean: ## Remove caches and installed dependencies
+	rm -rf vendor .phpunit.cache .phpstan.cache

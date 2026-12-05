@@ -129,7 +129,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
   <h1>Start every project with the right bones</h1>
   <p class="lede">forge is a command you type once at the start of a project. In about a second it builds the folder structure, tests, docs, license and automatic checks that professional teams use, so you (and your AI assistant) build on a solid base instead of a pile of loose files.</p>
   <div class="facts">
-    <span>17 project types</span>
+    <span>21 project types</span>
     <span>never overwrites your files</span>
     <span>preview before it writes</span>
   </div>
@@ -188,6 +188,10 @@ shell       Bash CLI with shellcheck, shfmt and bats tests
 elixir      Elixir Mix project with ExUnit and mix format
 csharp      .NET 10 C# project with xUnit and dotnet format
 cpp         C++20 CMake project with CTest and clang-format
+ruby        Ruby gem with Bundler, Minitest and RuboCop
+php         PHP Composer package (PSR-4, PHPUnit, PHPStan)
+kotlin      Kotlin/JVM app with Gradle Kotlin DSL, JUnit and ktlint
+swift       Swift package: executable + library, swift-testing, swift-format
 generic     Language-agnostic project: README, LICENSE, docs/, contributing guides
 
 Licenses: Apache-2.0, BSD-3-Clause, MIT, none</pre></div>
@@ -311,7 +315,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
   <span class="eyebrow">Explore</span>
   <h2>What each project type looks like</h2>
   <p>Every type shares the same base (README, LICENSE, docs, CI, issue templates). The difference is where the code lives and which tools check it.</p>
-  <p class="note">There are 17 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
+  <p class="note">There are 21 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
   <div class="tabs" role="tablist" aria-label="Project type">
     <button class="tab" role="tab" id="tab-go-cli" aria-selected="true" data-type="go-cli" type="button">go-cli</button>
     <button class="tab" role="tab" id="tab-go-service" aria-selected="false" data-type="go-service" type="button">go-service</button>
@@ -371,7 +375,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
       <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
       <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
       <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
-      <tr><td><code>forge list</code></td><td>Shows all 17 project types and licenses</td></tr>
+      <tr><td><code>forge list</code></td><td>Shows all 21 project types and licenses</td></tr>
       <tr><td><code>make help</code></td><td>Inside a project: lists its shortcuts (test, run, lint …)</td></tr>
       <tr><td><code>make check</code></td><td>Inside a project: format, lint and test in one go</td></tr>
     </tbody>

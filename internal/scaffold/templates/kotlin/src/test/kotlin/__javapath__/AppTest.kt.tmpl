@@ -1,0 +1,19 @@
+<% if .JavaPackageHasUnderscore %>@file:Suppress("ktlint:standard:package-name")
+
+<% end %>package <% .JavaPackage %>
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class AppTest {
+    @Test
+    fun greetsByName() {
+        assertEquals("Hello, Duke!", greet("Duke"))
+    }
+
+    @Test
+    fun greetsTheWorldWhenEmpty() {
+        assertEquals("Hello, world!", greet(""))
+        assertEquals("Hello, world!", greet(null))
+    }
+}

@@ -98,3 +98,29 @@ build/
 # Shell
 *.log
 <% end -%>
+<% if .IsRuby %>
+# Ruby
+.bundle/
+/vendor/bundle/
+/pkg/
+/coverage/
+/tmp/
+<% end -%>
+<% if .IsPHP %>
+# PHP
+/vendor/
+.phpunit.cache/
+<% end -%>
+<% if .IsKotlin %>
+# Kotlin / Gradle
+.gradle/
+.kotlin/
+build/
+<% end -%>
+<% if .IsSwift %>
+# Swift
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/
+<% end -%>

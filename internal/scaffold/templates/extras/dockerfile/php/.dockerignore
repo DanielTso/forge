@@ -1,0 +1,6 @@
+.git
+vendor
+.phpunit.cache
+.phpstan.cache
+docs
+tests

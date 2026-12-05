@@ -6,6 +6,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Four new project types (21 total):
+  - `ruby`: Ruby 4.0 gem (`<snake>.gemspec`, `lib/`, `exe/<name>`, Bundler, Minitest via `bundle exec rake test`, RuboCop, Dockerfile on `ruby:4.0-slim`, CI via `ruby/setup-ruby`).
+  - `php`: Composer package (PSR-4 autoloading, PHPUnit 13, PHPStan level max, `composer validate --strict`; CI on PHP 8.5, requires PHP 8.4 or newer; Dockerfile `composer:2` to `php:8.5-cli`). The namespace is `<VendorPascal>\<Pascal>`, with the vendor taken from a `github.com` module path (`-m github.com/you/x`), otherwise `App`.
+  - `kotlin`: Kotlin/JVM app (Kotlin 2.4.21, Gradle 9.9.3 Kotlin DSL, JUnit 6, ktlint, JDK 25, `gradle check`; Dockerfile `gradle:9.9.3-jdk25` to `eclipse-temurin:25-jre`). The package comes from `-m` like `java`. No Gradle wrapper is generated: install Gradle or run `gradle wrapper`.
+  - `swift`: Swift 6.4 package with an executable and a library, swift-testing and swift-format (CI runs in the `swift:6.4` container; Dockerfile `swift:6.4` to `swift:6.4-slim`).
+- Project detection (`forge add`, `forge init`, `forge doctor`) for the new types: `ruby` from a root `*.gemspec`, or a `Gemfile` with a `Rakefile` or `config.ru`, or a lone `Gemfile` when no other manifest matches; `php` from `composer.json`; `kotlin` from a `build.gradle.kts` or `build.gradle` that applies the Kotlin plugin; `swift` from `Package.swift`.
+- `forge upgrade` and `forge doctor` now also report (advise only, never rewrite) newer versions of `ruby/setup-ruby` `ruby-version`, `shivammathur/setup-php` `php-version`, `gradle/actions/setup-gradle` `gradle-version`, and the Docker images `ruby` (`-slim`), `php` (`-cli`), `gradle` (the `-jdkNN` part is kept) and `swift` (with or without `-slim`).
+- `forge add lint` generates `.rubocop.yml`, `phpstan.dist.neon` and `.swift-format` for the new types.
+- When creating a project, `ruby` refuses names whose module or gem would clash with Ruby core or its tooling (such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` refuses package segments that are Kotlin keywords (such as `fun` or `object`), and `swift` refuses `Swift`, `Foundation`, `XCTest`, `Testing` and `Dispatch`. `forge add` and `forge doctor` never apply these checks.
+- `forge new --guide` offers the new types under the goals they fit: `ruby`, `php`, `kotlin` and `swift` for command-line tools (and `ruby`, `php`, `kotlin` for web services), `ruby`, `php`, `kotlin` and `swift` for libraries, and `ruby` and `php` for quick scripts.
+
+### Changed
+
+- Detection order: a `composer.json`, and a strong Ruby project (a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru`), now win over `package.json`, so Laravel and Rails apps with frontend tooling are detected as `php` and `ruby`. `pom.xml` still wins over Gradle, so Maven projects stay `java`.
+- Generated `.gitignore`, `.editorconfig`, Dependabot config (new `bundler`, `composer`, `gradle` and `swift` ecosystems), README and `AGENTS.md` (`forge add agents`) cover the new types.
+- The README, wiki generator and beginner guide list all 21 project types; `forge mcp` `list_types` reports them.
+
+### Fixed
+
+- A `--description` or `--author` with quotes, backslashes or markup no longer breaks the generated manifest. They are now encoded for each file format: `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml`, `gleam.toml`, `pom.xml` and the Ruby gemspec.
+- `--license` accepts only the exact IDs `forge list` shows. Before, a path such as `x/../MIT` found the template, and the raw value went into manifests.
+
 ## [0.8.1] - 2026-12-04
 
 ### Changed

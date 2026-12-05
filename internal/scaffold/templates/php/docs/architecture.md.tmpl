@@ -1,0 +1,27 @@
+# Architecture
+
+TODO: describe the major components of <% .Name %> and how they interact.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/Greeter.php` | Library code (namespace `<% .PHPNamespace %>`, PSR-4 autoloaded from `src/`) |
+| `bin/<% .Name %>` | Command-line entry point; prints the greeting |
+| `tests/GreeterTest.php` | PHPUnit tests |
+| `composer.json` | Package metadata, PSR-4 autoloading and dev dependencies (PHPUnit, PHPStan) |
+| `phpunit.xml.dist` | PHPUnit configuration |
+| `phpstan.dist.neon` | PHPStan configuration (level max) |
+| `docs/` | Documentation and ADRs |
+
+The vendor part of the package name (`<% .PHPPackage %>`) and of the namespace (`<% .PHPNamespace %>`)
+comes from the module path (`-m github.com/<user>/<repo>`), or `app` if none was given.
+
+- To rename the **package**, change `"name"` in `composer.json`. Nothing else refers to it.
+- To rename the **namespace**, change the `namespace` and `use` lines in `src/`, `tests/` and
+  `bin/<% .Name %>`, both PSR-4 prefixes (`autoload` and `autoload-dev`) in `composer.json`, then
+  run `composer dump-autoload`.
+
+## Decisions
+
+Record significant decisions as short ADRs in `docs/adr/` (one file per decision).

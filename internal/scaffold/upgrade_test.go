@@ -358,6 +358,10 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"oven-sh/setup-bun", "bun-version", "1.4.4"},
 		{"erlef/setup-beam", "elixir-version", "1.20.5"},
 		{"actions/setup-dotnet", "dotnet-version", "10.0"},
+		{"ruby/setup-ruby", "ruby-version", DefaultRubyVersion},
+		{"shivammathur/setup-php", "php-version", "8.5"},
+		{"gradle/actions/setup-gradle", "gradle-version", "9.9.3"},
+		{"actions/setup-java", "java-version", DefaultJavaVersion},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -458,12 +462,16 @@ func TestImagePinsFromTemplates(t *testing.T) {
 		{Image: "denoland/deno", Version: "2.9.8", Suffix: ""},
 		{Image: "eclipse-temurin", Version: "25", Suffix: "-jre"},
 		{Image: "golang", Version: DefaultGoVersion(), Suffix: ""},
+		{Image: "gradle", Version: "9.9.3", Suffix: ""},
 		{Image: "maven", Version: "25", Suffix: ""},
 		{Image: "mcr.microsoft.com/dotnet/runtime", Version: "10.0", Suffix: ""},
 		{Image: "mcr.microsoft.com/dotnet/sdk", Version: "10.0", Suffix: ""},
 		{Image: "node", Version: "24", Suffix: "-slim"},
 		{Image: "oven/bun", Version: "1.4.4", Suffix: ""},
+		{Image: "php", Version: "8.5", Suffix: "-cli"},
 		{Image: "python", Version: "3.13", Suffix: "-slim"},
+		{Image: "ruby", Version: DefaultRubyVersion, Suffix: "-slim"},
+		{Image: "swift", Version: "6.4", Suffix: ""},
 	}
 	if len(pins) != len(want) {
 		t.Fatalf("ImagePins() returned %d pins: %+v, want %d: %+v", len(pins), pins, len(want), want)
@@ -691,6 +699,65 @@ func TestTruncateVersion(t *testing.T) {
 	} {
 		if got := truncateVersion(tc.in, tc.n); got != tc.want {
 			t.Errorf("truncateVersion(%q, %d) = %q, want %q", tc.in, tc.n, got, tc.want)
+		}
+	}
+}
+
+func TestUpgradeV090LanguagePins(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkflow(t, dir, "ci.yml", `jobs:
+  t:
+    steps:
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.14"
+`)
+	df := strings.Join([]string{
+		"FROM ruby:3.3-slim",
+		"FROM php:8.3-cli",
+		"FROM gradle:8.14-jdk21 AS build",
+		"FROM swift:6.1 AS swift-build",
+		"FROM swift:6.1-slim",
+		// Ignored: floating, current, or variant tags.
+		"FROM composer:2 AS deps",
+		"FROM ruby:3.3-alpine",
+		"FROM php:8.5-cli",
+		"FROM swift:6.4-slim",
+		"",
+	}, "\n")
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(df), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 0 {
+		t.Fatalf("these pins are advise-only, got changes %+v", plan.Changes)
+	}
+	want := []string{
+		"ruby/setup-ruby ruby-version 3.3 -> " + DefaultRubyVersion,
+		"shivammathur/setup-php php-version 8.3 -> 8.5",
+		"gradle/actions/setup-gradle gradle-version 8.14 -> 9.9.3",
+		"Dockerfile:1  ruby 3.3-slim -> " + DefaultRubyVersion + "-slim",
+		"Dockerfile:2  php 8.3-cli -> 8.5-cli",
+		"Dockerfile:3  gradle 8.14-jdk21 -> 9.9.3-jdk21",
+		"Dockerfile:4  swift 6.1 -> 6.4",
+		"Dockerfile:5  swift 6.1-slim -> 6.4-slim",
+	}
+	all := strings.Join(plan.Advisories, "\n")
+	if len(plan.Advisories) != len(want) {
+		t.Fatalf("want %d advisories, got %d:\n%s", len(want), len(plan.Advisories), all)
+	}
+	for _, w := range want {
+		if !strings.Contains(all, w) {
+			t.Errorf("missing advisory %q in:\n%s", w, all)
 		}
 	}
 }

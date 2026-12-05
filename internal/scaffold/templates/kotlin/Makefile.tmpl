@@ -1,0 +1,35 @@
+GRADLE ?= gradle
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: build
+build: ## Build the distribution (build/install)
+	$(GRADLE) --console=plain -q installDist
+
+.PHONY: run
+run: ## Run the app (ARGS="Ada" for an argument)
+	$(GRADLE) --console=plain -q run $(if $(ARGS),--args="$(ARGS)")
+
+.PHONY: test
+test: ## Run tests
+	$(GRADLE) --console=plain -q test
+
+.PHONY: fmt
+fmt: ## Format the code with ktlint
+	$(GRADLE) --console=plain -q ktlintFormat
+
+.PHONY: lint
+lint: ## Check the style with ktlint
+	$(GRADLE) --console=plain -q ktlintCheck
+
+.PHONY: check
+check: ## Run ktlint and tests
+	$(GRADLE) --console=plain -q check
+
+.PHONY: clean
+clean: ## Remove build output
+	$(GRADLE) --console=plain -q clean

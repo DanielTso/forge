@@ -37,6 +37,26 @@ updates:
     directory: /
     schedule:
       interval: weekly
+<%- else if .IsRuby %>
+  - package-ecosystem: bundler
+    directory: /
+    schedule:
+      interval: weekly
+<%- else if .IsPHP %>
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+<%- else if .IsKotlin %>
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+<%- else if .IsSwift %>
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
 <%- end %>
   - package-ecosystem: github-actions
     directory: /

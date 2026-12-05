@@ -1,0 +1,32 @@
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install dependencies
+	bundle install
+
+.PHONY: run
+run: ## Run the program
+	bundle exec exe/<% .Name %>
+
+.PHONY: test
+test: ## Run tests
+	bundle exec rake test
+
+.PHONY: lint
+lint: ## Lint with RuboCop
+	bundle exec rubocop
+
+.PHONY: fmt
+fmt: ## Auto-correct style offenses
+	bundle exec rubocop -a
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: clean
+clean: ## Remove generated files
+	rm -rf coverage pkg tmp

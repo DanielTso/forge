@@ -21,17 +21,21 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - **Machine-readable audits**: Pass `--json` to `forge doctor`.
 - **Skip git init when needed**: Pass `--no-git` on `new`/`init` when scaffolding inside an existing repo or managed workspace.
 - **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict.
-- **Useful metadata flags**: `-m <module>` (Go module path or Java `github.com/<user>/<repo>`), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
+- **Useful metadata flags**: `-m <module>` (Go module path, or `github.com/<user>/<repo>` for Java, Kotlin and PHP), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
 
-## Project Types (17)
+## Project Types (21)
 
 | Category | Types |
 | --- | --- |
 | Go | `go-cli` (default), `go-service`, `go-lib` |
 | JS / TS | `node`, `typescript`, `deno`, `bun` |
-| Systems & Native | `rust`, `zig`, `cpp`, `csharp` |
-| JVM & BEAM | `java`, `elixir`, `gleam` |
-| Scripting & Agnostic | `python`, `shell`, `generic` |
+| Systems & Native | `rust`, `zig`, `cpp`, `csharp`, `swift` |
+| JVM & BEAM | `java`, `kotlin`, `elixir`, `gleam` |
+| Scripting & Agnostic | `python`, `ruby`, `php`, `shell`, `generic` |
+
+- `java` and `kotlin` take the package from `-m github.com/<user>/<repo>` (`io.github.<user>`, else `com.example`); `php` takes its namespace from it (`You\Repo`, else `App\Repo`).
+- `kotlin` generates no Gradle wrapper: Gradle must be installed (or run `gradle wrapper`).
+- On create, forge refuses clashing names: `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `ruby` (Ruby core or tooling names such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (package segments that are Kotlin keywords, such as `fun`, `object`) and `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`). Pick another name. `forge add` and `doctor` never apply this check.
 
 ## Addable Components (13)
 
@@ -39,13 +43,13 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 
 - `agents` generates a language-tailored `AGENTS.md` guide for AI coding assistants.
 - `dockerfile` is excluded for `go-lib`, `gleam`, `zig`, `elixir`, and `generic`.
-- `lint` generates the language's linter/formatter config (`.golangci.yml`, `rustfmt.toml`, `eslint.config.js`, `.shellcheckrc`, `.clang-format`) where applicable.
+- `lint` generates the language's linter/formatter config (`.golangci.yml`, `rustfmt.toml`, `eslint.config.js`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`) where applicable.
 
 ## Using `forge mcp`
 
 When `forge` is configured as an MCP server (`forge mcp`), prefer its native JSON tools over shelling out:
 
-1. `list_types` — list all 17 project types, 13 components, and bundled licenses.
+1. `list_types` — list all 21 project types, 13 components, and bundled licenses.
 2. `doctor` — read-only audit of `dir` (optional `type` override).
 3. `new_project` — scaffold into `dir` (`dir`, `name`, `type`; optional `module`, `description`, `author`, `license`, `dry_run`, `force`).
 4. `add_components` — add `components[]` to `dir` (optional `type`, `name`, `module`, `author`, `license`, `dry_run`, `force`).

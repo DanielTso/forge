@@ -1,0 +1,27 @@
+plugins {
+    kotlin("jvm") version "2.4.21"
+    application
+    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+kotlin {
+    jvmToolchain(<% .JavaVersion %>)
+}
+
+application {
+    mainClass = "<% .JavaPackage %>.AppKt"
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

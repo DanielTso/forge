@@ -5,6 +5,7 @@ import (
 	"bytes"
 	crand "crypto/rand"
 	"encoding/binary"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -37,7 +38,12 @@ type Options struct {
 	// DotnetVersion is the .NET major.minor a C# project targets, e.g. "10.0" (net10.0). forge add
 	// reads it from an existing project so a new Dockerfile uses a runtime the app can start on.
 	DotnetVersion string
-	Year          int
+	// RubyVersion is the Ruby major.minor a Ruby project uses, e.g. "4.0" (from .ruby-version or
+	// the Gemfile's ruby directive in an existing project).
+	RubyVersion string
+	// JavaVersion is the JDK a Kotlin project builds with, e.g. "25" (from jvmToolchain(N)).
+	JavaVersion string
+	Year        int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -94,6 +100,52 @@ func (o Options) IsCSharp() bool { return o.Lang() == "csharp" }
 // IsCPP reports whether the project type is a C++ project.
 func (o Options) IsCPP() bool { return o.Lang() == "cpp" }
 
+// IsRuby reports whether the project type is a Ruby project.
+func (o Options) IsRuby() bool { return o.Lang() == "ruby" }
+
+// IsPHP reports whether the project type is a PHP project.
+func (o Options) IsPHP() bool { return o.Lang() == "php" }
+
+// IsKotlin reports whether the project type is a Kotlin project.
+func (o Options) IsKotlin() bool { return o.Lang() == "kotlin" }
+
+// IsSwift reports whether the project type is a Swift project.
+func (o Options) IsSwift() bool { return o.Lang() == "swift" }
+
+// PHPVendor is the Composer vendor: the GitHub user for a github.com/<user>/... module, else "app".
+func (o Options) PHPVendor() string {
+	parts := strings.Split(o.Module, "/")
+	if len(parts) >= 3 && parts[0] == "github.com" {
+		if v := composerSegment(parts[1]); v != "" {
+			return v
+		}
+	}
+	return "app"
+}
+
+// PHPPackage is the Composer package name, e.g. "me/my-tool". It matches Composer's name rules:
+// lowercase alphanumerics separated by single '-' characters.
+func (o Options) PHPPackage() string { return o.PHPVendor() + "/" + composerSegment(o.Name) }
+
+// PHPNamespace is the PSR-4 namespace, e.g. `Me\MyTool` (written with single backslashes).
+func (o Options) PHPNamespace() string {
+	vendor := toPascal(o.PHPVendor())
+	if vendor == "" || unicode.IsDigit(rune(vendor[0])) {
+		vendor = "V" + vendor
+	}
+	return vendor + "\\" + o.Pascal
+}
+
+// PHPNamespaceJSON is PHPNamespace with its backslashes escaped for a JSON string.
+func (o Options) PHPNamespaceJSON() string { return strings.ReplaceAll(o.PHPNamespace(), "\\", "\\\\") }
+
+// composerSegment lowercases s and joins its alphanumeric runs with single '-' characters.
+func composerSegment(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	}), "-")
+}
+
 // UsesNpm reports whether the project installs dependencies with npm.
 func (o Options) UsesNpm() bool { return o.IsNode() || o.IsTypeScript() }
 
@@ -110,6 +162,11 @@ func (o Options) JavaGroup() string {
 	}
 	return "com.example"
 }
+
+// JavaPackageHasUnderscore reports whether JavaPackage contains an underscore (e.g. a GitHub user
+// that starts with a digit becomes "_1user"); ktlint's package-name rule rejects that, so the Kotlin
+// template suppresses it.
+func (o Options) JavaPackageHasUnderscore() bool { return strings.Contains(o.JavaPackage(), "_") }
 
 // JavaPackage is the project's Java package, e.g. io.github.me.mytool.
 func (o Options) JavaPackage() string { return o.JavaGroup() + "." + javaIdent(o.Pkg) }
@@ -188,8 +245,46 @@ func (o Options) CheckNewProject() error {
 	if o.IsCSharp() && slices.ContainsFunc(csharpReservedNames, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
 		return fmt.Errorf("invalid project name %q for a C# project: %q clashes with a package or assembly the project uses", o.Name, o.Pascal)
 	}
+	if o.IsRuby() && (slices.Contains(rubyReservedModules, o.Pascal) || slices.Contains(rubyReservedGems, o.Snake)) {
+		return fmt.Errorf("invalid project name %q for a Ruby project: module %q or gem %q clashes with Ruby or a gem the project uses", o.Name, o.Pascal, o.Snake)
+	}
+	if o.IsKotlin() {
+		for _, seg := range strings.Split(o.JavaPackage(), ".") {
+			if slices.Contains(kotlinKeywords, seg) {
+				return fmt.Errorf("invalid project name %q for a Kotlin project: package segment %q is a Kotlin keyword", o.Name, seg)
+			}
+		}
+	}
+	if o.IsSwift() && slices.ContainsFunc(swiftReservedModules, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
+		return fmt.Errorf("invalid project name %q for a Swift project: module %q clashes with a module the toolchain provides", o.Name, o.Pascal)
+	}
 	return nil
 }
+
+// rubyReservedModules are Ruby core constants (plus RubyGems and the gems the template uses) that a
+// generated `module <Pascal>` would collide with.
+var rubyReservedModules = strings.Fields(`ARGF ARGV ArgumentError Array BasicObject Binding Bundler Class
+	ClosedQueueError Comparable Complex ConditionVariable Data Dir ENV EOFError Encoding EncodingError
+	Enumerable Enumerator Errno Exception FalseClass Fiber FiberError File FileTest Float FloatDomainError
+	FrozenError GC Gem Hash IO IOError IndexError Integer Interrupt Kernel KeyError LoadError
+	LocalJumpError Marshal MatchData Math Method Minitest Module Mutex NameError NilClass NoMemoryError
+	NoMethodError NotImplementedError Numeric Object ObjectSpace Pathname Proc Process Queue Ractor Rake
+	Random Range RangeError Rational Refinement Regexp RegexpError Ruby RubyVM RuntimeError ScriptError
+	SecurityError Set Signal SignalException SizedQueue StandardError StopIteration String Struct Symbol
+	SyntaxError SystemCallError SystemExit SystemStackError Thread ThreadError ThreadGroup Time
+	TracePoint TrueClass TypeError UnboundMethod UncaughtThrowError UnicodeNormalize Warning
+	ZeroDivisionError`)
+
+// rubyReservedGems are gem names a generated gem must not take: the project depends on them.
+var rubyReservedGems = []string{"bundler", "minitest", "rake", "rubocop"}
+
+// kotlinKeywords are Kotlin's hard keywords, which cannot be package name segments.
+var kotlinKeywords = strings.Fields(`as break class continue do else false for fun if in interface is
+	null object package return super this throw true try typealias typeof val var when while`)
+
+// swiftReservedModules are modules the Swift toolchain provides; a target with the same name
+// would shadow them.
+var swiftReservedModules = []string{"Swift", "Foundation", "XCTest", "Testing", "Dispatch"}
 
 // toPascal derives a PascalCase identifier from a project name by splitting on '-', '_', and '.'
 // and capitalizing the first ASCII letter of each non-empty segment (e.g. "my-app" -> "MyApp").
@@ -243,6 +338,12 @@ func PackageName(name string) string {
 // DefaultDotnetVersion is the .NET version new C# projects target (the current LTS).
 const DefaultDotnetVersion = "10.0"
 
+// DefaultRubyVersion is the Ruby version new Ruby projects use.
+const DefaultRubyVersion = "4.0"
+
+// DefaultJavaVersion is the JDK new Kotlin projects build with; it matches the java template.
+const DefaultJavaVersion = "25"
+
 // DefaultGoVersion returns the major.minor of the Go toolchain forge was built with.
 func DefaultGoVersion() string {
 	v := strings.TrimPrefix(runtime.Version(), "go")
@@ -268,7 +369,8 @@ func (o *Options) Normalize() error {
 		o.License = "MIT"
 	}
 	if o.License != "none" {
-		if _, err := fs.Stat(templateFS, path.Join("templates", "licenses", o.License+".tmpl")); err != nil {
+		// Exact IDs only: a path such as "x/../MIT" would find the template yet reach manifests raw.
+		if !slices.Contains(Licenses(), o.License) {
 			return fmt.Errorf("unknown license %q (available: %s, none)", o.License, strings.Join(Licenses(), ", "))
 		}
 	}
@@ -299,6 +401,12 @@ func (o *Options) Normalize() error {
 	}
 	if o.DotnetVersion == "" {
 		o.DotnetVersion = DefaultDotnetVersion
+	}
+	if o.RubyVersion == "" {
+		o.RubyVersion = DefaultRubyVersion
+	}
+	if o.JavaVersion == "" {
+		o.JavaVersion = DefaultJavaVersion
 	}
 	if o.GoVersion == "" {
 		o.GoVersion = DefaultGoVersion()
@@ -408,9 +516,55 @@ func renderSet(set string, opts Options) ([]File, error) {
 	return files, nil
 }
 
+// templateFuncs encode free text (description, author) for the manifest that holds it, so quotes,
+// backslashes and control characters stay data instead of breaking (or injecting into) the file.
+var templateFuncs = template.FuncMap{
+	// quote is a double-quoted string literal valid in JSON and TOML (quotes included).
+	"quote": quoteString,
+	// rubystr is a double-quoted Ruby string literal that does not interpolate.
+	"rubystr": func(s string) string {
+		q := quoteString(s)
+		for _, c := range []string{"#{", "#$", "#@"} {
+			q = strings.ReplaceAll(q, c, `\`+c)
+		}
+		return q
+	},
+	// xml escapes text for an XML element.
+	"xml": func(s string) string {
+		var b strings.Builder
+		_ = xml.EscapeText(&b, []byte(s))
+		return b.String()
+	},
+}
+
+// quoteString returns s as a double-quoted literal using only the escapes JSON, TOML and Ruby share.
+func quoteString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r < 0x20 || r == 0x7f:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
 func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 	// Custom delimiters so templates can contain GitHub Actions' ${{ }} and Go braces untouched.
-	t, err := template.New(name).Delims("<%", "%>").Option("missingkey=error").Parse(string(src))
+	t, err := template.New(name).Delims("<%", "%>").Option("missingkey=error").Funcs(templateFuncs).Parse(string(src))
 	if err != nil {
 		return nil, fmt.Errorf("parsing template %s: %w", name, err)
 	}

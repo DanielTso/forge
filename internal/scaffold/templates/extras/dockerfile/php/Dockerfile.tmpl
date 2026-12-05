@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1
+FROM composer:2 AS deps
+WORKDIR /app
+# composer.lock is optional: when the project has one, the image gets exactly the locked versions.
+COPY composer.json composer.lock* ./
+COPY src ./src
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+FROM php:8.5-cli
+WORKDIR /app
+COPY --from=deps /app/vendor ./vendor
+COPY src ./src
+COPY bin ./bin
+USER 65534:65534
+ENTRYPOINT ["php", "bin/<% .Name %>"]

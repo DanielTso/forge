@@ -25,7 +25,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between 17 project types (Go, Python, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++…) | [Project Types](Project-Types) |
+| Choose between 21 project types (Go, Python, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
 | Build with Claude, Cursor, Codex or Antigravity (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates all 17 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, and more). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 21 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -127,6 +127,10 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 | `elixir` | [Elixir](https://elixir-lang.org) 1.20+ and Erlang/OTP 28 |
 | `csharp` | [.NET 10 SDK](https://dotnet.microsoft.com) |
 | `cpp` | C++20 compiler, [CMake](https://cmake.org) (with CTest), and `clang-format` |
+| `ruby` | [Ruby](https://www.ruby-lang.org) 3.2+ (CI uses 4.0) and Bundler |
+| `php` | [PHP](https://www.php.net) 8.4+ (CI uses 8.5) and [Composer](https://getcomposer.org) |
+| `kotlin` | a JDK 25 and [Gradle](https://gradle.org) 9.9 (forge does not generate a Gradle wrapper; install Gradle or run `gradle wrapper`) |
+| `swift` | [Swift](https://www.swift.org) 6.4 (includes SwiftPM, swift-testing and `swift-format`) |
 | Any `Dockerfile` | Docker |
 
 Next: [Quick Start](Quick-Start)
@@ -243,9 +247,13 @@ notes = {
  "elixir": ("An Elixir Mix project with ExUnit tests.", "`lib/<snake>.ex` defines the `<Pascal>` module and `test/<snake>_test.exs` runs ExUnit tests. `mix format` checks formatting, and CI runs via `erlef/setup-beam`.", "make run · make test · make fmt · make check"),
  "csharp": ("A .NET 10 C# project with xUnit tests.", "`src/<Pascal>/` holds `Program.cs` and `Greeter.cs`, `tests/<Pascal>.Tests/` runs xUnit tests, and `<Pascal>.slnx` ties the solution together. Includes NuGet Dependabot; `make check` runs `dotnet format --verify-no-changes` and then the tests.", "make build · make run · make test · make fmt · make check"),
  "cpp": ("A C++20 CMake project with CTest and clang-format.", "`include/<snake>/greeter.hpp` and `src/` hold the library and executable, `tests/greeter_test.cpp` runs via CTest, and `CMakePresets.json` configures the `default` (Debug) preset. `make check` verifies formatting with `clang-format` and then runs the tests.", "make build · make run · make test · make fmt · make check"),
+ "ruby": ("A Ruby gem with Bundler, Minitest and RuboCop.", "`lib/<snake>.rb` defines the `<Pascal>` module, `exe/<name>` is the command, and `test/<snake>_test.rb` runs Minitest through `bundle exec rake test`. RuboCop (`.rubocop.yml`) checks style. Targets Ruby 4.0 (the gemspec allows 3.2+). Run `make install` first. Names that clash with Ruby core or its tooling (`array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`) are refused when creating a project.", "make install · make run · make test · make lint · make fmt · make check"),
+ "php": ("A PHP Composer package with PHPUnit and PHPStan.", "`src/Greeter.php` is the library (PSR-4 autoloaded), `bin/<name>` is the command, and `tests/GreeterTest.php` runs PHPUnit 13. PHPStan runs at level max, and `composer validate --strict` checks `composer.json`. CI uses PHP 8.5; the package requires 8.4 or newer. The namespace is `<Vendor>\\<Pascal>`: the vendor comes from a `github.com` module path (`-m github.com/you/x` gives `You\\X`), otherwise it is `App`. Run `make install` first.", "make install · make run · make test · make lint · make check"),
+ "kotlin": ("A Kotlin/JVM app with Gradle Kotlin DSL, JUnit and ktlint.", "`src/main/kotlin/<package>/App.kt` holds the code and `src/test/kotlin/<package>/AppTest.kt` the JUnit 6 tests. `build.gradle.kts` uses Kotlin 2.4 on JDK 25 with the `application` plugin and ktlint, and `make check` runs `gradle check`. forge does not generate a Gradle wrapper (Gradle 9.9 must be installed, or run `gradle wrapper`). The package comes from the module path like `java`: `-m github.com/<user>/<repo>` gives `io.github.<user>.<name>`, otherwise `com.example.<name>`. Package segments that are Kotlin keywords (`fun`, `object`, …) are refused when creating a project.", "make build · make run · make test · make fmt · make lint · make check"),
+ "swift": ("A Swift package with an executable, a library, swift-testing and swift-format.", "`Sources/<Pascal>/` is the library, `Sources/<Pascal>CLI/main.swift` the executable, and `Tests/<Pascal>Tests/` runs swift-testing. `.swift-format` configures the formatter, and `make lint` fails on any warning. Targets Swift 6.4; CI runs inside the `swift:6.4` container. Module names that clash with the toolchain (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`) are refused when creating a project.", "make build · make run · make test · make fmt · make lint · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.8.1 supports 17 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.8.1 supports 21 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -266,7 +274,7 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp` or `cpp` projects: `forge add dockerfile` (`go-service` already includes one). See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service` already includes one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
@@ -292,12 +300,17 @@ forge looks at the folder to work out the language:
 | `pom.xml` | `java` (name read from `<artifactId>`) |
 | `gleam.toml` | `gleam` (name read from top-level `name`) |
 | `build.zig` | `zig` (name read from `build.zig.zon`) |
+| `*.gemspec`, or `Gemfile` with a `Rakefile` or `config.ru` | `ruby` (name read from `exe/` or the gemspec; wins over `package.json`) |
+| `composer.json` | `php` (name read from `"name"`; wins over `package.json`) |
 | `package.json` and `tsconfig.json` | `typescript` (name read from `"name"`) |
 | `package.json` | `node` (name read from `"name"`) |
 | `Cargo.toml` | `rust` (name read from `[package]`) |
 | `mix.exs` | `elixir` (app name read from `mix.exs`) |
 | `*.csproj`, `*.sln` or `*.slnx` | `csharp` |
 | `CMakeLists.txt` | `cpp` (name read from `project(...)`) |
+| `build.gradle.kts` or `build.gradle` that applies the Kotlin plugin | `kotlin` (name read from `settings.gradle.kts`; `pom.xml` still wins and means `java`) |
+| `Package.swift` | `swift` (name read from the manifest) |
+| `Gemfile` alone | `ruby`, only when no other manifest matches (React Native and fastlane repos carry a root `Gemfile` too) |
 | `.shellcheckrc` | `shell` |
 | none of these | `generic` |
 
@@ -339,7 +352,7 @@ $ forge add dependabot github                # keep deps current + issue/PR temp
 
 - **Nothing is overwritten** unless you pass `--force`. If even one file already exists, forge writes nothing and lists the conflicts.
 - **All-or-nothing:** a typo in any component name (`forge add docs nope`) aborts before anything is written.
-- **Some pieces don't fit some types:** `dockerfile` is refused for `go-lib`, `gleam`, `zig`, `elixir` and `generic` projects; `ci` and `makefile` need a language (not `generic`); `lint` applies to languages with a separate linter config (`go-*`, `rust`, `node`, `typescript`, `shell`, `cpp`).
+- **Some pieces don't fit some types:** `dockerfile` is refused for `go-lib`, `gleam`, `zig`, `elixir` and `generic` projects; `ci` and `makefile` need a language (not `generic`); `lint` applies to languages with a separate linter config (`go-*`, `rust`, `node`, `typescript`, `shell`, `cpp`, `ruby`, `php`, `swift`; `kotlin` runs ktlint from Gradle and has no separate file).
 """
 
 P["Upgrading-Projects"] = """# Upgrading Projects
@@ -388,6 +401,9 @@ Some actions take a tool version in their `with:` block (or a strategy `matrix`)
 | `dotnet-version` | `actions/setup-dotnet` | Reports the newer version as an advisory only (wildcards such as `10.0.x` are understood and keep their `.x`) |
 | `version` | `mlugg/setup-zig` | Reports the newer version as an advisory only: Zig's stdlib changes every release |
 | `java-version` | `actions/setup-java` | Reports the newer version as an advisory only |
+| `ruby-version` | `ruby/setup-ruby` | Reports the newer version as an advisory only |
+| `php-version` | `shivammathur/setup-php` | Reports the newer version as an advisory only |
+| `gradle-version` | `gradle/actions/setup-gradle` | Reports the newer version as an advisory only |
 
 ```console
 Newer versions available (not changed):
@@ -403,6 +419,10 @@ Newer versions available (not changed):
 | `golang`, `denoland/deno`, `oven/bun` | Updated within the same major version |
 | `python`, `node`, `eclipse-temurin`, `maven` | Reported as advisories only (major/minor bumps can need code or dependency changes) |
 | `alpine`, `debian` (`-slim`; codenames such as `bookworm` and `trixie` are understood), `mcr.microsoft.com/dotnet/sdk`, `mcr.microsoft.com/dotnet/runtime` | Reported as advisories only |
+| `ruby` (`-slim`), `php` (`-cli`), `swift` (with or without `-slim`) | Reported as advisories only |
+| `gradle` (tags like `9.9.3-jdk25`: the Gradle version is tracked and the `-jdkNN` part is kept) | Reported as advisories only |
+
+`composer:2`, `rust:1` and `gcr.io/distroless/*` are not tracked (floating major tag, or the Debian version is in the image name).
 
 Digests (`@sha256:...`), `:latest`, non-numeric tags, and mismatched suffixes (such as `-alpine` when forge uses `-slim`) are never modified.
 
@@ -453,7 +473,7 @@ Behaviour-only flags like `--no-git`, `--force` and `--dry-run` don't stop it as
 1. **Project name**: letters, digits, `.`, `_`, `-`; must start with a letter. (`forge init` suggests the folder name.)
 2. **Project type**: type the number or the name.
 3. **Description**: one line; goes into the README, package metadata and code comments.
-4. **Module path** (Go and Java types only), e.g. `github.com/you/my-app`.
+4. **Module path** (Go, Java, Kotlin and PHP types only), e.g. `github.com/you/my-app`.
 5. **Author**: defaults to your `git config user.name`.
 6. **License**: `MIT`, `Apache-2.0`, `BSD-3-Clause` or `none` (not case-sensitive).
 
@@ -464,7 +484,7 @@ Project name: 1bad
   invalid project name "1bad": must start with a letter and contain only letters, digits, '.', '_' or '-'
 Project name: good-name
 Choose [1]: 99
-  enter a number between 1 and 17, or a type name
+  enter a number between 1 and 21, or a type name
 ```
 
 ## Example: mix flags and questions
@@ -476,11 +496,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.8.1 (17 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.8.1 (21 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints all 17 project types and supported licenses. No flags.
+Prints all 21 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -513,7 +533,7 @@ Run `forge add agents` inside any project to write a language-tailored `AGENTS.m
 
 | Tool | What it does |
 |---|---|
-| `list_types` | Lists all 17 project types, descriptions, and supported licenses |
+| `list_types` | Lists all 21 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
 | `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
@@ -633,11 +653,12 @@ internal/scaffold/
 │   ├── go-common/         # shared by all Go types (go.mod, CI, golangci config)
 │   ├── go-cli/  go-service/  go-lib/  python/  node/  typescript/  deno/  bun/
 │   ├── java/  rust/  gleam/  zig/  shell/  elixir/  csharp/  cpp/
+│   ├── ruby/  php/  kotlin/  swift/
 │   ├── extras/
 │   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of all 17 project types
+├── types.go               # registry of all 21 project types
 ├── components.go          # registry of all 13 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics
@@ -652,7 +673,7 @@ Templates are compiled into the binary with `go:embed`.
 - Files ending in `.tmpl` are rendered with Go's `text/template` using **`<%` `%>`** delimiters (so GitHub's `${{ }}` and code braces need no escaping); the suffix is removed. Other files are copied as-is.
 - In paths, `__name__` becomes the project name, `__pkg__` the Go package name, `__snake__` the snake_case identifier, `__pascal__` the PascalCase identifier, and `__javapath__` the Java package directory.
 - `.sh` files and files starting with `#!` are written executable (`0755`).
-- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath`.
+- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`, `.IsRuby`, `.IsPHP`, `.IsKotlin`, `.IsSwift`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath`.
 - **Whitespace:** `-%>` also removes the *next line's indentation*. In YAML or indented JSON, put the dash on the left (`<%- if … %>`) instead.
 
 ## Add a project type

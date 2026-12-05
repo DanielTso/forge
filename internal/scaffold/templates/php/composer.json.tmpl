@@ -1,0 +1,33 @@
+{
+  "name": "<% .PHPPackage %>",
+  "description": <% quote .Description %>,
+  "type": "project",
+<%- if ne .License "none" %>
+  "license": "<% .License %>",
+<%- else %>
+  "license": "proprietary",
+<%- end %>
+  "require": {
+    "php": ">=8.4"
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.4",
+    "phpunit/phpunit": "^13.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "<% .PHPNamespaceJSON %>\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "<% .PHPNamespaceJSON %>\\Tests\\": "tests/"
+    }
+  },
+  "bin": [
+    "bin/<% .Name %>"
+  ],
+  "config": {
+    "sort-packages": true
+  }
+}

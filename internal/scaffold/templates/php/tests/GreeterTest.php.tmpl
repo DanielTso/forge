@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace <% .PHPNamespace %>\Tests;
+
+use <% .PHPNamespace %>\Greeter;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(Greeter::class)]
+final class GreeterTest extends TestCase
+{
+    public function testGreetsTheWorldByDefault(): void
+    {
+        self::assertSame('Hello, world!', Greeter::greet());
+    }
+
+    public function testGreetsTheWorldWhenTheNameIsEmpty(): void
+    {
+        self::assertSame('Hello, world!', Greeter::greet(''));
+    }
+
+    public function testGreetsByName(): void
+    {
+        self::assertSame('Hello, Ada!', Greeter::greet('Ada'));
+    }
+}

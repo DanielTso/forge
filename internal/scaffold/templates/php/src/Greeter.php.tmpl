@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace <% .PHPNamespace %>;
+
+final class Greeter
+{
+    /** Returns the greeting for $name, or for "world" when it is null or empty. */
+    public static function greet(?string $name = null): string
+    {
+        return 'Hello, ' . ($name === null || $name === '' ? 'world' : $name) . '!';
+    }
+}

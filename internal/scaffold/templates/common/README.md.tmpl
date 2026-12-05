@@ -99,6 +99,32 @@ make test    # ctest --preset default
 make check   # clang-format check and tests
 make run     # build and run ./build/<% .Name %>
 ```
+<% else if .IsRuby -%>
+```sh
+make install # bundle install
+make test    # bundle exec rake test (Minitest)
+make check   # RuboCop and tests
+make run     # run exe/<% .Name %>
+```
+<% else if .IsPHP -%>
+```sh
+make install # composer install
+make test    # vendor/bin/phpunit
+make check   # composer validate, PHPStan and tests
+make run     # php bin/<% .Name %>
+```
+<% else if .IsKotlin -%>
+```sh
+make test    # gradle test
+make check   # gradle check (ktlint and tests)
+make run     # gradle run
+```
+<% else if .IsSwift -%>
+```sh
+make test    # swift test
+make check   # swift format lint --strict and tests
+make run     # swift run <% .Name %>
+```
 <% else -%>
 TODO: installation and usage instructions.
 <% end %>

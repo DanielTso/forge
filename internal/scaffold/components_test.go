@@ -96,6 +96,36 @@ func TestDetect(t *testing.T) {
 			Detected{Type: "cpp", Name: "my_cpp"}},
 		{"shell", map[string]string{".shellcheckrc": "shell=bash\n"},
 			Detected{Type: "shell"}},
+		{"ruby gemspec and exe", map[string]string{"my_tool.gemspec": "", "exe/my-tool": "#!/usr/bin/env ruby\n", ".ruby-version": "3.4.7\n"},
+			Detected{Type: "ruby", Name: "my-tool", RubyVersion: "3.4"}},
+		{"ruby Gemfile and Rakefile beat package.json", map[string]string{"Gemfile": "ruby \"3.3.1\"\n", "Rakefile": "", "package.json": `{"name":"web"}`},
+			Detected{Type: "ruby", RubyVersion: "3.3"}},
+		{"Gemfile alone does not beat package.json", map[string]string{"Gemfile": "", "package.json": `{"name":"rn-app"}`},
+			Detected{Type: "node", Name: "rn-app"}},
+		{"ruby Gemfile alone", map[string]string{"Gemfile": "source \"https://rubygems.org\"\n"},
+			Detected{Type: "ruby"}},
+		{"php composer beats package.json", map[string]string{"composer.json": `{"name": "acme/shop-app"}`, "package.json": `{"name":"assets"}`},
+			Detected{Type: "php", Name: "shop-app"}},
+		{"kotlin gradle", map[string]string{"settings.gradle.kts": "rootProject.name = \"kt-app\"\n", "build.gradle.kts": "plugins { kotlin(\"jvm\") version \"2.4.21\" }\nkotlin { jvmToolchain(21) }\n"},
+			Detected{Type: "kotlin", Name: "kt-app", JavaVersion: "21"}},
+		{"kotlin toolchain ignores comments", map[string]string{"settings.gradle.kts": "rootProject.name = \"kt-app\"\n",
+			"build.gradle.kts": "// kotlin(\"android\") was here\nplugins { kotlin(\"jvm\") }\n// was: jvmToolchain(17)\n/* jvmToolchain(11) */\nkotlin { jvmToolchain(21) }\n"},
+			Detected{Type: "kotlin", Name: "kt-app", JavaVersion: "21"}},
+		{"kotlin toolchain after a URL on the same line", map[string]string{"settings.gradle.kts": "rootProject.name = \"kt-app\"\n",
+			"build.gradle.kts": "plugins { kotlin(\"jvm\") }\nrepositories { maven { url = uri(\"https://repo.example.org\") } }; kotlin { jvmToolchain(21) } // not 17\n"},
+			Detected{Type: "kotlin", Name: "kt-app", JavaVersion: "21"}},
+		{"android kotlin app is not kotlin/jvm", map[string]string{"settings.gradle.kts": "rootProject.name = \"droid\"\n",
+			"build.gradle.kts":     "plugins { alias(libs.plugins.android.application) apply false\n alias(libs.plugins.kotlin.android) apply false }\n",
+			"app/build.gradle.kts": "plugins { id(\"com.android.application\")\n id(\"org.jetbrains.kotlin.android\") }\n", "app/src/main/kotlin/": ""},
+			Detected{Type: "generic"}},
+		{"composer root name, not a nested one", map[string]string{"composer.json": `{"repositories":[{"type":"package","package":{"name":"vendor/helper"}}],"name":"acme/shop"}`},
+			Detected{Type: "php", Name: "shop"}},
+		{"gradle without kotlin is generic", map[string]string{"build.gradle.kts": "plugins { java }\n"},
+			Detected{Type: "generic"}},
+		{"pom beats gradle kotlin", map[string]string{"pom.xml": "<project><artifactId>mvn-app</artifactId></project>", "build.gradle.kts": "plugins { kotlin(\"jvm\") }\n"},
+			Detected{Type: "java", Name: "mvn-app"}},
+		{"swift", map[string]string{"Package.swift": "// swift-tools-version: 6.0\nlet package = Package(\n  name: \"swift-tool\",\n  targets: [.target(name: \"Core\")]\n)\n"},
+			Detected{Type: "swift", Name: "swift-tool"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -161,6 +191,7 @@ func TestDockerfileIsLanguageSpecific(t *testing.T) {
 		"go-cli": "golang:", "go-service": "golang:", "python": "python:", "node": "node:", "rust": "rust:",
 		"typescript": "node:", "deno": "denoland/deno:", "java": "eclipse-temurin:", "bun": "oven/bun:",
 		"shell": "alpine:", "csharp": "mcr.microsoft.com/dotnet/", "cpp": "debian:",
+		"ruby": "ruby:", "php": "php:", "kotlin": "eclipse-temurin:", "swift": "swift:",
 	}
 	c, _ := LookupComponent("dockerfile")
 	for typ, base := range want {
@@ -202,6 +233,10 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"elixir":     "mix test",
 		"csharp":     "dotnet test",
 		"cpp":        "ctest",
+		"ruby":       "rake test",
+		"php":        "phpunit",
+		"kotlin":     "gradle test",
+		"swift":      "swift test",
 		"generic":    "my-proj",
 	}
 

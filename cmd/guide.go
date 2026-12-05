@@ -22,22 +22,22 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Command-line tool",
 		summary: "terminal apps, utilities, and developer tools",
-		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp"},
+		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift"},
 	},
 	{
 		label:   "Web API or service",
 		summary: "HTTP servers, backends, and microservices",
-		types:   []string{"go-service", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp"},
+		types:   []string{"go-service", "python", "typescript", "node", "deno", "bun", "java", "rust", "elixir", "csharp", "ruby", "php", "kotlin"},
 	},
 	{
 		label:   "Reusable library or package",
 		summary: "shared code or modules for other projects",
-		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp"},
+		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift"},
 	},
 	{
 		label:   "Quick script or prototype",
 		summary: "small scripts, experiments, and automation",
-		types:   []string{"python", "shell", "bun", "deno", "node"},
+		types:   []string{"python", "shell", "ruby", "php", "bun", "deno", "node"},
 	},
 	{
 		label:   "General / docs / notes project",
@@ -93,10 +93,13 @@ func runGuide(cmd *cobra.Command, g *generateFlags, outDir string, args []string
 	if err != nil {
 		return err
 	}
-	if (pt.Lang == "go" || pt.Lang == "java") && !changed("module") {
+	if (pt.Lang == "go" || pt.Lang == "java" || pt.Lang == "kotlin" || pt.Lang == "php") && !changed("module") {
 		label := "Go module path (e.g. github.com/you/" + name + ")"
-		if pt.Lang == "java" {
-			label = "Java module path (e.g. github.com/you/" + name + ")"
+		switch pt.Lang {
+		case "java", "kotlin":
+			label = "Repository path for the package name (e.g. github.com/you/" + name + ")"
+		case "php":
+			label = "Repository path for the Composer vendor (e.g. github.com/you/" + name + ")"
 		}
 		def := g.module
 		if def == "" {
@@ -270,6 +273,26 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("src/main.cpp (executable) and include/%s/greeter.hpp", opts.Snake),
 			tests: "tests/greeter_test.cpp (CTest suite)",
+		}
+	case "ruby":
+		return tourSpec{
+			entry: fmt.Sprintf("exe/%s (command) and lib/%s.rb (module %s)", opts.Name, opts.Snake, opts.Pascal),
+			tests: fmt.Sprintf("test/%s_test.rb (Minitest)", opts.Snake),
+		}
+	case "php":
+		return tourSpec{
+			entry: fmt.Sprintf("bin/%s (command) and src/Greeter.php", opts.Name),
+			tests: "tests/GreeterTest.php (PHPUnit)",
+		}
+	case "kotlin":
+		return tourSpec{
+			entry: fmt.Sprintf("src/main/kotlin/%s/App.kt (main function)", opts.JavaPath()),
+			tests: fmt.Sprintf("src/test/kotlin/%s/AppTest.kt (JUnit tests)", opts.JavaPath()),
+		}
+	case "swift":
+		return tourSpec{
+			entry: fmt.Sprintf("Sources/%sCLI/main.swift (executable) and Sources/%s/Greeting.swift", opts.Pascal, opts.Pascal),
+			tests: fmt.Sprintf("Tests/%sTests/GreetingTests.swift (swift-testing)", opts.Pascal),
 		}
 	default:
 		return tourSpec{
