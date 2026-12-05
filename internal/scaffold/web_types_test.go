@@ -157,6 +157,7 @@ func TestWebTypesDetect(t *testing.T) {
 		{"\"\"\"fastapi\"\"\" dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"\"\"fastapi\"\"\"]\n"}, "fastapi"},
 		{"'''fastapi''' dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = ['''fastapi>=0.1''']\n"}, "fastapi"},
 		{"one-line \"\"\" table text is not a table", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndescription = \"\"\"[tool.fastapi]\"\"\"\ndependencies = [\"requests\"]\n"}, "python"},
+		{"escaped quotes in a \"\"\" requirement", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"\"\"requests; os_name == \\\"nt\\\"\"\"\", \"fastapi\"]\n"}, "fastapi"},
 		{"delimiter in a comment", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n# Example delimiter: \"\"\"\ndependencies = [\"fastapi\"]\n"}, "fastapi"},
 		{"real table after a multi-line string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndescription = \"\"\"\nAn API.\n\"\"\"\n\n[tool.fastapi]\nentrypoint = \"shop.main:app\"\n"}, "fastapi"},
 		{"nextjs config", map[string]string{"package.json": `{"name":"shop"}`, "tsconfig.json": "{}", "next.config.ts": ""}, "nextjs"},

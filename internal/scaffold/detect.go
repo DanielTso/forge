@@ -285,7 +285,7 @@ func scanTOMLLine(line, ml string) (code, open string) {
 				// (dependencies = ["""fastapi"""]); one that spans lines is masked.
 				text := ""
 				if start >= 0 {
-					text = strings.NewReplacer(`"`, "", `\\`, "").Replace(line[start:i])
+					text = strings.NewReplacer(`"`, "", `\`, "").Replace(line[start:i])
 				}
 				i += len(ml)
 				ml, start = "", -1
