@@ -42,6 +42,53 @@ changelog:
       - "^test:"
       - "^chore:"
 
+# Linux packages (.deb, .rpm, .apk). The file names carry no version, so
+# releases/latest/download/forge_linux_amd64.deb is a stable URL.
+nfpms:
+  - id: packages
+    ids: [forge]
+    formats: [deb, rpm, apk]
+    file_name_template: "{{ .PackageName }}_{{ .Os }}_{{ .Arch }}"
+    maintainer: DanielTso
+    vendor: DanielTso
+    homepage: https://github.com/DanielTso/forge
+    description: Scaffold projects with industry-standard structure
+    license: MIT
+    section: devel
+    bindir: /usr/bin
+    contents:
+      - src: completions/forge.bash
+        dst: /usr/share/bash-completion/completions/forge
+      - src: completions/forge.fish
+        dst: /usr/share/fish/vendor_completions.d/forge.fish
+      - src: completions/forge.zsh
+        dst: /usr/share/zsh/vendor-completions/_forge
+        packager: deb
+      - src: completions/forge.zsh
+        dst: /usr/share/zsh/site-functions/_forge
+        packager: rpm
+      - src: completions/forge.zsh
+        dst: /usr/share/zsh/site-functions/_forge
+        packager: apk
+      - src: LICENSE
+        dst: /usr/share/doc/forge/copyright
+
+# Scoop: `scoop bucket add forge https://github.com/DanielTso/forge` then `scoop install forge`
+# (the bucket is this repository; the release workflow commits the manifest to bucket/).
+scoops:
+  - name: forge
+    repository:
+      owner: DanielTso
+      name: forge
+    directory: bucket
+    homepage: https://github.com/DanielTso/forge
+    description: Scaffold projects with industry-standard structure
+    license: MIT
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    commit_msg_template: "Scoop update for {{ .ProjectName }} {{ .Tag }}"
+
 # Homebrew: `brew install DanielTso/forge/forge` (the tap is this repository; the release
 # workflow commits the cask to Casks/ with the repo's own GITHUB_TOKEN, so no extra secret).
 homebrew_casks:

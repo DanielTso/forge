@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -22,6 +23,10 @@ type Detected struct {
 	GoVersion string // from go.mod, if any
 	// DotnetVersion is the .NET major.minor from a C# project's <TargetFramework>, e.g. "9.0".
 	DotnetVersion string
+	// DotnetWorkspace is the solution or project `dotnet format` needs as its workspace argument
+	// (slash-relative, e.g. "App.sln" or "src/App/App.csproj"), or "" when a bare `dotnet format`
+	// finds the project on its own.
+	DotnetWorkspace string
 	// RubyVersion is the Ruby major.minor from .ruby-version or the Gemfile's ruby directive.
 	RubyVersion string
 	// JavaVersion is the JDK from a Kotlin build's jvmToolchain(N) or JavaLanguageVersion.of(N).
@@ -35,7 +40,7 @@ func Detect(dir string) (Detected, error) {
 
 	switch {
 	case fileExists(dir, "go.mod"):
-		mod, goVer, err := readGoMod(filepath.Join(dir, "go.mod"))
+		mod, goVer, err := readGoMod(dir)
 		if err != nil {
 			return d, err
 		}
@@ -56,7 +61,7 @@ func Detect(dir string) (Detected, error) {
 	// Python project (and was detected as one before those types existed).
 	case fileExists(dir, "pyproject.toml"):
 		d.Type = "python"
-		d.Name = tomlName(filepath.Join(dir, "pyproject.toml"), "project")
+		d.Name = tomlName(dir, "pyproject.toml", "project")
 	// A gemspec, or a Gemfile with a Rakefile or config.ru, is a Ruby project even next to a
 	// package.json (Rails apps ship one). A Gemfile alone is checked much later: React Native and
 	// fastlane repos carry a root Gemfile too.
@@ -66,62 +71,63 @@ func Detect(dir string) (Detected, error) {
 	// composer.json beats package.json: a Laravel app with frontend tooling is a PHP project.
 	case fileExists(dir, "composer.json"):
 		d.Type = "php"
-		d.Name = composerName(filepath.Join(dir, "composer.json"))
+		d.Name = composerName(dir)
 	case fileExists(dir, "deno.json") || fileExists(dir, "deno.jsonc"):
 		d.Type = "deno"
 		for _, f := range []string{"deno.json", "deno.jsonc"} {
-			if n := packageJSONName(filepath.Join(dir, f)); n != "" {
+			if n := packageJSONName(dir, f); n != "" {
 				d.Name = n
 				break
 			}
 		}
 	case fileExists(dir, "bun.lock") || fileExists(dir, "bun.lockb") || fileExists(dir, "bunfig.toml") ||
-		usesBun(filepath.Join(dir, "package.json")):
+		usesBun(dir):
 		d.Type = "bun"
-		d.Name = packageJSONName(filepath.Join(dir, "package.json"))
+		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "pom.xml"):
 		d.Type = "java"
-		d.Name = pomArtifactID(filepath.Join(dir, "pom.xml"))
+		d.Name = pomArtifactID(dir)
 	// Gradle builds that apply Kotlin; Gradle without Kotlin stays generic (the java type is Maven).
 	case kotlinGradle(dir):
 		d.Type = "kotlin"
 		d.Name, d.JavaVersion = gradleRootName(dir), javaToolchain(dir)
 	case fileExists(dir, "gleam.toml"):
 		d.Type = "gleam"
-		d.Name = tomlName(filepath.Join(dir, "gleam.toml"), "")
+		d.Name = tomlName(dir, "gleam.toml", "")
 	case fileExists(dir, "build.zig"):
 		d.Type = "zig"
-		d.Name = zonName(filepath.Join(dir, "build.zig.zon"))
+		d.Name = zonName(dir)
 	case fileExists(dir, "package.json") && fileExists(dir, "tsconfig.json"):
 		d.Type = "typescript"
-		d.Name = packageJSONName(filepath.Join(dir, "package.json"))
+		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "package.json"):
 		d.Type = "node"
-		d.Name = packageJSONName(filepath.Join(dir, "package.json"))
+		d.Name = packageJSONName(dir, "package.json")
 	case fileExists(dir, "Cargo.toml"):
 		d.Type = "rust"
-		d.Name = tomlName(filepath.Join(dir, "Cargo.toml"), "package")
+		d.Name = tomlName(dir, "Cargo.toml", "package")
 	case fileExists(dir, "mix.exs"):
 		d.Type = "elixir"
-		d.Name = mixAppName(filepath.Join(dir, "mix.exs"))
+		d.Name = mixAppName(dir)
 	case func() bool {
 		name, ok := detectCSharp(dir)
 		if ok {
 			d.Type = "csharp"
 			d.Name = name
 			d.DotnetVersion = csharpTargetFramework(dir, name)
+			d.DotnetWorkspace = csharpWorkspace(dir, name)
 		}
 		return ok
 	}():
 	case fileExists(dir, "Package.swift"):
 		d.Type = "swift"
-		d.Name = swiftPackageName(filepath.Join(dir, "Package.swift"))
+		d.Name = swiftPackageName(dir)
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
-		d.Name = cmakeProjectName(filepath.Join(dir, "CMakeLists.txt"))
+		d.Name = cmakeProjectName(dir)
 	case fileExists(dir, ".shellcheckrc"):
 		d.Type = "shell"
 	}
@@ -130,15 +136,13 @@ func Detect(dir string) (Detected, error) {
 
 // tomlName returns the value of `name = "..."` inside [section], or "" if not found.
 // It is a deliberately tiny parser: enough for the well-known manifest layouts.
-func tomlName(file, section string) string {
-	f, err := os.Open(file)
-	if err != nil {
+func tomlName(dir, file, section string) string {
+	b, ok := readSmallRegularFile(dir, file)
+	if !ok {
 		return ""
 	}
-	defer func() { _ = f.Close() }() // read-only: nothing to flush
-
 	in := section == "" // "" means the top-level table, before any [section]
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
 		line := strings.TrimSpace(stripTOMLComment(sc.Text()))
 		if line == "" {
@@ -184,9 +188,9 @@ func stripTOMLComment(line string) string {
 }
 
 // zonName returns the package name from a build.zig.zon (`.name = .foo,`), or "".
-func zonName(file string) string {
-	b, err := os.ReadFile(file)
-	if err != nil {
+func zonName(dir string) string {
+	b, ok := readSmallRegularFile(dir, "build.zig.zon")
+	if !ok {
 		return ""
 	}
 	m := zonNameRe.FindSubmatch(b)
@@ -203,9 +207,9 @@ var zonNameRe = regexp.MustCompile(`\.name\s*=\s*\.(?:@"([^"]+)"|([A-Za-z_][A-Za
 
 // usesBun reports whether a package.json is a Bun project's: `"packageManager": "bun@…"` or a
 // dependency on @types/bun. A new Bun project has no bun.lock until `bun install` has run.
-func usesBun(file string) bool {
-	b, err := os.ReadFile(file)
-	if err != nil {
+func usesBun(dir string) bool {
+	b, ok := readSmallRegularFile(dir, "package.json")
+	if !ok {
 		return false
 	}
 	var pkg struct {
@@ -221,9 +225,9 @@ func usesBun(file string) bool {
 	return strings.HasPrefix(pkg.PackageManager, "bun@") || dep || devDep
 }
 
-func packageJSONName(file string) string {
-	b, err := os.ReadFile(file)
-	if err != nil {
+func packageJSONName(dir, file string) string {
+	b, ok := readSmallRegularFile(dir, file)
+	if !ok {
 		return ""
 	}
 	var pkg struct {
@@ -320,9 +324,9 @@ func stripJSONC(b []byte) []byte {
 	return out
 }
 
-func pomArtifactID(file string) string {
-	b, err := os.ReadFile(file)
-	if err != nil {
+func pomArtifactID(dir string) string {
+	b, ok := readSmallRegularFile(dir, "pom.xml")
+	if !ok {
 		return ""
 	}
 	var pom struct {
@@ -339,9 +343,9 @@ var (
 	cmakeProjectRe = regexp.MustCompile(`(?i)\bproject\(\s*"?([A-Za-z][A-Za-z0-9._-]*)"?`)
 )
 
-func mixAppName(file string) string {
-	b, err := os.ReadFile(file)
-	if err != nil {
+func mixAppName(dir string) string {
+	b, ok := readSmallRegularFile(dir, "mix.exs")
+	if !ok {
 		return ""
 	}
 	m := mixAppRe.FindSubmatch(b)
@@ -352,23 +356,12 @@ func mixAppName(file string) string {
 }
 
 func detectCSharp(dir string) (string, bool) {
-	patterns := []string{
-		filepath.Join(dir, "*.slnx"),
-		filepath.Join(dir, "*.sln"),
-		filepath.Join(dir, "*.csproj"),
-		filepath.Join(dir, "src", "*", "*.csproj"),
-	}
-	for _, pat := range patterns {
-		matches, err := filepath.Glob(pat)
-		if err != nil {
-			continue
-		}
-		for _, match := range matches {
-			info, err := os.Stat(match)
-			if err != nil || info.IsDir() {
+	for _, pat := range []string{"*.slnx", "*.sln", "*.csproj", "src/*/*.csproj"} {
+		for _, match := range projectGlob(dir, pat) {
+			if !projectIsFile(dir, match) {
 				continue
 			}
-			stem := strings.TrimSuffix(filepath.Base(match), filepath.Ext(match))
+			stem := strings.TrimSuffix(path.Base(match), path.Ext(match))
 			if ValidateName(stem) == nil {
 				return stem, true
 			}
@@ -376,6 +369,56 @@ func detectCSharp(dir string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// safeWorkspaceRe limits a workspace path to characters that are safe in a generated `run:` line
+// and Makefile recipe: no spaces, quotes, shell metacharacters or `$`.
+var safeWorkspaceRe = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+
+// csharpWorkspace returns the workspace argument `dotnet format` needs, or "" when a bare
+// `dotnet format` already works. dotnet format searches only the current folder, and it fails when
+// that holds more than one solution or project file (a .sln next to a .csproj counts as two) as
+// well as when it holds none. So:
+//   - exactly one root *.slnx, *.sln or *.csproj: "" (forge's own layout is this case);
+//   - several: the first of the .slnx files, then the .sln files, then the .csproj files;
+//   - none: src/<name>/<name>.csproj, else the first src/*/*.csproj.
+//
+// A path that is not made of [A-Za-z0-9._/-] (or starts with "-") is dropped, so a hostile file
+// name can never reach a generated command line.
+func csharpWorkspace(dir, name string) string {
+	var root []string
+	for _, pat := range []string{"*.slnx", "*.sln", "*.csproj"} {
+		for _, m := range projectGlob(dir, pat) {
+			if projectIsFile(dir, m) {
+				root = append(root, m)
+			}
+		}
+	}
+	var ws string
+	switch {
+	case len(root) == 1:
+		return ""
+	case len(root) > 1:
+		ws = root[0] // already in slnx, sln, csproj priority order, each sorted
+	default:
+		if name != "" {
+			if p := "src/" + name + "/" + name + ".csproj"; projectIsFile(dir, p) {
+				ws = p
+			}
+		}
+		if ws == "" {
+			for _, m := range projectGlob(dir, "src/*/*.csproj") {
+				if projectIsFile(dir, m) {
+					ws = m
+					break
+				}
+			}
+		}
+	}
+	if !safeWorkspaceRe.MatchString(ws) || strings.HasPrefix(ws, "-") {
+		return ""
+	}
+	return ws
 }
 
 // targetFrameworkRe matches a single modern .NET target such as net9.0 or net10.0 (not
@@ -392,15 +435,14 @@ func csharpTargetFramework(dir, name string) string {
 	var candidates []string
 	if name != "" {
 		candidates = append(candidates,
-			filepath.Join(dir, "src", name, name+".csproj"),
-			filepath.Join(dir, name+".csproj"))
+			"src/"+name+"/"+name+".csproj",
+			name+".csproj")
 	}
-	for _, pat := range []string{filepath.Join(dir, "*.csproj"), filepath.Join(dir, "src", "*", "*.csproj")} {
-		matches, _ := filepath.Glob(pat)
-		candidates = append(candidates, matches...)
+	for _, pat := range []string{"*.csproj", "src/*/*.csproj"} {
+		candidates = append(candidates, projectGlob(dir, pat)...)
 	}
 	for _, c := range candidates {
-		b, ok := readSmallRegularFile(c)
+		b, ok := readSmallRegularFile(dir, c)
 		if !ok {
 			continue
 		}
@@ -411,15 +453,98 @@ func csharpTargetFramework(dir, name string) string {
 	return ""
 }
 
-// readSmallRegularFile reads a regular file of at most maxProjectFileSize bytes. Anything else
-// (a directory, pipe, device, or oversized file) is skipped so detection can never block on it.
-func readSmallRegularFile(path string) ([]byte, bool) {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxProjectFileSize {
-		return nil, false
+// Detection reads project files through an os.Root, so a symlink is followed only while its
+// target stays inside the project directory: a link to /etc/passwd, or to a file in a sibling
+// repository, counts as absent. rel is slash- or OS-separated and relative to dir.
+
+// readProjectFile reads a regular file of at most maxProjectFileSize bytes inside dir. Anything
+// else (a directory, pipe, device, oversized file, or a path that leaves dir) is an error, so
+// detection can never block on it or be steered outside the project.
+func readProjectFile(dir, rel string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
 	}
-	b, err := os.ReadFile(path)
+	defer func() { _ = root.Close() }() // read-only: nothing to flush
+	info, err := root.Stat(rel)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxProjectFileSize {
+		return nil, fmt.Errorf("%s: not a regular file of at most %d bytes", rel, maxProjectFileSize)
+	}
+	return root.ReadFile(rel)
+}
+
+// readSmallRegularFile is readProjectFile with the reason dropped: the file is read or skipped.
+func readSmallRegularFile(dir, rel string) ([]byte, bool) {
+	b, err := readProjectFile(dir, rel)
 	return b, err == nil
+}
+
+// projectIsFile reports whether rel inside dir is a non-directory that stays inside dir.
+func projectIsFile(dir, rel string) bool {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }() // read-only: nothing to flush
+	info, err := root.Stat(rel)
+	return err == nil && info.Mode().IsRegular() // not a dir, FIFO, socket or device
+}
+
+// projectIsDir reports whether rel inside dir is a directory that stays inside dir.
+func projectIsDir(dir, rel string) bool {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }() // read-only: nothing to flush
+	info, err := root.Stat(rel)
+	return err == nil && info.IsDir()
+}
+
+// projectGlob returns the sorted, slash-separated paths under dir that match pattern (fs.Glob
+// syntax). The walk is confined to dir like every other detection read.
+// projectGlob matches a slash-separated pattern (e.g. "src/*/*.csproj") inside dir, confined to it
+// like readProjectFile. It walks one segment at a time through projectReadDir, which checks that
+// each directory is one before opening it, so a FIFO named like a directory never blocks it.
+func projectGlob(dir, pattern string) []string {
+	cur := []string{"."}
+	for _, part := range strings.Split(pattern, "/") {
+		var next []string
+		for _, d := range cur {
+			for _, e := range projectReadDir(dir, d) {
+				if ok, _ := path.Match(part, e.Name()); ok {
+					next = append(next, path.Join(d, e.Name()))
+				}
+			}
+		}
+		cur = next
+	}
+	sort.Strings(cur)
+	return cur
+}
+
+// projectReadDir lists the directory rel inside dir, or nil if it is not a directory that stays
+// inside dir.
+func projectReadDir(dir, rel string) []fs.DirEntry {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = root.Close() }() // read-only: nothing to flush
+	// Stat first: opening a FIFO named like the directory would block.
+	if info, err := root.Stat(rel); err != nil || !info.IsDir() {
+		return nil
+	}
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }() // read-only: nothing to flush
+	entries, _ := f.ReadDir(-1)
+	return entries
 }
 
 var (
@@ -443,7 +568,7 @@ func validName(s string) string {
 
 // rubyStrong reports a root *.gemspec, or a Gemfile next to a Rakefile or config.ru.
 func rubyStrong(dir string) bool {
-	if matches, _ := filepath.Glob(filepath.Join(dir, "*.gemspec")); len(matches) > 0 {
+	if len(projectGlob(dir, "*.gemspec")) > 0 {
 		return true
 	}
 	return fileExists(dir, "Gemfile") && (fileExists(dir, "Rakefile") || fileExists(dir, "config.ru"))
@@ -451,33 +576,31 @@ func rubyStrong(dir string) bool {
 
 // rubyName is the single executable in exe/ (the gem's command), else the gemspec's stem.
 func rubyName(dir string) string {
-	if entries, err := os.ReadDir(filepath.Join(dir, "exe")); err == nil {
-		var names []string
-		for _, e := range entries {
-			if e.Type().IsRegular() {
-				names = append(names, e.Name())
-			}
-		}
-		if len(names) == 1 {
-			if n := validName(names[0]); n != "" {
-				return n
-			}
+	var names []string
+	for _, e := range projectReadDir(dir, "exe") {
+		if e.Type().IsRegular() {
+			names = append(names, e.Name())
 		}
 	}
-	if matches, _ := filepath.Glob(filepath.Join(dir, "*.gemspec")); len(matches) == 1 {
-		return validName(strings.TrimSuffix(filepath.Base(matches[0]), ".gemspec"))
+	if len(names) == 1 {
+		if n := validName(names[0]); n != "" {
+			return n
+		}
+	}
+	if matches := projectGlob(dir, "*.gemspec"); len(matches) == 1 {
+		return validName(strings.TrimSuffix(matches[0], ".gemspec"))
 	}
 	return ""
 }
 
 // rubyVersion reads the Ruby major.minor from .ruby-version, else the Gemfile's ruby directive.
 func rubyVersion(dir string) string {
-	if b, ok := readSmallRegularFile(filepath.Join(dir, ".ruby-version")); ok {
+	if b, ok := readSmallRegularFile(dir, ".ruby-version"); ok {
 		if m := rubyVersionFileRe.FindSubmatch(b); m != nil {
 			return string(m[1])
 		}
 	}
-	if b, ok := readSmallRegularFile(filepath.Join(dir, "Gemfile")); ok {
+	if b, ok := readSmallRegularFile(dir, "Gemfile"); ok {
 		if m := gemfileRubyRe.FindSubmatch(b); m != nil {
 			return string(m[1])
 		}
@@ -486,8 +609,8 @@ func rubyVersion(dir string) string {
 }
 
 // composerName is the package part of composer.json's "vendor/package" name.
-func composerName(file string) string {
-	b, ok := readSmallRegularFile(file)
+func composerName(dir string) string {
+	b, ok := readSmallRegularFile(dir, "composer.json")
 	if !ok {
 		return ""
 	}
@@ -506,8 +629,8 @@ func composerName(file string) string {
 
 // gradleScript reads a Gradle build file without its comments, so a commented-out plugin or
 // toolchain line is not taken for a real one.
-func gradleScript(file string) ([]byte, bool) {
-	b, ok := readSmallRegularFile(file)
+func gradleScript(dir, file string) ([]byte, bool) {
+	b, ok := readSmallRegularFile(dir, file)
 	if !ok {
 		return nil, false
 	}
@@ -554,12 +677,13 @@ func stripCComments(b []byte) []byte {
 	return out
 }
 
-// gradleBuildFiles lists the build scripts a Kotlin Gradle project may keep at the root or in app/.
-func gradleBuildFiles(dir string) []string {
+// gradleBuildFiles lists the build scripts (relative to the project) a Kotlin Gradle project may
+// keep at the root or in app/.
+func gradleBuildFiles() []string {
 	var out []string
 	for _, sub := range []string{"", "app"} {
 		for _, f := range []string{"build.gradle.kts", "build.gradle"} {
-			out = append(out, filepath.Join(dir, sub, f))
+			out = append(out, path.Join(sub, f))
 		}
 	}
 	return out
@@ -568,8 +692,8 @@ func gradleBuildFiles(dir string) []string {
 // kotlinGradle reports a Gradle build that applies the Kotlin plugin, or keeps Kotlin sources.
 func kotlinGradle(dir string) bool {
 	gradle, kotlin := false, false
-	for _, f := range gradleBuildFiles(dir) {
-		b, ok := gradleScript(f)
+	for _, f := range gradleBuildFiles() {
+		b, ok := gradleScript(dir, f)
 		if !ok {
 			continue
 		}
@@ -589,8 +713,8 @@ func kotlinGradle(dir string) bool {
 	if !gradle && !fileExists(dir, "settings.gradle.kts") && !fileExists(dir, "settings.gradle") {
 		return false
 	}
-	for _, src := range []string{filepath.Join(dir, "src", "main", "kotlin"), filepath.Join(dir, "app", "src", "main", "kotlin")} {
-		if info, err := os.Stat(src); err == nil && info.IsDir() {
+	for _, src := range []string{"src/main/kotlin", "app/src/main/kotlin"} {
+		if projectIsDir(dir, src) {
 			return true
 		}
 	}
@@ -600,7 +724,7 @@ func kotlinGradle(dir string) bool {
 // gradleRootName reads rootProject.name from settings.gradle(.kts).
 func gradleRootName(dir string) string {
 	for _, f := range []string{"settings.gradle.kts", "settings.gradle"} {
-		if b, ok := readSmallRegularFile(filepath.Join(dir, f)); ok {
+		if b, ok := readSmallRegularFile(dir, f); ok {
 			if m := gradleRootNameRe.FindSubmatch(b); m != nil {
 				return validName(string(m[1]))
 			}
@@ -611,8 +735,8 @@ func gradleRootName(dir string) string {
 
 // javaToolchain reads the JDK version a Kotlin build targets.
 func javaToolchain(dir string) string {
-	for _, f := range gradleBuildFiles(dir) {
-		if b, ok := gradleScript(f); ok {
+	for _, f := range gradleBuildFiles() {
+		if b, ok := gradleScript(dir, f); ok {
 			if m := javaToolchainRe.FindSubmatch(b); m != nil {
 				if len(m[1]) > 0 {
 					return string(m[1])
@@ -625,8 +749,8 @@ func javaToolchain(dir string) string {
 }
 
 // swiftPackageName reads the first name: "..." in Package.swift (the package's own name).
-func swiftPackageName(file string) string {
-	b, ok := readSmallRegularFile(file)
+func swiftPackageName(dir string) string {
+	b, ok := readSmallRegularFile(dir, "Package.swift")
 	if !ok {
 		return ""
 	}
@@ -636,9 +760,9 @@ func swiftPackageName(file string) string {
 	return ""
 }
 
-func cmakeProjectName(file string) string {
-	b, err := os.ReadFile(file)
-	if err != nil {
+func cmakeProjectName(dir string) string {
+	b, ok := readSmallRegularFile(dir, "CMakeLists.txt")
+	if !ok {
 		return ""
 	}
 	m := cmakeProjectRe.FindSubmatch(b)
@@ -648,10 +772,9 @@ func cmakeProjectName(file string) string {
 	return string(m[1])
 }
 
-func fileExists(dir, name string) bool {
-	info, err := os.Stat(filepath.Join(dir, name))
-	return err == nil && !info.IsDir()
-}
+// fileExists reports whether name is a regular file inside dir; a symlink that leaves dir counts as
+// absent.
+func fileExists(dir, name string) bool { return projectIsFile(dir, name) }
 
 // isMajorVersionSegment reports whether s is a Go module major-version path
 // suffix such as "v2" or "v10" (not a regular name like "vault").
@@ -672,8 +795,8 @@ func hasRootMainGo(dir string) bool {
 	if !fileExists(dir, "main.go") {
 		return false
 	}
-	b, err := os.ReadFile(filepath.Join(dir, "main.go"))
-	if err != nil {
+	b, ok := readSmallRegularFile(dir, "main.go")
+	if !ok {
 		return false
 	}
 	s := string(b)
@@ -716,12 +839,8 @@ func hasRootMainGo(dir string) bool {
 
 // cmdDirs lists the subdirectories of dir/cmd.
 func cmdDirs(dir string) []string {
-	entries, err := os.ReadDir(filepath.Join(dir, "cmd"))
-	if err != nil {
-		return nil
-	}
 	var out []string
-	for _, e := range entries {
+	for _, e := range projectReadDir(dir, "cmd") {
 		if e.IsDir() {
 			out = append(out, e.Name())
 		}
@@ -729,17 +848,18 @@ func cmdDirs(dir string) []string {
 	return out
 }
 
-func readGoMod(file string) (module, goVersion string, err error) {
-	f, err := os.Open(file)
+// readGoMod reads dir/go.mod. A go.mod that is missing, not a regular file, or a symlink leaving
+// dir counts as absent (empty module, no error); a permission error is returned.
+func readGoMod(dir string) (module, goVersion string, err error) {
+	b, err := readProjectFile(dir, "go.mod")
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", "", nil
+		if errors.Is(err, fs.ErrPermission) {
+			return "", "", err
 		}
-		return "", "", err
+		return "", "", nil
 	}
-	defer func() { _ = f.Close() }() // read-only: nothing to flush
 
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
 		fields := strings.Fields(sc.Text())
 		if len(fields) < 2 {

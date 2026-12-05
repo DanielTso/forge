@@ -412,6 +412,27 @@ func TestAddGoUsesGoModAndCmdName(t *testing.T) {
 	}
 }
 
+func TestAddCSharpUsesDetectedDotnetWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"App.sln", "App.csproj"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("<Project Sdk=\"Microsoft.NET.Sdk\" />"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	if out, err := run(t, "add", "ci", "makefile"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	ci, _ := os.ReadFile(filepath.Join(dir, ".github", "workflows", "ci.yml"))
+	if !strings.Contains(string(ci), "- run: dotnet format App.sln --verify-no-changes\n") {
+		t.Errorf("ci.yml should format the detected solution:\n%s", ci)
+	}
+	mk, _ := os.ReadFile(filepath.Join(dir, "Makefile"))
+	if !strings.Contains(string(mk), "\n\tdotnet format App.sln\n") {
+		t.Errorf("Makefile should format the detected solution:\n%s", mk)
+	}
+}
+
 func TestAddRefusesOverwriteWithoutForce(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)

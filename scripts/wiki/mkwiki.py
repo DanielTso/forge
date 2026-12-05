@@ -67,7 +67,33 @@ brew install --cask DanielTso/forge/forge
 
 Update later with `brew upgrade --cask DanielTso/forge/forge`.
 
-## Option 3: download a ready-made binary (no Go needed)
+## Option 3: Scoop (Windows)
+
+```powershell
+scoop bucket add forge https://github.com/DanielTso/forge
+scoop install forge/forge
+```
+
+Update later with `scoop update forge`.
+
+## Option 4: Linux package (.deb, .rpm, .apk)
+
+Each release has packages for amd64 and arm64 (swap `amd64` for `arm64` on ARM). They put `forge` in `/usr/bin` and install bash, zsh and fish completions, so you can skip the shell-completion step below.
+
+```sh
+U=https://github.com/DanielTso/forge/releases/latest/download
+F=forge_linux_amd64.deb    # or .rpm / .apk; use arm64 instead of amd64 on ARM
+# Each step runs only if the one before it worked, so nothing is installed unless the checksum matches.
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
+  grep " $F\\$" checksums.txt | sha256sum -c - &&
+  sudo dpkg -i "$F"
+# Fedora, RHEL, openSUSE: end with  sudo rpm -Uvh --nosignature "$F"   (the packages are unsigned)
+# Alpine, as root:        end with  apk add --allow-untrusted "$F"     (no curl? download with  wget -O "$F" "$U/$F" && wget -O checksums.txt "$U/checksums.txt")
+```
+
+To update, run the same commands again: `curl -O` replaces the old download, and `dpkg -i`, `rpm -U` and `apk add` upgrade in place.
+
+## Option 5: download a ready-made binary (no Go needed)
 
 1. Open the [latest release](https://github.com/DanielTso/forge/releases/latest).
 2. Download the file for your system:
@@ -87,7 +113,7 @@ To check the download wasn't corrupted, compare it against `checksums.txt` from 
 sha256sum -c --ignore-missing checksums.txt
 ```
 
-## Option 4: Docker (no local install needed)
+## Option 6: Docker (no local install needed)
 
 Run the multi-arch container image (`ghcr.io/danieltso/forge`, Alpine + `git`, non-root `65534:65534`) directly against your current folder:
 
@@ -634,7 +660,7 @@ Builds from `go install` include the version but not the commit. Release downloa
 Yes: `forge doctor` audits what's missing or outdated, `forge init` fills the current folder (never overwriting), and `forge add` (or `forge add -i`) adds single pieces.
 
 ### Can I run forge without installing Go or Homebrew?
-Yes: use the official Docker image (`docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge ...`) or download a prebuilt binary from [Releases](https://github.com/DanielTso/forge/releases/latest).
+Yes: use Scoop on Windows, a `.deb`/`.rpm`/`.apk` package on Linux (see [Installation](Installation)), the official Docker image (`docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge ...`) or download a prebuilt binary from [Releases](https://github.com/DanielTso/forge/releases/latest).
 
 ### Does forge need internet?
 No. The generated projects' tools (npm, pip, cargo, Docker) may download dependencies when you use them.
@@ -716,7 +742,7 @@ git tag -a vX.Y.Z -m "forge vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-The **Release** workflow builds archives for Linux, macOS and Windows (amd64 and arm64), writes `checksums.txt`, and publishes the GitHub release. `go install github.com/DanielTso/forge@vX.Y.Z` works as soon as the tag is pushed.
+The **Release** workflow builds archives for Linux, macOS and Windows (amd64 and arm64) and `.deb`/`.rpm`/`.apk` packages for Linux, writes `checksums.txt`, publishes the GitHub release and the multi-arch Docker image, and commits the Homebrew cask (`Casks/forge.rb`) and Scoop manifest (`bucket/forge.json`) to `main` (so `git pull` before more work). `go install github.com/DanielTso/forge@vX.Y.Z` works as soon as the tag is pushed.
 
 ## Checking a release
 
@@ -728,7 +754,7 @@ sha256sum -c --ignore-missing checksums.txt
 
 ## Dry run
 
-`make snapshot` builds the full set of archives locally into `dist/` without publishing anything.
+`make snapshot` builds the full set of archives and packages locally into `dist/` without publishing anything.
 
 ## Versioning
 
