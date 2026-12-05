@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+require_relative "<% .Snake %>/version"
+
+# Greeting helpers for the <% .Name %> command.
+module <% .Pascal %>
+  # Returns a greeting for +name+, or for the world when it is nil or empty.
+  def self.greet(name = nil)
+    name.nil? || name.empty? ? "Hello, world!" : "Hello, #{name}!"
+  end
+end

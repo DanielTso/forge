@@ -1,0 +1,13 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `lib/<% .Snake %>.rb` | Library code (module `<% .Pascal %>`) |
+| `lib/<% .Snake %>/version.rb` | Gem version |
+| `exe/<% .Name %>` | Command-line entry point |
+| `test/` | Minitest suite (`bundle exec rake test`) |
+| `<% .Snake %>.gemspec`, `Gemfile`, `Rakefile` | Gem metadata, dependencies and tasks |
+| `.rubocop.yml` | RuboCop configuration |
+| `Makefile` | Common tasks (`make help`) |
