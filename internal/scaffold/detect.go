@@ -268,7 +268,7 @@ func nextjsApp(dir string) bool {
 }
 
 // scanTOMLLine removes the comment from one line of TOML, tracking strings of every kind: basic ("),
-// literal ('), and multi-line (""" and ”'), which may start or end on other lines. ml is the delimiter
+// literal ('), and multi-line (three double or three single quotes), which may start or end on other lines. ml is the delimiter
 // of a multi-line string open before this line. It returns the line's code, in which each multi-line
 // string's contents (also a part on this line) are replaced by "", and the delimiter still open after it.
 func scanTOMLLine(line, ml string) (code, open string) {
