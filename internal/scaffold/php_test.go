@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -158,7 +159,8 @@ func TestPHPRoundTripDetect(t *testing.T) {
 	if d.Type != "php" || d.Name != "my-tool" {
 		t.Errorf("Detect = %+v, want php my-tool", d)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, "bin", "my-tool")); err != nil || fi.Mode()&0o111 == 0 {
+	// Windows has no executable bit.
+	if fi, err := os.Stat(filepath.Join(dir, "bin", "my-tool")); err != nil || (runtime.GOOS != "windows" && fi.Mode()&0o111 == 0) {
 		t.Errorf("bin/my-tool not written executable: %v", err)
 	}
 }
