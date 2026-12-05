@@ -193,3 +193,124 @@ func TestCSharpTargetFrameworkPrefersNamedProject(t *testing.T) {
 		t.Errorf("csharpTargetFramework without a name = %q", got)
 	}
 }
+
+// writeCSharpFiles creates minimal project files under dir, with parent directories.
+func writeCSharpFiles(t *testing.T, dir string, rels ...string) {
+	t.Helper()
+	for _, rel := range rels {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("<Project Sdk=\"Microsoft.NET.Sdk\" />"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// dotnet format takes its workspace from the current folder and fails when that holds several
+// solution or project files (a .sln beside a .csproj counts as two), or none. Detection must name
+// the workspace in exactly those cases.
+func TestCSharpDotnetWorkspace(t *testing.T) {
+	tests := []struct {
+		name  string
+		files []string
+		want  string
+	}{
+		{"forge layout (one root slnx)", []string{"MyApp.slnx", "src/MyApp/MyApp.csproj", "tests/MyApp.Tests/MyApp.Tests.csproj"}, ""},
+		{"one root sln", []string{"MyApp.sln", "src/MyApp/MyApp.csproj"}, ""},
+		{"one root csproj", []string{"MyApp.csproj"}, ""},
+		{"no root file, forge-style src project", []string{"src/MyApp/MyApp.csproj"}, "src/MyApp/MyApp.csproj"},
+		{"no root file, two src projects: sorted first", []string{"src/Zed/Zed.csproj", "src/Alpha/Alpha.csproj"}, "src/Alpha/Alpha.csproj"},
+		{"sln beside csproj", []string{"App.sln", "App.csproj"}, "App.sln"},
+		{"slnx beats sln beats csproj", []string{"B.sln", "A.csproj", "C.slnx"}, "C.slnx"},
+		{"two sln: sorted first", []string{"B.sln", "A.sln"}, "A.sln"},
+		{"two csproj: sorted first", []string{"B.csproj", "A.csproj"}, "A.csproj"},
+		{"space in name", []string{"src/App/a b.csproj"}, ""},
+		{"space in a chosen root file", []string{"a b.sln", "x.csproj"}, ""},
+		{"shell metacharacter in name", []string{"src/App/a;b.csproj"}, ""},
+		{"leading dash in name", []string{"-x.sln", "-y.sln"}, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeCSharpFiles(t, dir, tc.files...)
+			det, err := Detect(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if det.Type != "csharp" {
+				t.Fatalf("Detect = %+v, want csharp", det)
+			}
+			if det.DotnetWorkspace != tc.want {
+				t.Errorf("DotnetWorkspace = %q, want %q", det.DotnetWorkspace, tc.want)
+			}
+		})
+	}
+}
+
+// renderCSharp renders a whole project (component "") or one component, keyed by path.
+func renderCSharp(t *testing.T, o Options, component string) map[string]string {
+	t.Helper()
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	var files []File
+	var err error
+	if component == "" {
+		files, err = Render(o)
+	} else {
+		var c Component
+		if c, err = LookupComponent(component); err == nil {
+			files, err = RenderComponent(o, c)
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := map[string]string{}
+	for _, f := range files {
+		m[f.Path] = string(f.Content)
+	}
+	return m
+}
+
+func TestCSharpDotnetWorkspaceInTemplates(t *testing.T) {
+	// forge's own layout: bare commands, exactly as before.
+	m := renderCSharp(t, Options{Name: "sample", Type: "csharp"}, "")
+	for _, p := range []string{".github/workflows/ci.yml", "Makefile"} {
+		if !strings.Contains(m[p], "dotnet format --verify-no-changes") {
+			t.Errorf("%s should keep the bare `dotnet format --verify-no-changes`:\n%s", p, m[p])
+		}
+	}
+	if !strings.Contains(m["Makefile"], "\n\tdotnet format\n") {
+		t.Errorf("Makefile fmt target should be a bare `dotnet format`:\n%s", m["Makefile"])
+	}
+
+	// A detected workspace reaches the CI step and both Makefile lines.
+	const ws = "src/App/App.csproj"
+	ci := renderCSharp(t, Options{Name: "App", Type: "csharp", DotnetWorkspace: ws}, "ci")
+	if !strings.Contains(ci[".github/workflows/ci.yml"], "- run: dotnet format "+ws+" --verify-no-changes\n") {
+		t.Errorf("ci.yml should pass %s to dotnet format:\n%s", ws, ci[".github/workflows/ci.yml"])
+	}
+	mk := renderCSharp(t, Options{Name: "App", Type: "csharp", DotnetWorkspace: ws}, "makefile")["Makefile"]
+	for _, want := range []string{"\n\tdotnet format " + ws + "\n", "\n\tdotnet format " + ws + " --verify-no-changes\n"} {
+		if !strings.Contains(mk, want) {
+			t.Errorf("Makefile missing %q:\n%s", want, mk)
+		}
+	}
+}
+
+// The detected workspace flows from an existing project into what `forge add ci` writes.
+func TestCSharpDetectedWorkspaceReachesCI(t *testing.T) {
+	dir := t.TempDir()
+	writeCSharpFiles(t, dir, "App.sln", "App.csproj")
+	det, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := renderCSharp(t, Options{Name: det.Name, Type: det.Type, DotnetWorkspace: det.DotnetWorkspace}, "ci")
+	if !strings.Contains(m[".github/workflows/ci.yml"], "dotnet format App.sln --verify-no-changes") {
+		t.Errorf("ci.yml:\n%s", m[".github/workflows/ci.yml"])
+	}
+}

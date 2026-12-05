@@ -440,15 +440,16 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 	}
 
 	opts := scaffold.Options{
-		Type:          firstNonEmpty(args.Type, det.Type),
-		Name:          firstNonEmpty(args.Name, det.Name, filepath.Base(absDir)),
-		Module:        firstNonEmpty(args.Module, det.Module),
-		GoVersion:     det.GoVersion,
-		DotnetVersion: det.DotnetVersion,
-		RubyVersion:   det.RubyVersion,
-		JavaVersion:   det.JavaVersion,
-		Author:        args.Author,
-		License:       args.License,
+		Type:            firstNonEmpty(args.Type, det.Type),
+		Name:            firstNonEmpty(args.Name, det.Name, filepath.Base(absDir)),
+		Module:          firstNonEmpty(args.Module, det.Module),
+		GoVersion:       det.GoVersion,
+		DotnetVersion:   det.DotnetVersion,
+		DotnetWorkspace: det.DotnetWorkspace,
+		RubyVersion:     det.RubyVersion,
+		JavaVersion:     det.JavaVersion,
+		Author:          args.Author,
+		License:         args.License,
 	}
 	if err := opts.Normalize(); err != nil {
 		return nil, err

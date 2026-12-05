@@ -23,6 +23,10 @@ type Detected struct {
 	GoVersion string // from go.mod, if any
 	// DotnetVersion is the .NET major.minor from a C# project's <TargetFramework>, e.g. "9.0".
 	DotnetVersion string
+	// DotnetWorkspace is the solution or project `dotnet format` needs as its workspace argument
+	// (slash-relative, e.g. "App.sln" or "src/App/App.csproj"), or "" when a bare `dotnet format`
+	// finds the project on its own.
+	DotnetWorkspace string
 	// RubyVersion is the Ruby major.minor from .ruby-version or the Gemfile's ruby directive.
 	RubyVersion string
 	// JavaVersion is the JDK from a Kotlin build's jvmToolchain(N) or JavaLanguageVersion.of(N).
@@ -111,6 +115,7 @@ func Detect(dir string) (Detected, error) {
 			d.Type = "csharp"
 			d.Name = name
 			d.DotnetVersion = csharpTargetFramework(dir, name)
+			d.DotnetWorkspace = csharpWorkspace(dir, name)
 		}
 		return ok
 	}():
@@ -364,6 +369,56 @@ func detectCSharp(dir string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// safeWorkspaceRe limits a workspace path to characters that are safe in a generated `run:` line
+// and Makefile recipe: no spaces, quotes, shell metacharacters or `$`.
+var safeWorkspaceRe = regexp.MustCompile(`^[A-Za-z0-9._/-]+$`)
+
+// csharpWorkspace returns the workspace argument `dotnet format` needs, or "" when a bare
+// `dotnet format` already works. dotnet format searches only the current folder, and it fails when
+// that holds more than one solution or project file (a .sln next to a .csproj counts as two) as
+// well as when it holds none. So:
+//   - exactly one root *.slnx, *.sln or *.csproj: "" (forge's own layout is this case);
+//   - several: the first of the .slnx files, then the .sln files, then the .csproj files;
+//   - none: src/<name>/<name>.csproj, else the first src/*/*.csproj.
+//
+// A path that is not made of [A-Za-z0-9._/-] (or starts with "-") is dropped, so a hostile file
+// name can never reach a generated command line.
+func csharpWorkspace(dir, name string) string {
+	var root []string
+	for _, pat := range []string{"*.slnx", "*.sln", "*.csproj"} {
+		for _, m := range projectGlob(dir, pat) {
+			if projectIsFile(dir, m) {
+				root = append(root, m)
+			}
+		}
+	}
+	var ws string
+	switch {
+	case len(root) == 1:
+		return ""
+	case len(root) > 1:
+		ws = root[0] // already in slnx, sln, csproj priority order, each sorted
+	default:
+		if name != "" {
+			if p := "src/" + name + "/" + name + ".csproj"; projectIsFile(dir, p) {
+				ws = p
+			}
+		}
+		if ws == "" {
+			for _, m := range projectGlob(dir, "src/*/*.csproj") {
+				if projectIsFile(dir, m) {
+					ws = m
+					break
+				}
+			}
+		}
+	}
+	if !safeWorkspaceRe.MatchString(ws) || strings.HasPrefix(ws, "-") {
+		return ""
+	}
+	return ws
 }
 
 // targetFrameworkRe matches a single modern .NET target such as net9.0 or net10.0 (not

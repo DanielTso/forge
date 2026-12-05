@@ -18,9 +18,9 @@ test: ## Run tests
 
 .PHONY: fmt
 fmt: ## Format code
-	dotnet format
+	dotnet format<% if .DotnetWorkspace %> <% .DotnetWorkspace %><% end %>
 
 .PHONY: check
 check: ## Run checks
-	dotnet format --verify-no-changes
+	dotnet format<% if .DotnetWorkspace %> <% .DotnetWorkspace %><% end %> --verify-no-changes
 	dotnet test tests/<% .Pascal %>.Tests/<% .Pascal %>.Tests.csproj
