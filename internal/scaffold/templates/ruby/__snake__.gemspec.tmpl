@@ -1,0 +1,19 @@
+# frozen_string_literal: true
+
+require_relative "lib/<% .Snake %>/version"
+
+Gem::Specification.new do |spec|
+  spec.name = "<% .Snake %>"
+  spec.version = <% .Pascal %>::VERSION
+  spec.authors = ["<% .Author %>"]
+
+  spec.summary = "<% .Description %>"
+  spec.required_ruby_version = ">= 3.2"
+
+  spec.metadata["rubygems_mfa_required"] = "true"
+
+  spec.files = Dir["lib/**/*.rb", "exe/*", "README.md", "LICENSE*"]
+  spec.bindir = "exe"
+  spec.executables = ["<% .Name %>"]
+  spec.require_paths = ["lib"]
+end

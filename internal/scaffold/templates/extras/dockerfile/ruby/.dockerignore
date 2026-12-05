@@ -1,1 +1,6 @@
 .git
+.bundle/
+vendor/
+test/
+docs/
+*.md

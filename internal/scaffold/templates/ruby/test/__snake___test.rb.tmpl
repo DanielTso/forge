@@ -1,0 +1,21 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <% .Pascal %>Test < Minitest::Test
+  def test_greet_without_a_name
+    assert_equal "Hello, world!", <% .Pascal %>.greet
+  end
+
+  def test_greet_with_an_empty_name
+    assert_equal "Hello, world!", <% .Pascal %>.greet("")
+  end
+
+  def test_greet_with_a_name
+    assert_equal "Hello, Ada!", <% .Pascal %>.greet("Ada")
+  end
+
+  def test_version
+    refute_nil <% .Pascal %>::VERSION
+  end
+end
