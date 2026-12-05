@@ -299,8 +299,9 @@ func usesFastAPI(dir string) bool {
 			}
 			continue
 		}
+		code := stripTOMLComment(line) // a delimiter in a comment opens nothing
 		for _, delim := range []string{`"""`, "'''"} {
-			if strings.Count(line, delim)%2 == 1 {
+			if strings.Count(code, delim)%2 == 1 {
 				multiline = delim
 			}
 		}

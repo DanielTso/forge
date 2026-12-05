@@ -152,6 +152,7 @@ func TestWebTypesDetect(t *testing.T) {
 		{"group named fastapi is not a dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[dependency-groups]\nfastapi = [\"click\"]\ndev = [{ include-group = \"fastapi\" }]\n"}, "python"},
 		{"table inside a ''' string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndescription = '''\nExample:\n[tool.fastapi]\n'''\ndependencies = [\"requests\"]\n"}, "python"},
 		{"dependency inside a \"\"\" string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\nreadme = \"\"\"\n[project]\ndependencies = [\"fastapi\"]\n\"\"\"\ndependencies = [\"requests\"]\n"}, "python"},
+		{"delimiter in a comment", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n# Example delimiter: \"\"\"\ndependencies = [\"fastapi\"]\n"}, "fastapi"},
 		{"real table after a multi-line string", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndescription = \"\"\"\nAn API.\n\"\"\"\n\n[tool.fastapi]\nentrypoint = \"shop.main:app\"\n"}, "fastapi"},
 		{"nextjs config", map[string]string{"package.json": `{"name":"shop"}`, "tsconfig.json": "{}", "next.config.ts": ""}, "nextjs"},
 		{"nextjs dependency", map[string]string{"package.json": `{"name":"shop","dependencies":{"next":"16.5.0"}}`}, "nextjs"},
