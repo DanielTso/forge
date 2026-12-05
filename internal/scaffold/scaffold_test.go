@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -678,5 +679,66 @@ func TestCheckNewProjectNewLanguages(t *testing.T) {
 	c, _ := LookupComponent("dependabot")
 	if files, err := RenderComponent(o, c); err != nil || len(files) == 0 {
 		t.Errorf("RenderComponent(dependabot) for a reserved Ruby name = %d files, %v", len(files), err)
+	}
+}
+
+// TestManifestsEncodeFreeText: a description or author with quotes, backslashes or markup must stay
+// data in every manifest, never break it or inject into it.
+func TestManifestsEncodeFreeText(t *testing.T) {
+	const desc = "A \"quoted\" \\ tool #{x} <b> & \u00e9"
+	const author = `Ann "Ace" O'Brien\`
+	for _, typ := range []string{"node", "typescript", "bun", "php", "python", "rust", "gleam", "java", "ruby"} {
+		t.Run(typ, func(t *testing.T) {
+			o := newOpts(t, typ)
+			o.Description, o.Author = desc, author
+			files, err := Render(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := paths(files)
+			switch typ {
+			case "node", "typescript", "bun", "php":
+				name := map[string]string{"php": "composer.json"}[typ]
+				if name == "" {
+					name = "package.json"
+				}
+				var m map[string]any
+				if err := json.Unmarshal(got[name].Content, &m); err != nil {
+					t.Fatalf("%s is not valid JSON: %v\n%s", name, err, got[name].Content)
+				}
+				if m["description"] != desc {
+					t.Errorf("description = %q, want %q", m["description"], desc)
+				}
+				if a, ok := m["author"]; ok && a != author {
+					t.Errorf("author = %q, want %q", a, author)
+				}
+			case "python", "rust", "gleam":
+				name := map[string]string{"python": "pyproject.toml", "rust": "Cargo.toml", "gleam": "gleam.toml"}[typ]
+				want := `description = "A \"quoted\" \\ tool #{x} <b> & é"`
+				if !strings.Contains(string(got[name].Content), want+"\n") {
+					t.Errorf("%s lacks %s:\n%s", name, want, got[name].Content)
+				}
+			case "java":
+				var pom struct {
+					Description string `xml:"description"`
+				}
+				if err := xml.Unmarshal(got["pom.xml"].Content, &pom); err != nil {
+					t.Fatalf("pom.xml is not valid XML: %v", err)
+				}
+				if pom.Description != desc {
+					t.Errorf("pom description = %q, want %q", pom.Description, desc)
+				}
+			case "ruby":
+				gs := string(got["my_proj.gemspec"].Content)
+				for _, want := range []string{
+					`spec.summary = "A \"quoted\" \\ tool \#{x} <b> & é"`,
+					`spec.authors = ["Ann \"Ace\" O'Brien\\"]`,
+				} {
+					if !strings.Contains(gs, want+"\n") {
+						t.Errorf("gemspec lacks %s:\n%s", want, gs)
+					}
+				}
+			}
+		})
 	}
 }

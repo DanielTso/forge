@@ -14,8 +14,13 @@ TODO: describe the major components of <% .Name %> and how they interact.
 | `phpstan.dist.neon` | PHPStan configuration (level max) |
 | `docs/` | Documentation and ADRs |
 
-The vendor part of the namespace and package name comes from the module path
-(`-m github.com/<user>/<repo>`), or `app` if none was given. Rename them to your own in `composer.json`.
+The vendor part of the package name (`<% .PHPPackage %>`) and of the namespace (`<% .PHPNamespace %>`)
+comes from the module path (`-m github.com/<user>/<repo>`), or `app` if none was given.
+
+- To rename the **package**, change `"name"` in `composer.json`. Nothing else refers to it.
+- To rename the **namespace**, change the `namespace` and `use` lines in `src/`, `tests/` and
+  `bin/<% .Name %>`, both PSR-4 prefixes (`autoload` and `autoload-dev`) in `composer.json`, then
+  run `composer dump-autoload`.
 
 ## Decisions
 

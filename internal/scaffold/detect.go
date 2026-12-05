@@ -424,9 +424,11 @@ func readSmallRegularFile(path string) ([]byte, bool) {
 var (
 	rubyVersionFileRe = regexp.MustCompile(`^\s*(?:ruby-)?(\d+\.\d+)`)
 	gemfileRubyRe     = regexp.MustCompile(`(?m)^\s*ruby\s+["'](?:~>\s*|>=\s*)?(\d+\.\d+)`)
-	composerNameRe    = regexp.MustCompile(`"name"\s*:\s*"[^"/]+/([^"]+)"`)
+	composerPackageRe = regexp.MustCompile(`^[^/]+/(.+)$`)
 	kotlinPluginRe    = regexp.MustCompile(`kotlin\("jvm"\)|org\.jetbrains\.kotlin|libs\.plugins\.kotlin`)
 	gradleRootNameRe  = regexp.MustCompile(`rootProject\.name\s*=\s*["']([^"']+)["']`)
+	androidPluginRe   = regexp.MustCompile(`com\.android\.|kotlin\("android"\)|org\.jetbrains\.kotlin\.android|kotlin-android|libs\.plugins\.android`)
+	gradleCommentRe   = regexp.MustCompile(`(?s)/\*.*?\*/|//[^\n]*`)
 	javaToolchainRe   = regexp.MustCompile(`jvmToolchain\(\s*(\d+)\s*\)|JavaLanguageVersion\.of\(\s*(\d+)\s*\)`)
 	swiftNameRe       = regexp.MustCompile(`name:\s*"([^"]+)"`)
 )
@@ -489,10 +491,27 @@ func composerName(file string) string {
 	if !ok {
 		return ""
 	}
-	if m := composerNameRe.FindSubmatch(b); m != nil {
-		return validName(string(m[1]))
+	// Only the root "name": a nested one (e.g. under "repositories") is another package.
+	var manifest struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal(b, &manifest) != nil {
+		return ""
+	}
+	if m := composerPackageRe.FindStringSubmatch(manifest.Name); m != nil {
+		return validName(m[1])
 	}
 	return ""
+}
+
+// gradleScript reads a Gradle build file without its comments, so a commented-out plugin or
+// toolchain line is not taken for a real one.
+func gradleScript(file string) ([]byte, bool) {
+	b, ok := readSmallRegularFile(file)
+	if !ok {
+		return nil, false
+	}
+	return gradleCommentRe.ReplaceAll(b, nil), true
 }
 
 // gradleBuildFiles lists the build scripts a Kotlin Gradle project may keep at the root or in app/.
@@ -508,16 +527,24 @@ func gradleBuildFiles(dir string) []string {
 
 // kotlinGradle reports a Gradle build that applies the Kotlin plugin, or keeps Kotlin sources.
 func kotlinGradle(dir string) bool {
-	gradle := false
+	gradle, kotlin := false, false
 	for _, f := range gradleBuildFiles(dir) {
-		b, ok := readSmallRegularFile(f)
+		b, ok := gradleScript(f)
 		if !ok {
 			continue
 		}
 		gradle = true
-		if kotlinPluginRe.Match(b) {
-			return true
+		// Android apps build with the Android Gradle plugin, not the JVM application layout the
+		// kotlin templates (installDist, Dockerfile) expect: leave them generic.
+		if androidPluginRe.Match(b) {
+			return false
 		}
+		if kotlinPluginRe.Match(b) {
+			kotlin = true
+		}
+	}
+	if kotlin {
+		return true
 	}
 	if !gradle && !fileExists(dir, "settings.gradle.kts") && !fileExists(dir, "settings.gradle") {
 		return false
@@ -545,7 +572,7 @@ func gradleRootName(dir string) string {
 // javaToolchain reads the JDK version a Kotlin build targets.
 func javaToolchain(dir string) string {
 	for _, f := range gradleBuildFiles(dir) {
-		if b, ok := readSmallRegularFile(f); ok {
+		if b, ok := gradleScript(f); ok {
 			if m := javaToolchainRe.FindSubmatch(b); m != nil {
 				if len(m[1]) > 0 {
 					return string(m[1])

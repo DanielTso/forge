@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "<% .Name %>"
 version = "0.1.0"
-description = "<% .Description %>"
+description = <% quote .Description %>
 readme = "README.md"
 requires-python = ">=3.10"
 <% if ne .License "none" -%>
 license = "<% .License %>"
 <% end -%>
-authors = [{ name = "<% .Author %>" }]
+authors = [{ name = <% quote .Author %> }]
 dependencies = []
 
 [project.optional-dependencies]

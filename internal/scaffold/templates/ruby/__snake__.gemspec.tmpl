@@ -5,9 +5,9 @@ require_relative "lib/<% .Snake %>/version"
 Gem::Specification.new do |spec|
   spec.name = "<% .Snake %>"
   spec.version = <% .Pascal %>::VERSION
-  spec.authors = ["<% .Author %>"]
+  spec.authors = [<% rubystr .Author %>]
 
-  spec.summary = "<% .Description %>"
+  spec.summary = <% rubystr .Description %>
   spec.required_ruby_version = ">= 3.2"
 
   spec.metadata["rubygems_mfa_required"] = "true"

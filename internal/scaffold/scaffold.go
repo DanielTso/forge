@@ -5,6 +5,7 @@ import (
 	"bytes"
 	crand "crypto/rand"
 	"encoding/binary"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -514,9 +515,55 @@ func renderSet(set string, opts Options) ([]File, error) {
 	return files, nil
 }
 
+// templateFuncs encode free text (description, author) for the manifest that holds it, so quotes,
+// backslashes and control characters stay data instead of breaking (or injecting into) the file.
+var templateFuncs = template.FuncMap{
+	// quote is a double-quoted string literal valid in JSON and TOML (quotes included).
+	"quote": quoteString,
+	// rubystr is a double-quoted Ruby string literal that does not interpolate.
+	"rubystr": func(s string) string {
+		q := quoteString(s)
+		for _, c := range []string{"#{", "#$", "#@"} {
+			q = strings.ReplaceAll(q, c, `\`+c)
+		}
+		return q
+	},
+	// xml escapes text for an XML element.
+	"xml": func(s string) string {
+		var b strings.Builder
+		_ = xml.EscapeText(&b, []byte(s))
+		return b.String()
+	},
+}
+
+// quoteString returns s as a double-quoted literal using only the escapes JSON, TOML and Ruby share.
+func quoteString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r < 0x20 || r == 0x7f:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
 func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 	// Custom delimiters so templates can contain GitHub Actions' ${{ }} and Go braces untouched.
-	t, err := template.New(name).Delims("<%", "%>").Option("missingkey=error").Parse(string(src))
+	t, err := template.New(name).Delims("<%", "%>").Option("missingkey=error").Funcs(templateFuncs).Parse(string(src))
 	if err != nil {
 		return nil, fmt.Errorf("parsing template %s: %w", name, err)
 	}

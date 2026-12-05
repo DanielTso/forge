@@ -1,7 +1,7 @@
 {
   "name": "<% .NpmName %>",
   "version": "0.1.0",
-  "description": "<% .Description %>",
+  "description": <% quote .Description %>,
   "type": "module",
   "module": "src/index.ts",
   "bin": {
@@ -16,7 +16,7 @@
 <%- if ne .License "none" %>
   "license": "<% .License %>",
 <%- end %>
-  "author": "<% .Author %>",
+  "author": <% quote .Author %>,
   "packageManager": "bun@1.4.4",
   "devDependencies": {
     "@types/bun": "^1.4.4"

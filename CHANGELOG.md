@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated `.gitignore`, `.editorconfig`, Dependabot config (new `bundler`, `composer`, `gradle` and `swift` ecosystems), README and `AGENTS.md` (`forge add agents`) cover the new types.
 - The README, wiki generator and beginner guide list all 21 project types; `forge mcp` `list_types` reports them.
 
+### Fixed
+
+- A `--description` or `--author` with quotes, backslashes or markup no longer breaks the generated manifest. They are now encoded for each file format: `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml`, `gleam.toml`, `pom.xml` and the Ruby gemspec.
+
 ## [0.8.1] - 2026-12-04
 
 ### Changed

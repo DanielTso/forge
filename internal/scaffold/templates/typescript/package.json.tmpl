@@ -1,7 +1,7 @@
 {
   "name": "<% .NpmName %>",
   "version": "0.1.0",
-  "description": "<% .Description %>",
+  "description": <% quote .Description %>,
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -25,7 +25,7 @@
 <%- if ne .License "none" %>
   "license": "<% .License %>",
 <%- end %>
-  "author": "<% .Author %>",
+  "author": <% quote .Author %>,
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "@types/node": "^22.0.0",
