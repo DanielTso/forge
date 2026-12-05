@@ -110,12 +110,14 @@ func TestLanguageSpecificGitignore(t *testing.T) {
 		"python": ".venv/", "node": "node_modules/", "rust": "/target/", "go-cli": "/bin/",
 		"typescript": "node_modules/", "deno": "/bin/", "gleam": "erl_crash.dump", "zig": ".zig-cache/",
 		"java": "*.class", "bun": "node_modules/", "shell": "*.log", "elixir": "/_build/",
-		"csharp": "obj/", "cpp": "*.so",
+		"csharp": "obj/", "cpp": "*.so", "ruby": "/vendor/bundle/", "php": ".phpunit.cache/",
+		"kotlin": ".gradle/", "swift": ".build/",
 	}
 	// ...and these entries belong to one language only, so no other type may carry them.
 	exclusive := map[string]string{
 		"python": ".venv/", "rust": "/target/", "gleam": "*.beam", "zig": ".zig-cache/", "java": "*.class",
-		"elixir": "/_build/", "csharp": "obj/", "cpp": "*.so",
+		"elixir": "/_build/", "csharp": "obj/", "cpp": "*.so", "ruby": "/vendor/bundle/",
+		"php": ".phpunit.cache/", "kotlin": ".kotlin/", "swift": ".swiftpm/",
 	}
 	for typ, entry := range want {
 		files, _ := Render(newOpts(t, typ))
@@ -146,8 +148,9 @@ func TestDependabotMatchesLanguage(t *testing.T) {
 		"typescript": "npm", "deno": "", "gleam": "", "zig": "",
 		"java": "maven", "bun": "bun",
 		"shell": "", "elixir": "", "csharp": "nuget", "cpp": "",
+		"ruby": "bundler", "php": "composer", "kotlin": "gradle", "swift": "swift",
 	}
-	ecosystems := []string{"gomod", "pip", "npm", "cargo", "maven", "bun", "nuget"}
+	ecosystems := []string{"gomod", "pip", "npm", "cargo", "maven", "bun", "nuget", "bundler", "composer", "gradle", "swift"}
 	for typ, eco := range want {
 		files, err := Render(newOpts(t, typ))
 		if err != nil {
@@ -478,7 +481,7 @@ func TestEditorconfigLanguageIndent(t *testing.T) {
 		t.Fatalf(".editorconfig has indent_size = 4 without section header:\n%s", ec)
 	}
 	section := ec[headerStart : idx+len("indent_size = 4")]
-	for _, ext := range []string{"py", "rs", "java", "zig", "cs"} {
+	for _, ext := range []string{"py", "rs", "java", "zig", "cs", "kt", "kts", "php"} {
 		if !strings.Contains(section, ext) {
 			t.Errorf(".editorconfig 4-space rule missing %q:\n%s", ext, section)
 		}
@@ -601,4 +604,75 @@ func TestWriteForceRejectsSymlinks(t *testing.T) {
 			t.Errorf("Write wrote %d entries before failing pre-validation, want only the symlink", len(entries))
 		}
 	})
+}
+
+func TestPHPNames(t *testing.T) {
+	tests := []struct {
+		name, module, pkg, ns, nsJSON string
+	}{
+		{"my-tool", "", "app/my-tool", `App\MyTool`, `App\\MyTool`},
+		{"My.Cool_App", "github.com/Me-Too/x", "me-too/my-cool-app", `MeToo\MyCoolApp`, `MeToo\\MyCoolApp`},
+		{"x", "github.com/1user/x", "1user/x", `V1user\X`, `V1user\\X`},
+	}
+	composerName := regexp.MustCompile(`^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$`)
+	for _, tc := range tests {
+		o := Options{Name: tc.name, Type: "php", Module: tc.module}
+		if err := o.Normalize(); err != nil {
+			t.Fatal(err)
+		}
+		if got := o.PHPPackage(); got != tc.pkg || !composerName.MatchString(got) {
+			t.Errorf("PHPPackage(%q, %q) = %q, want %q (valid Composer name)", tc.name, tc.module, got, tc.pkg)
+		}
+		if got := o.PHPNamespace(); got != tc.ns {
+			t.Errorf("PHPNamespace(%q, %q) = %q, want %q", tc.name, tc.module, got, tc.ns)
+		}
+		if got := o.PHPNamespaceJSON(); got != tc.nsJSON {
+			t.Errorf("PHPNamespaceJSON(%q) = %q, want %q", tc.name, got, tc.nsJSON)
+		}
+	}
+}
+
+func TestCheckNewProjectNewLanguages(t *testing.T) {
+	refused := map[string][]string{
+		"ruby":   {"array", "kernel", "minitest", "rake", "gem"},
+		"kotlin": {"fun", "object", "when"},
+		"swift":  {"swift", "foundation", "testing"},
+	}
+	allowed := map[string][]string{
+		"ruby":   {"greeter", "my-tool"},
+		"kotlin": {"kotlin", "app", "main"},
+		"swift":  {"greeter", "my-tool"},
+		"php":    {"class", "list", "greeter"},
+	}
+	for typ, names := range refused {
+		for _, n := range names {
+			o := Options{Name: n, Type: typ}
+			if err := o.Normalize(); err != nil {
+				t.Fatalf("Normalize(%q, %s): %v", n, typ, err)
+			}
+			if o.CheckNewProject() == nil {
+				t.Errorf("CheckNewProject(%q, %s) succeeded; want an error", n, typ)
+			}
+		}
+	}
+	for typ, names := range allowed {
+		for _, n := range names {
+			o := Options{Name: n, Type: typ}
+			if err := o.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			if err := o.CheckNewProject(); err != nil {
+				t.Errorf("CheckNewProject(%q, %s) = %v; want nil", n, typ, err)
+			}
+		}
+	}
+	// Reserved names are refused only on create: components still render.
+	o := Options{Name: "array", Type: "ruby"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := LookupComponent("dependabot")
+	if files, err := RenderComponent(o, c); err != nil || len(files) == 0 {
+		t.Errorf("RenderComponent(dependabot) for a reserved Ruby name = %d files, %v", len(files), err)
+	}
 }

@@ -35,6 +35,8 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		Module        string `json:"module,omitempty"`
 		GoVersion     string `json:"goVersion,omitempty"`
 		DotnetVersion string `json:"dotnetVersion,omitempty"`
+		RubyVersion   string `json:"rubyVersion,omitempty"`
+		JavaVersion   string `json:"javaVersion,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -121,6 +123,8 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		Module:        det.Module,
 		GoVersion:     det.GoVersion,
 		DotnetVersion: det.DotnetVersion,
+		RubyVersion:   det.RubyVersion,
+		JavaVersion:   det.JavaVersion,
 		License:       "MIT",
 	}
 	opts := base

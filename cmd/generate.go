@@ -32,7 +32,7 @@ type generateFlags struct {
 func (g *generateFlags) register(cmd *cobra.Command) {
 	f := cmd.Flags()
 	f.StringVarP(&g.projectType, "type", "t", "go-cli", "project type ("+strings.Join(scaffold.TypeIDs(), ", ")+")")
-	f.StringVarP(&g.module, "module", "m", "", "Go module path (default: the project name)")
+	f.StringVarP(&g.module, "module", "m", "", "Go module path; for java/kotlin/php, github.com/<user>/<repo> sets the package or Composer vendor (default: the project name)")
 	f.StringVarP(&g.description, "description", "d", "", "one-line project description")
 	f.StringVarP(&g.author, "author", "a", "", "author / copyright holder (default: git user.name)")
 	f.StringVarP(&g.license, "license", "l", "MIT", "license ("+strings.Join(scaffold.Licenses(), ", ")+", none)")

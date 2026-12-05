@@ -153,10 +153,13 @@ func promptProject(cmd *cobra.Command, g *generateFlags, name string) (string, e
 	if err != nil {
 		return "", err
 	}
-	if (pt.Lang == "go" || pt.Lang == "java") && !changed("module") {
+	if (pt.Lang == "go" || pt.Lang == "java" || pt.Lang == "kotlin" || pt.Lang == "php") && !changed("module") {
 		label := "Go module path"
-		if pt.Lang == "java" {
-			label = "Java module path (e.g. github.com/you/" + name + ")"
+		switch pt.Lang {
+		case "java", "kotlin":
+			label = "Repository path for the package name (e.g. github.com/you/" + name + ")"
+		case "php":
+			label = "Repository path for the Composer vendor (e.g. github.com/you/" + name + ")"
 		}
 		def := g.module
 		if def == "" {

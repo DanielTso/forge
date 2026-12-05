@@ -21,6 +21,10 @@ type Detected struct {
 	GoVersion string // from go.mod, if any
 	// DotnetVersion is the .NET major.minor from a C# project's <TargetFramework>, e.g. "9.0".
 	DotnetVersion string
+	// RubyVersion is the Ruby major.minor from .ruby-version or the Gemfile's ruby directive.
+	RubyVersion string
+	// JavaVersion is the JDK from a Kotlin build's jvmToolchain(N) or JavaLanguageVersion.of(N).
+	JavaVersion string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -52,6 +56,16 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "pyproject.toml"):
 		d.Type = "python"
 		d.Name = tomlName(filepath.Join(dir, "pyproject.toml"), "project")
+	// A gemspec, or a Gemfile with a Rakefile or config.ru, is a Ruby project even next to a
+	// package.json (Rails apps ship one). A Gemfile alone is checked much later: React Native and
+	// fastlane repos carry a root Gemfile too.
+	case rubyStrong(dir):
+		d.Type = "ruby"
+		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
+	// composer.json beats package.json: a Laravel app with frontend tooling is a PHP project.
+	case fileExists(dir, "composer.json"):
+		d.Type = "php"
+		d.Name = composerName(filepath.Join(dir, "composer.json"))
 	case fileExists(dir, "deno.json") || fileExists(dir, "deno.jsonc"):
 		d.Type = "deno"
 		for _, f := range []string{"deno.json", "deno.jsonc"} {
@@ -67,6 +81,10 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "pom.xml"):
 		d.Type = "java"
 		d.Name = pomArtifactID(filepath.Join(dir, "pom.xml"))
+	// Gradle builds that apply Kotlin; Gradle without Kotlin stays generic (the java type is Maven).
+	case kotlinGradle(dir):
+		d.Type = "kotlin"
+		d.Name, d.JavaVersion = gradleRootName(dir), javaToolchain(dir)
 	case fileExists(dir, "gleam.toml"):
 		d.Type = "gleam"
 		d.Name = tomlName(filepath.Join(dir, "gleam.toml"), "")
@@ -94,6 +112,12 @@ func Detect(dir string) (Detected, error) {
 		}
 		return ok
 	}():
+	case fileExists(dir, "Package.swift"):
+		d.Type = "swift"
+		d.Name = swiftPackageName(filepath.Join(dir, "Package.swift"))
+	case fileExists(dir, "Gemfile"):
+		d.Type = "ruby"
+		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
 		d.Name = cmakeProjectName(filepath.Join(dir, "CMakeLists.txt"))
@@ -395,6 +419,154 @@ func readSmallRegularFile(path string) ([]byte, bool) {
 	}
 	b, err := os.ReadFile(path)
 	return b, err == nil
+}
+
+var (
+	rubyVersionFileRe = regexp.MustCompile(`^\s*(?:ruby-)?(\d+\.\d+)`)
+	gemfileRubyRe     = regexp.MustCompile(`(?m)^\s*ruby\s+["'](?:~>\s*|>=\s*)?(\d+\.\d+)`)
+	composerNameRe    = regexp.MustCompile(`"name"\s*:\s*"[^"/]+/([^"]+)"`)
+	kotlinPluginRe    = regexp.MustCompile(`kotlin\("jvm"\)|org\.jetbrains\.kotlin|libs\.plugins\.kotlin`)
+	gradleRootNameRe  = regexp.MustCompile(`rootProject\.name\s*=\s*["']([^"']+)["']`)
+	javaToolchainRe   = regexp.MustCompile(`jvmToolchain\(\s*(\d+)\s*\)|JavaLanguageVersion\.of\(\s*(\d+)\s*\)`)
+	swiftNameRe       = regexp.MustCompile(`name:\s*"([^"]+)"`)
+)
+
+// validName returns s if it is a valid forge project name, else "".
+func validName(s string) string {
+	if ValidateName(s) == nil {
+		return s
+	}
+	return ""
+}
+
+// rubyStrong reports a root *.gemspec, or a Gemfile next to a Rakefile or config.ru.
+func rubyStrong(dir string) bool {
+	if matches, _ := filepath.Glob(filepath.Join(dir, "*.gemspec")); len(matches) > 0 {
+		return true
+	}
+	return fileExists(dir, "Gemfile") && (fileExists(dir, "Rakefile") || fileExists(dir, "config.ru"))
+}
+
+// rubyName is the single executable in exe/ (the gem's command), else the gemspec's stem.
+func rubyName(dir string) string {
+	if entries, err := os.ReadDir(filepath.Join(dir, "exe")); err == nil {
+		var names []string
+		for _, e := range entries {
+			if e.Type().IsRegular() {
+				names = append(names, e.Name())
+			}
+		}
+		if len(names) == 1 {
+			if n := validName(names[0]); n != "" {
+				return n
+			}
+		}
+	}
+	if matches, _ := filepath.Glob(filepath.Join(dir, "*.gemspec")); len(matches) == 1 {
+		return validName(strings.TrimSuffix(filepath.Base(matches[0]), ".gemspec"))
+	}
+	return ""
+}
+
+// rubyVersion reads the Ruby major.minor from .ruby-version, else the Gemfile's ruby directive.
+func rubyVersion(dir string) string {
+	if b, ok := readSmallRegularFile(filepath.Join(dir, ".ruby-version")); ok {
+		if m := rubyVersionFileRe.FindSubmatch(b); m != nil {
+			return string(m[1])
+		}
+	}
+	if b, ok := readSmallRegularFile(filepath.Join(dir, "Gemfile")); ok {
+		if m := gemfileRubyRe.FindSubmatch(b); m != nil {
+			return string(m[1])
+		}
+	}
+	return ""
+}
+
+// composerName is the package part of composer.json's "vendor/package" name.
+func composerName(file string) string {
+	b, ok := readSmallRegularFile(file)
+	if !ok {
+		return ""
+	}
+	if m := composerNameRe.FindSubmatch(b); m != nil {
+		return validName(string(m[1]))
+	}
+	return ""
+}
+
+// gradleBuildFiles lists the build scripts a Kotlin Gradle project may keep at the root or in app/.
+func gradleBuildFiles(dir string) []string {
+	var out []string
+	for _, sub := range []string{"", "app"} {
+		for _, f := range []string{"build.gradle.kts", "build.gradle"} {
+			out = append(out, filepath.Join(dir, sub, f))
+		}
+	}
+	return out
+}
+
+// kotlinGradle reports a Gradle build that applies the Kotlin plugin, or keeps Kotlin sources.
+func kotlinGradle(dir string) bool {
+	gradle := false
+	for _, f := range gradleBuildFiles(dir) {
+		b, ok := readSmallRegularFile(f)
+		if !ok {
+			continue
+		}
+		gradle = true
+		if kotlinPluginRe.Match(b) {
+			return true
+		}
+	}
+	if !gradle && !fileExists(dir, "settings.gradle.kts") && !fileExists(dir, "settings.gradle") {
+		return false
+	}
+	for _, src := range []string{filepath.Join(dir, "src", "main", "kotlin"), filepath.Join(dir, "app", "src", "main", "kotlin")} {
+		if info, err := os.Stat(src); err == nil && info.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+// gradleRootName reads rootProject.name from settings.gradle(.kts).
+func gradleRootName(dir string) string {
+	for _, f := range []string{"settings.gradle.kts", "settings.gradle"} {
+		if b, ok := readSmallRegularFile(filepath.Join(dir, f)); ok {
+			if m := gradleRootNameRe.FindSubmatch(b); m != nil {
+				return validName(string(m[1]))
+			}
+		}
+	}
+	return ""
+}
+
+// javaToolchain reads the JDK version a Kotlin build targets.
+func javaToolchain(dir string) string {
+	for _, f := range gradleBuildFiles(dir) {
+		if b, ok := readSmallRegularFile(f); ok {
+			if m := javaToolchainRe.FindSubmatch(b); m != nil {
+				if len(m[1]) > 0 {
+					return string(m[1])
+				}
+				return string(m[2])
+			}
+		}
+	}
+	return ""
+}
+
+// swiftPackageName reads the first name: "..." in Package.swift (the package's own name).
+func swiftPackageName(file string) string {
+	b, ok := readSmallRegularFile(file)
+	if !ok {
+		return ""
+	}
+	if m := swiftNameRe.FindSubmatch(b); m != nil {
+		return validName(string(m[1]))
+	}
+	return ""
 }
 
 func cmakeProjectName(file string) string {

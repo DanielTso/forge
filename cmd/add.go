@@ -30,7 +30,8 @@ func newAddCmd() *cobra.Command {
 		Short: "Add standard pieces (CI, Dockerfile, ...) to an existing project",
 		Long: `Add individual components to the project in the current directory. The project
 type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
-bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig) unless --type
+bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.csproj,
+CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift) unless --type
 is given, so each component is tailored to the language.
 
 Existing files are never overwritten unless --force is passed; if any would be,
@@ -101,6 +102,8 @@ nothing is written. Run "forge add" with no arguments to list the components.`,
 				Module:        firstNonEmpty(module, det.Module),
 				GoVersion:     det.GoVersion,
 				DotnetVersion: det.DotnetVersion,
+				RubyVersion:   det.RubyVersion,
+				JavaVersion:   det.JavaVersion,
 				Author:        firstNonEmpty(author, gitConfig("user.name")),
 				License:       license,
 			}

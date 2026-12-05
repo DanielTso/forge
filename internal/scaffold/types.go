@@ -123,6 +123,30 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make test", "make run"},
 	},
 	{
+		ID: "ruby", Lang: "ruby",
+		Description: "Ruby gem with Bundler, Minitest and RuboCop",
+		Sets:        []string{"common", "ruby"},
+		NextSteps:   []string{"make install", "make test", "make run"},
+	},
+	{
+		ID: "php", Lang: "php",
+		Description: "PHP Composer package (PSR-4, PHPUnit, PHPStan)",
+		Sets:        []string{"common", "php"},
+		NextSteps:   []string{"make install", "make test", "make run"},
+	},
+	{
+		ID: "kotlin", Lang: "kotlin",
+		Description: "Kotlin/JVM app with Gradle Kotlin DSL, JUnit and ktlint",
+		Sets:        []string{"common", "kotlin"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
+		ID: "swift", Lang: "swift",
+		Description: "Swift package: executable + library, swift-testing, swift-format",
+		Sets:        []string{"common", "swift"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

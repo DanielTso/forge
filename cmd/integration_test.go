@@ -232,35 +232,84 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		}
 	})
 	t.Run("cpp", func(t *testing.T) {
-		for _, tool := range []string{"cmake", "ctest", "clang-format"} {
-			if _, err := exec.LookPath(tool); err != nil {
-				missingTool(t, tool+" not installed")
-			}
-		}
-		dir := gen(t, "cpp")
-		sh(t, dir, "clang-format", "--dry-run", "--Werror",
+		requireTools(t, "cmake", "ctest", "clang-format")
+		dir := genType(t, "cpp", "sample-app")
+		runIn(t, dir, "clang-format", "--dry-run", "--Werror",
 			"include/sample_app/greeter.hpp", "src/greeter.cpp", "src/main.cpp", "tests/greeter_test.cpp")
-		sh(t, dir, "cmake", "--preset", "default")
-		sh(t, dir, "cmake", "--build", "--preset", "default")
-		sh(t, dir, "ctest", "--preset", "default", "--output-on-failure")
+		runIn(t, dir, "cmake", "--preset", "default")
+		runIn(t, dir, "cmake", "--build", "--preset", "default")
+		runIn(t, dir, "ctest", "--preset", "default", "--output-on-failure")
 		makeCheck(t, dir)
 
 		// The tests must really check something: break the greeting and expect ctest to fail.
-		src := filepath.Join(dir, "src", "greeter.cpp")
-		b, err := os.ReadFile(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(src, []byte(strings.Replace(string(b), "Hello, ", "Howdy, ", 1)), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		sh(t, dir, "cmake", "--build", "--preset", "default")
-		c := exec.Command("ctest", "--preset", "default")
-		c.Dir = dir
-		if out, err := c.CombinedOutput(); err == nil {
-			t.Fatalf("ctest passed with a broken greeter; the generated tests check nothing:\n%s", out)
-		}
+		replaceInFile(t, filepath.Join(dir, "src", "greeter.cpp"), "Hello, ", "Howdy, ")
+		runIn(t, dir, "cmake", "--build", "--preset", "default")
+		mustFail(t, dir, "ctest", "--preset", "default")
 	})
+	// v0.9.0 languages: each lives in its own integration_<lang>_test.go.
+	t.Run("ruby", testRubyProject)
+	t.Run("php", testPHPProject)
+	t.Run("kotlin", testKotlinProject)
+	t.Run("swift", testSwiftProject)
+}
+
+// genType generates a project of type typ named name in a fresh temp dir and returns its path.
+func genType(t *testing.T, typ, name string, extra ...string) string {
+	t.Helper()
+	parent := t.TempDir()
+	args := append([]string{"new", name, "-t", typ, "-o", parent, "--no-git"}, extra...)
+	if out, err := run(t, args...); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return filepath.Join(parent, name)
+}
+
+// runIn runs a command in dir and fails the test with its output if it fails.
+func runIn(t *testing.T, dir, name string, args ...string) string {
+	t.Helper()
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s %v failed: %v\n%s", name, args, err, out)
+	}
+	return string(out)
+}
+
+// mustFail runs a command in dir and fails the test if it succeeds (used to prove a generated test
+// suite really checks something).
+func mustFail(t *testing.T, dir, name string, args ...string) {
+	t.Helper()
+	c := exec.Command(name, args...)
+	c.Dir = dir
+	if out, err := c.CombinedOutput(); err == nil {
+		t.Fatalf("%s %v passed but should have failed:\n%s", name, args, out)
+	}
+}
+
+// replaceInFile replaces the first from with to in path (fails the test if from is absent).
+func replaceInFile(t *testing.T, path, from, to string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), from) {
+		t.Fatalf("%s does not contain %q", path, from)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(b), from, to, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// requireTools skips (or, with FORGE_REQUIRE_TOOLCHAINS=1, fails) unless every tool is on PATH.
+func requireTools(t *testing.T, tools ...string) {
+	t.Helper()
+	for _, tool := range tools {
+		if _, err := exec.LookPath(tool); err != nil {
+			missingTool(t, tool+" not installed")
+		}
+	}
 }
 
 // makeCheck runs the generated project's `make check`, which must match what its CI runs.

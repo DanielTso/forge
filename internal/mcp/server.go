@@ -445,6 +445,8 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		Module:        firstNonEmpty(args.Module, det.Module),
 		GoVersion:     det.GoVersion,
 		DotnetVersion: det.DotnetVersion,
+		RubyVersion:   det.RubyVersion,
+		JavaVersion:   det.JavaVersion,
 		Author:        args.Author,
 		License:       args.License,
 	}
@@ -623,7 +625,7 @@ func toolDefinitions() []toolDefinition {
 					},
 					"module": map[string]any{
 						"type":        "string",
-						"description": "Optional Go module path (or github.com/<user>/<repo> for Java groupId).",
+						"description": "Optional Go module path (or github.com/<user>/<repo> for the Java/Kotlin package or the PHP Composer vendor).",
 					},
 					"description": map[string]any{
 						"type":        "string",

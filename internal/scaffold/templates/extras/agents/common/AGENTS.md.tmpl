@@ -30,6 +30,14 @@ Guidance for AI coding assistants (Cursor, Claude Code, Antigravity, Codex, Copi
 - **Project:** `<% .Pascal %>`
 <%- else if eq .Type "cpp" %>
 - **Target:** `<% .Name %>` (library `<% .Snake %>_lib`)
+<%- else if eq .Type "ruby" %>
+- **Gem:** `<% .Snake %>` (module `<% .Pascal %>`, command `<% .Name %>`)
+<%- else if eq .Type "php" %>
+- **Package:** `<% .PHPPackage %>` (namespace `<% .PHPNamespace %>`)
+<%- else if eq .Type "kotlin" %>
+- **Package:** `<% .JavaPackage %>`
+<%- else if eq .Type "swift" %>
+- **Package:** `<% .Name %>` (library `<% .Pascal %>`, executable `<% .Name %>`)
 <%- end %>
 
 ## Commands
@@ -177,6 +185,45 @@ make fmt    # clang-format -i include/<% .Snake %>/*.hpp src/*.cpp tests/*.cpp
 make check  # clang-format check and ctest
 make clean  # rm -rf build
 ```
+<%- else if eq .Type "ruby" %>
+
+```sh
+make install  # bundle install
+make run      # bundle exec exe/<% .Name %>
+make test     # bundle exec rake test
+make lint     # bundle exec rubocop
+make fmt      # bundle exec rubocop -a
+make check    # lint and test
+```
+<%- else if eq .Type "php" %>
+
+```sh
+make install  # composer install
+make run      # php bin/<% .Name %>
+make test     # vendor/bin/phpunit
+make lint     # composer validate --strict and vendor/bin/phpstan analyse
+make check    # lint and test
+```
+<%- else if eq .Type "kotlin" %>
+
+```sh
+make build  # gradle installDist
+make run    # gradle -q run
+make test   # gradle test
+make fmt    # gradle ktlintFormat
+make lint   # gradle ktlintCheck
+make check  # gradle check (ktlint and tests)
+```
+<%- else if eq .Type "swift" %>
+
+```sh
+make build  # swift build
+make run    # swift run <% .Name %>
+make test   # swift test
+make fmt    # swift format --in-place
+make lint   # swift format lint --strict
+make check  # lint and test
+```
 <%- else %>
 
 No build or test runner is configured yet for this language-agnostic (`<% .Type %>`) project. Document project-specific build, test, lint, and format commands here as tooling is added.
@@ -282,6 +329,30 @@ No build or test runner is configured yet for this language-agnostic (`<% .Type 
 - `src/main.cpp` — executable entry point (`src/greeter.cpp`, `include/<% .Snake %>/greeter.hpp` for library code)
 - `tests/greeter_test.cpp` — `CTest` test suite
 - `CMakeLists.txt`, `CMakePresets.json`, `.clang-format` — CMake build and formatting config
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "ruby" %>
+
+- `lib/<% .Snake %>.rb` — main module (`<% .Pascal %>`); `exe/<% .Name %>` — command-line entry point
+- `test/` — Minitest suite (`bundle exec rake test`)
+- `<% .Snake %>.gemspec`, `Gemfile`, `Rakefile`, `.rubocop.yml` — gem, dependencies, tasks and lint config
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "php" %>
+
+- `src/Greeter.php` — library code (`<% .PHPNamespace %>`); `bin/<% .Name %>` — command-line entry point
+- `tests/GreeterTest.php` — PHPUnit suite
+- `composer.json`, `phpunit.xml.dist`, `phpstan.dist.neon` — dependencies, autoloading, tests and static analysis
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "kotlin" %>
+
+- `src/main/kotlin/<% .JavaPath %>/App.kt` — entry point and library code
+- `src/test/kotlin/<% .JavaPath %>/AppTest.kt` — JUnit tests
+- `build.gradle.kts`, `settings.gradle.kts` — Gradle Kotlin DSL build (ktlint, application plugin)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "swift" %>
+
+- `Sources/<% .Pascal %>/Greeting.swift` — library target; `Sources/<% .Pascal %>CLI/main.swift` — executable
+- `Tests/<% .Pascal %>Tests/GreetingTests.swift` — swift-testing suite
+- `Package.swift`, `.swift-format` — SwiftPM manifest and formatter config
 - `docs/` — documentation and architecture decision records
 <%- else %>
 

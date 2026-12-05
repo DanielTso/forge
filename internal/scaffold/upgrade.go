@@ -248,7 +248,7 @@ func ImagePins() ([]ImagePin, error) {
 		if err != nil {
 			return err
 		}
-		text := strings.NewReplacer("<% .GoVersion %>", DefaultGoVersion(), "<% .DotnetVersion %>", DefaultDotnetVersion).Replace(string(b))
+		text := templateVersionVars().Replace(string(b))
 		for _, line := range strings.Split(text, "\n") {
 			m := dockerFromLineRe.FindStringSubmatch(line)
 			if m == nil {
@@ -329,6 +329,17 @@ func leadingIndent(line string) int {
 	return n
 }
 
+// templateVersionVars replaces the version variables templates use in pins (image tags, workflow
+// tool versions) with the versions a new project gets.
+func templateVersionVars() *strings.Replacer {
+	return strings.NewReplacer(
+		"<% .GoVersion %>", DefaultGoVersion(),
+		"<% .DotnetVersion %>", DefaultDotnetVersion,
+		"<% .RubyVersion %>", DefaultRubyVersion,
+		"<% .JavaVersion %>", DefaultJavaVersion,
+	)
+}
+
 // ToolPins returns the tool versions forge's templates set, keyed by action and `with:` key.
 func ToolPins() (map[string]map[string]string, error) {
 	pins := map[string]map[string]string{}
@@ -344,7 +355,7 @@ func ToolPins() (map[string]map[string]string, error) {
 		}
 		action := ""
 		stepIndent := -1
-		for _, line := range strings.Split(string(b), "\n") {
+		for _, line := range strings.Split(templateVersionVars().Replace(string(b)), "\n") {
 			trimmed := strings.TrimSpace(line)
 			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 				continue
