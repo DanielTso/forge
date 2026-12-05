@@ -128,11 +128,11 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
 		d.Name = cmakeProjectName(dir)
-	// Last but one: a *.tf file beside a language manifest is that project's infrastructure code.
-	case hasTofuFiles(dir):
-		d.Type = "opentofu"
 	case fileExists(dir, ".shellcheckrc"):
 		d.Type = "shell"
+	// Last: a *.tf file beside a manifest (or .shellcheckrc) is that project's infrastructure code.
+	case hasTofuFiles(dir):
+		d.Type = "opentofu"
 	}
 	return d, nil
 }

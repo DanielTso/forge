@@ -37,6 +37,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker:
+    # Only publish the image once the GitHub release itself succeeded.
+    needs: goreleaser
     runs-on: ubuntu-latest
     permissions:
       contents: read

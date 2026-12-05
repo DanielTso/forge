@@ -44,7 +44,7 @@ changelog:
 
 # Linux packages (.deb, .rpm, .apk). The file names carry no version, so
 # releases/latest/download/forge_linux_amd64.deb is a stable URL.
-# Signing: the release workflow writes the NFPM_GPG_KEY (deb, rpm) and NFPM_APK_KEY (apk) secrets to
+# Signing: unset key variables (e.g. `make snapshot`) give unsigned packages. The release workflow writes the NFPM_GPG_KEY (deb, rpm) and NFPM_APK_KEY (apk) secrets to
 # files; their public halves are keys/forge-packages.asc and keys/forge-packages.rsa.pub.
 nfpms:
   - id: packages
@@ -76,13 +76,13 @@ nfpms:
         dst: /usr/share/doc/forge/copyright
     deb:
       signature:
-        key_file: "{{ .Env.NFPM_GPG_KEY_FILE }}"
+        key_file: '{{ index .Env "NFPM_GPG_KEY_FILE" }}'
     rpm:
       signature:
-        key_file: "{{ .Env.NFPM_GPG_KEY_FILE }}"
+        key_file: '{{ index .Env "NFPM_GPG_KEY_FILE" }}'
     apk:
       signature:
-        key_file: "{{ .Env.NFPM_APK_KEY_FILE }}"
+        key_file: '{{ index .Env "NFPM_APK_KEY_FILE" }}'
         # The public key's file name under /etc/apk/keys/.
         key_name: forge-packages.rsa.pub
 

@@ -110,6 +110,7 @@ func TestOpenTofuDetect(t *testing.T) {
 		{".tofu file", map[string]string{"main.tofu": "locals {}\n"}, "opentofu"},
 		{"go.mod wins", map[string]string{"main.tf": "", "go.mod": "module example.com/x\n\ngo 1.27\n"}, "go-lib"},
 		{"package.json wins", map[string]string{"main.tf": "", "package.json": `{"name":"x"}`}, "node"},
+		{".shellcheckrc wins", map[string]string{"main.tf": "", ".shellcheckrc": ""}, "shell"},
 		{"tfvars alone is not a module", map[string]string{"prod.tfvars": ""}, "generic"},
 	}
 	for _, c := range cases {

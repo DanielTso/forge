@@ -352,8 +352,8 @@ forge looks at the folder to work out the language:
 | `build.gradle.kts` or `build.gradle` that applies the Kotlin plugin | `kotlin` (name read from `settings.gradle.kts`; `pom.xml` still wins and means `java`) |
 | `Package.swift` | `swift` (name read from the manifest) |
 | `Gemfile` alone | `ruby`, only when no other manifest matches (React Native and fastlane repos carry a root `Gemfile` too) |
-| a top-level `*.tf` or `*.tofu` file | `opentofu`, only when no language manifest matches (`*.tfvars` alone does not count) |
 | `.shellcheckrc` | `shell` |
+| a top-level `*.tf` or `*.tofu` file | `opentofu`, only when nothing above matches (`*.tfvars` alone does not count) |
 | none of these | `generic` |
 
 So `forge add ci` gives a Python project a workflow that runs ruff, mypy and pytest, and a Rust project one that runs rustfmt, clippy and cargo test. Override detection with `--type`, and the name with `--name`.

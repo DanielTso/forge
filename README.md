@@ -165,7 +165,7 @@ When creating a project, forge refuses names that would clash with the language 
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, a top-level `*.tf` / `*.tofu` file or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
+TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` beats `package.json` (Laravel and Rails apps ship one for frontend tooling), `pom.xml` still wins over Gradle, and a `Gemfile` alone counts as Ruby only when no other manifest matches.
 

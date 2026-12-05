@@ -31,7 +31,7 @@ func newAddCmd() *cobra.Command {
 		Long: `Add individual components to the project in the current directory. The project
 type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
 bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.csproj,
-CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.tf) unless --type
+CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.tf, *.tofu) unless --type
 is given, so each component is tailored to the language.
 
 Existing files are never overwritten unless --force is passed; if any would be,
