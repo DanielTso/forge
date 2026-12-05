@@ -59,6 +59,27 @@ brew tap DanielTso/forge https://github.com/DanielTso/forge
 brew install --cask DanielTso/forge/forge
 ```
 
+With Scoop (Windows):
+
+```powershell
+scoop bucket add forge https://github.com/DanielTso/forge
+scoop install forge/forge
+```
+
+As a Linux package (`.deb`, `.rpm` or `.apk`, for amd64 and arm64; swap `amd64` for `arm64` on ARM). Packages also
+install bash, zsh and fish completions:
+
+```sh
+# Debian, Ubuntu
+curl -fsSLO https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.deb
+sudo dpkg -i forge_linux_amd64.deb
+# Fedora, RHEL, openSUSE
+sudo rpm -i https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.rpm
+# Alpine (the package is unsigned, so apk needs --allow-untrusted)
+wget https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.apk
+sudo apk add --allow-untrusted forge_linux_amd64.apk
+```
+
 With Docker (no local Go or Homebrew install needed):
 
 ```sh
