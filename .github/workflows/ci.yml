@@ -99,7 +99,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format
       - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
