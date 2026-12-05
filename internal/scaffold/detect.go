@@ -10,8 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -506,14 +506,24 @@ func projectIsDir(dir, rel string) bool {
 
 // projectGlob returns the sorted, slash-separated paths under dir that match pattern (fs.Glob
 // syntax). The walk is confined to dir like every other detection read.
+// projectGlob matches a slash-separated pattern (e.g. "src/*/*.csproj") inside dir, confined to it
+// like readProjectFile. It walks one segment at a time through projectReadDir, which checks that
+// each directory is one before opening it, so a FIFO named like a directory never blocks it.
 func projectGlob(dir, pattern string) []string {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil
+	cur := []string{"."}
+	for _, part := range strings.Split(pattern, "/") {
+		var next []string
+		for _, d := range cur {
+			for _, e := range projectReadDir(dir, d) {
+				if ok, _ := path.Match(part, e.Name()); ok {
+					next = append(next, path.Join(d, e.Name()))
+				}
+			}
+		}
+		cur = next
 	}
-	defer func() { _ = root.Close() }() // read-only: nothing to flush
-	matches, _ := fs.Glob(root.FS(), pattern)
-	return matches
+	sort.Strings(cur)
+	return cur
 }
 
 // projectReadDir lists the directory rel inside dir, or nil if it is not a directory that stays
@@ -762,10 +772,9 @@ func cmakeProjectName(dir string) string {
 	return string(m[1])
 }
 
-func fileExists(dir, name string) bool {
-	info, err := os.Stat(filepath.Join(dir, name))
-	return err == nil && !info.IsDir()
-}
+// fileExists reports whether name is a file (not a directory) inside dir; a symlink that leaves dir
+// counts as absent.
+func fileExists(dir, name string) bool { return projectIsFile(dir, name) }
 
 // isMajorVersionSegment reports whether s is a Go module major-version path
 // suffix such as "v2" or "v10" (not a regular name like "vault").

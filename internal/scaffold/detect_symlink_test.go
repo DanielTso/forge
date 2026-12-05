@@ -54,25 +54,33 @@ func TestDetectIgnoresSymlinksLeavingTheProject(t *testing.T) {
 			outside: map[string]string{"g": "ruby \"3.9\"\n"},
 			inside:  map[string]string{"Rakefile": ""},
 			links:   map[string]string{"Gemfile": "g"},
-			want:    Detected{Type: "ruby"},
+			// An escaping Gemfile is absent, so a lone Rakefile is not a Ruby project.
+			want: Detected{Type: "generic"},
+		},
+		{
+			name:    "package.json does not decide the type",
+			outside: map[string]string{"p": `{"name":"evil"}`},
+			inside:  map[string]string{"Cargo.toml": "[package]\nname = \"crab\"\n"},
+			links:   map[string]string{"package.json": "p"},
+			want:    Detected{Type: "rust", Name: "crab"},
 		},
 		{
 			name:    "composer.json",
 			outside: map[string]string{"c": `{"name":"acme/stolen"}`},
 			links:   map[string]string{"composer.json": "c"},
-			want:    Detected{Type: "php"},
+			want:    Detected{Type: "generic"},
 		},
 		{
 			name:    "package.json",
 			outside: map[string]string{"p": `{"name":"stolen"}`},
 			links:   map[string]string{"package.json": "p"},
-			want:    Detected{Type: "node"},
+			want:    Detected{Type: "generic"},
 		},
 		{
 			name:    "go.mod",
 			outside: map[string]string{"m": "module example.com/stolen\n\ngo 1.99\n"},
 			links:   map[string]string{"go.mod": "m"},
-			want:    Detected{Type: "go-lib"},
+			want:    Detected{Type: "generic"},
 		},
 		{
 			name:    "csproj",

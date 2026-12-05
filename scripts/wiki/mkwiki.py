@@ -81,19 +81,16 @@ Update later with `scoop update forge`.
 Each release has packages for amd64 and arm64 (swap `amd64` for `arm64` on ARM). They put `forge` in `/usr/bin` and install bash, zsh and fish completions, so you can skip the shell-completion step below.
 
 ```sh
-# Debian, Ubuntu, WSL
-curl -fsSLO https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.deb
-sudo dpkg -i forge_linux_amd64.deb
-
-# Fedora, RHEL, openSUSE (the packages are unsigned, so rpm needs --nosignature)
-sudo rpm -i --nosignature https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.rpm
-
-# Alpine (unsigned too, so apk needs --allow-untrusted)
-wget https://github.com/DanielTso/forge/releases/latest/download/forge_linux_amd64.apk
-sudo apk add --allow-untrusted forge_linux_amd64.apk
+F=forge_linux_amd64.deb    # or .rpm / .apk; use arm64 instead of amd64 on ARM
+U=https://github.com/DanielTso/forge/releases/latest/download
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt"   # Alpine without curl: wget -O "$F" "$U/$F" (same for checksums.txt)
+sha256sum -c --ignore-missing checksums.txt             # must print "<file>: OK" before you install
+sudo dpkg -i "$F"                    # Debian, Ubuntu
+sudo rpm -Uvh --nosignature "$F"     # Fedora, RHEL, openSUSE (the packages are unsigned)
+apk add --allow-untrusted "$F"       # Alpine, as root (unsigned)
 ```
 
-To update, download the newer package and install it the same way (`rpm -U --nosignature` for rpm).
+To update, run the same commands again: `curl -O` replaces the old download, and `dpkg -i`, `rpm -U` and `apk add` upgrade in place.
 
 ## Option 5: download a ready-made binary (no Go needed)
 
