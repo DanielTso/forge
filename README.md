@@ -48,60 +48,114 @@ eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, J
 
 ## Install
 
+| You use | Install with |
+| --- | --- |
+| Debian, Ubuntu, Linux Mint, Pop!_OS | the [`.deb` package](#debian-ubuntu-and-derivatives) |
+| Fedora, RHEL, Rocky, AlmaLinux, openSUSE | the [`.rpm` package](#fedora-rhel-and-opensuse) |
+| Alpine | the [`.apk` package](#alpine) |
+| Any Linux, without root | the [prebuilt binary in `~/.local/bin`](#any-linux-without-root) |
+| macOS (or Linux with Homebrew) | [Homebrew](#macos-homebrew) |
+| Windows | [Scoop](#windows-scoop) |
+| Go 1.27+ | `go install github.com/DanielTso/forge@latest` |
+| Docker | the [container image](#docker) |
+
+The Linux packages exist for amd64 and arm64 (the commands below pick the right one), put `forge` in `/usr/bin`, and
+install bash, zsh and fish completions. Each recipe checks the download against the release's `checksums.txt`, and
+every step runs only if the one before it worked, so nothing is installed from a corrupted or tampered download.
+
+### Debian, Ubuntu and derivatives
+
 ```sh
-go install github.com/DanielTso/forge@latest
+U=https://github.com/DanielTso/forge/releases/latest/download
+F=forge_linux_$(dpkg --print-architecture).deb    # amd64 or arm64
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
+  grep " $F\$" checksums.txt | sha256sum -c - &&
+  sudo apt install -y "./$F"
 ```
 
-With Homebrew (macOS or Linux):
+### Fedora, RHEL and openSUSE
+
+The `.rpm` is signed; the first command trusts forge's signing key (once). The install only runs if `rpm -K` reports
+`signatures OK` (older rpm versions, as on RHEL 9, would otherwise also pass a package that has no signature).
+
+```sh
+U=https://github.com/DanielTso/forge/releases/latest/download
+F=forge_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').rpm
+sudo rpm --import https://raw.githubusercontent.com/DanielTso/forge/main/keys/forge-packages.asc
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
+  grep " $F\$" checksums.txt | sha256sum -c - &&
+  rpm -K "$F" | grep "signatures OK" && sudo rpm -Uvh "$F"
+```
+
+### Alpine
+
+Run as root. The `.apk` is signed; the first command trusts forge's signing key (once), so `apk` verifies it.
+
+```sh
+U=https://github.com/DanielTso/forge/releases/latest/download
+F=forge_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').apk
+wget -qO /etc/apk/keys/forge-packages.rsa.pub https://raw.githubusercontent.com/DanielTso/forge/main/keys/forge-packages.rsa.pub
+wget -qO "$F" "$U/$F" && wget -qO checksums.txt "$U/checksums.txt" &&
+  grep " $F\$" checksums.txt | sha256sum -c - &&
+  apk add "./$F"
+```
+
+See [keys/README.md](keys/README.md) for the key fingerprints.
+
+### Any Linux, without root
+
+Puts the prebuilt binary in `~/.local/bin` (no `sudo`, works on any distribution):
+
+```sh
+U=https://github.com/DanielTso/forge/releases/latest/download
+V=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/DanielTso/forge/releases/latest); V=${V##*/v}
+F=forge_${V}_linux_$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/').tar.gz
+curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
+  grep " $F\$" checksums.txt | sha256sum -c - &&
+  mkdir -p ~/.local/bin && tar -xzf "$F" -C ~/.local/bin forge &&
+  ~/.local/bin/forge --version
+```
+
+Then check that `command -v forge` prints the new `~/.local/bin/forge`. If it prints nothing (or an older copy
+elsewhere), put the folder first on your `PATH` by adding `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc`
+(bash) or `~/.zshrc` (zsh), and open a new terminal. The archive also holds
+`completions/` for bash, zsh and fish (see [Shell completion](#shell-completion)).
+
+### macOS: Homebrew
 
 ```sh
 brew tap DanielTso/forge https://github.com/DanielTso/forge
 brew install --cask DanielTso/forge/forge
 ```
 
-Use the full name `DanielTso/forge/forge`: Homebrew's own `forge` is an unrelated program.
+Use the full name `DanielTso/forge/forge`: Homebrew's own `forge` is an unrelated program. This also works with
+Homebrew on Linux.
 
-With Scoop (Windows):
+### Windows: Scoop
 
 ```powershell
 scoop bucket add forge https://github.com/DanielTso/forge
 scoop install forge/forge
 ```
 
-As a Linux package (`.deb`, `.rpm` or `.apk`, for amd64 and arm64; swap `amd64` for `arm64` on ARM). Packages also
-install bash, zsh and fish completions:
+Or download `forge_<version>_windows_amd64.zip` (or `arm64`) from the
+[latest release](https://github.com/DanielTso/forge/releases/latest), unzip it, and put `forge.exe` on your `PATH`.
+
+### Go
 
 ```sh
-U=https://github.com/DanielTso/forge/releases/latest/download
-F=forge_linux_amd64.deb    # or .rpm / .apk; use arm64 instead of amd64 on ARM
-# Each step runs only if the one before it worked, so nothing is installed unless the checksum matches.
-curl -fsSLO "$U/$F" && curl -fsSLO "$U/checksums.txt" &&
-  grep " $F\$" checksums.txt | sha256sum -c - &&
-  sudo dpkg -i "$F"
-# Fedora, RHEL, openSUSE: end with  sudo rpm -Uvh "$F"   after a one-time key import (below)
-# Alpine, as root:        end with  apk add "$F"         after a one-time key install (below)
-#                         (no curl? download with  wget -O "$F" "$U/$F" && wget -O checksums.txt "$U/checksums.txt")
+go install github.com/DanielTso/forge@latest
 ```
 
-The `.rpm` and `.apk` packages are signed (from v0.11.0). Trust the key once, then install as above:
+This puts `forge` in `~/go/bin` (Windows: `%USERPROFILE%\go\bin`); add that folder to your `PATH` if needed.
 
-```sh
-K=https://raw.githubusercontent.com/DanielTso/forge/main/keys
-sudo rpm --import "$K/forge-packages.asc"                                # Fedora, RHEL, openSUSE
-wget -O /etc/apk/keys/forge-packages.rsa.pub "$K/forge-packages.rsa.pub"   # Alpine, as root
-```
+### Docker
 
-See [keys/README.md](keys/README.md) for the fingerprints.
-
-With Docker (no local Go or Homebrew install needed):
+No local install needed; the current folder is mounted so the project lands in it:
 
 ```sh
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work" -w /work ghcr.io/danieltso/forge new my-app -t python
 ```
-
-No Go toolchain? Download a prebuilt binary for Linux, macOS or Windows (amd64 / arm64) from the
-[latest release](https://github.com/DanielTso/forge/releases/latest), unpack it, and put `forge` on your `PATH`.
-Each release includes `checksums.txt` for verification.
 
 ### Shell completion
 
