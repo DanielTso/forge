@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # cmake and clang-format are preinstalled on ubuntu-latest.
+      - run: clang-format --dry-run --Werror include/*/*.hpp src/*.cpp tests/*.cpp
       - run: cmake --preset default
       - run: cmake --build --preset default
       - run: ctest --preset default

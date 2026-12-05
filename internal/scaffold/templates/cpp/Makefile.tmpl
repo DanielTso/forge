@@ -20,8 +20,14 @@ test: build ## Build and run tests
 fmt: ## Format C++ source files
 	clang-format -i include/<% .Snake %>/*.hpp src/*.cpp tests/*.cpp
 
+.PHONY: lint
+lint: ## Check formatting (clang-format, warnings are errors)
+	clang-format --dry-run --Werror include/<% .Snake %>/*.hpp src/*.cpp tests/*.cpp
+
 .PHONY: check
-check: test ## Run checks and tests
+check: ## Check formatting and run tests
+	$(MAKE) lint
+	$(MAKE) test
 
 .PHONY: clean
 clean: ## Remove build artifacts
