@@ -1,0 +1,13 @@
+<% if eq (slice .JavaPackage 10 11) "_" %>@file:Suppress("ktlint:standard:package-name")
+
+<% end %>package <% .JavaPackage %>
+
+/** Returns a greeting for [name], or for the world if it is null or blank. */
+fun greet(name: String?): String {
+    val who = if (name.isNullOrBlank()) "world" else name
+    return "Hello, " + who + "!"
+}
+
+fun main(args: Array<String>) {
+    println(greet(args.firstOrNull()))
+}
