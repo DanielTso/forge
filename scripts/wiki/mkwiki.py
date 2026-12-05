@@ -296,7 +296,7 @@ forge looks at the folder to work out the language:
 | `package.json` | `node` (name read from `"name"`) |
 | `Cargo.toml` | `rust` (name read from `[package]`) |
 | `mix.exs` | `elixir` (app name read from `mix.exs`) |
-| `*.csproj` or `*.sln` | `csharp` |
+| `*.csproj`, `*.sln` or `*.slnx` | `csharp` |
 | `CMakeLists.txt` | `cpp` (name read from `project(...)`) |
 | `.shellcheckrc` | `shell` |
 | none of these | `generic` |

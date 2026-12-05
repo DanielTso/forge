@@ -130,7 +130,7 @@ Existing files are **never** overwritten unless `--force` is given; on any confl
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), `pyproject.toml`, `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln`, `CMakeLists.txt` or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
+TypeScript), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt` or `.shellcheckrc`, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 
 | Component | Adds |

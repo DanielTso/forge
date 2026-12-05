@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -173,6 +174,10 @@ func SnakeName(name string) string {
 	return out
 }
 
+// csharpReservedNames are C# project names (compared case-insensitively) that clash with a NuGet
+// package or framework assembly the generated project references, so the build cannot succeed.
+var csharpReservedNames = []string{"xunit", "system", "mscorlib", "netstandard"}
+
 // toPascal derives a PascalCase identifier from a project name by splitting on '-', '_', and '.'
 // and capitalizing the first ASCII letter of each non-empty segment (e.g. "my-app" -> "MyApp").
 func toPascal(name string) string {
@@ -259,6 +264,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.Pascal == "" {
 		o.Pascal = toPascal(o.Name)
+	}
+	if o.IsCSharp() && slices.ContainsFunc(csharpReservedNames, func(n string) bool { return strings.EqualFold(n, o.Pascal) }) {
+		return fmt.Errorf("invalid project name %q for a C# project: %q clashes with a package or assembly the project uses", o.Name, o.Pascal)
 	}
 	if o.IsZig() && o.ZigFingerprint == "" {
 		fp, err := zigFingerprint(o.Snake)

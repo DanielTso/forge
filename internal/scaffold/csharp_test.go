@@ -64,3 +64,15 @@ func TestCSharpTemplate(t *testing.T) {
 		})
 	}
 }
+
+func TestCSharpRejectsReservedNames(t *testing.T) {
+	for _, name := range []string{"xunit", "System", "mscorlib", "net-standard"} {
+		if err := (&Options{Name: name, Type: "csharp"}).Normalize(); err == nil {
+			t.Errorf("Normalize(%q, csharp) succeeded; want a clash error", name)
+		}
+	}
+	// The same names are fine for other languages.
+	if err := (&Options{Name: "xunit", Type: "python"}).Normalize(); err != nil {
+		t.Errorf("xunit should be allowed for python: %v", err)
+	}
+}

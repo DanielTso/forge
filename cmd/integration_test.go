@@ -217,7 +217,19 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 			missingTool(t, "dotnet not installed")
 		}
 		dir := gen(t, "csharp")
+		sh(t, dir, "dotnet", "format", "--verify-no-changes")
 		sh(t, dir, "dotnet", "test", "tests/SampleApp.Tests/SampleApp.Tests.csproj", "--configuration", "Release")
+		makeCheck(t, dir)
+
+		// Names whose PascalCase form matches a type the code uses (Greeter, Console, Program)
+		// must still build; the solution file (.slnx) at the root must work too.
+		for _, name := range []string{"greeter", "console", "program"} {
+			parent := t.TempDir()
+			if out, err := run(t, "new", name, "-t", "csharp", "-o", parent, "--no-git"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			sh(t, filepath.Join(parent, name), "dotnet", "build")
+		}
 	})
 	t.Run("cpp", func(t *testing.T) {
 		for _, tool := range []string{"cmake", "ctest", "clang-format"} {

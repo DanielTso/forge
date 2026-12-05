@@ -19,7 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Generated `.gitignore` files no longer end with stray blank lines.
-- `csharp` project names such as `greeter`, `console` and `program` now compile.
+- `csharp` project names such as `greeter`, `console` and `program` now compile. Names that clash with a package or framework assembly the project uses (`xunit`, `system`, `mscorlib`, `netstandard`) are rejected with a clear error instead of producing a project that cannot build.
+- `csharp` solutions no longer carry placeholder project GUIDs (the `.slnx` format has none), and the test project uses `Microsoft.NET.Test.Sdk` 18.12.0 and `xunit.runner.visualstudio` 4.0.2.
+- `cpp` tests now fail when the greeting is wrong in every build type (`assert` was compiled out under `NDEBUG`), and the presets set a configuration so `ctest --preset default` works with multi-config generators such as Visual Studio. `cmake_minimum_required` is 3.21, which the presets need.
+- Sourcing a generated `shell` script no longer turns on `set -euo pipefail` in the caller's shell.
+- `forge init` and `forge doctor` detect a C# project from a `*.slnx` solution file.
 
 ## [0.8.0] - 2026-12-03
 
