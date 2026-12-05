@@ -490,7 +490,7 @@ func projectIsFile(dir, rel string) bool {
 	}
 	defer func() { _ = root.Close() }() // read-only: nothing to flush
 	info, err := root.Stat(rel)
-	return err == nil && !info.IsDir()
+	return err == nil && info.Mode().IsRegular() // not a dir, FIFO, socket or device
 }
 
 // projectIsDir reports whether rel inside dir is a directory that stays inside dir.
@@ -772,8 +772,8 @@ func cmakeProjectName(dir string) string {
 	return string(m[1])
 }
 
-// fileExists reports whether name is a file (not a directory) inside dir; a symlink that leaves dir
-// counts as absent.
+// fileExists reports whether name is a regular file inside dir; a symlink that leaves dir counts as
+// absent.
 func fileExists(dir, name string) bool { return projectIsFile(dir, name) }
 
 // isMajorVersionSegment reports whether s is a Go module major-version path
