@@ -38,6 +38,10 @@ type Options struct {
 	// DotnetVersion is the .NET major.minor a C# project targets, e.g. "10.0" (net10.0). forge add
 	// reads it from an existing project so a new Dockerfile uses a runtime the app can start on.
 	DotnetVersion string
+	// DotnetWorkspace is the solution or project passed to `dotnet format` in the generated CI
+	// workflow and Makefile (slash-relative), or "" for a bare `dotnet format`. forge add detects
+	// it from an existing project whose root has no single solution or project file.
+	DotnetWorkspace string
 	// RubyVersion is the Ruby major.minor a Ruby project uses, e.g. "4.0" (from .ruby-version or
 	// the Gemfile's ruby directive in an existing project).
 	RubyVersion string

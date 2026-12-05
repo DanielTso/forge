@@ -91,7 +91,7 @@ func TestDetect(t *testing.T) {
 		{"csharp root csproj", map[string]string{"MyTool.csproj": "<Project/>"},
 			Detected{Type: "csharp", Name: "MyTool"}},
 		{"csharp src csproj", map[string]string{"src/DemoApp/DemoApp.csproj": "<Project/>"},
-			Detected{Type: "csharp", Name: "DemoApp"}},
+			Detected{Type: "csharp", Name: "DemoApp", DotnetWorkspace: "src/DemoApp/DemoApp.csproj"}},
 		{"cpp", map[string]string{"CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(my_cpp VERSION 0.1.0 LANGUAGES CXX)\n"},
 			Detected{Type: "cpp", Name: "my_cpp"}},
 		{"shell", map[string]string{".shellcheckrc": "shell=bash\n"},

@@ -221,6 +221,27 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 		sh(t, dir, "dotnet", "test", "tests/SampleApp.Tests/SampleApp.Tests.csproj", "--configuration", "Release")
 		makeCheck(t, dir)
 
+		// A project without a root solution: forge add must name the workspace, because a bare
+		// `dotnet format` finds no project to format there.
+		if err := os.Remove(filepath.Join(dir, "SampleApp.slnx")); err != nil {
+			t.Fatal(err)
+		}
+		mustFail(t, dir, "dotnet", "format", "--verify-no-changes")
+		t.Chdir(dir)
+		if out, err := run(t, "add", "ci", "makefile", "--force"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		ci, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "ci.yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const formatCmd = "dotnet format src/SampleApp/SampleApp.csproj --verify-no-changes"
+		if !strings.Contains(string(ci), "- run: "+formatCmd) {
+			t.Fatalf("ci.yml should run %q:\n%s", formatCmd, ci)
+		}
+		sh(t, dir, "dotnet", "format", "src/SampleApp/SampleApp.csproj", "--verify-no-changes")
+		makeCheck(t, dir)
+
 		// Names whose PascalCase form matches a type the code uses (Greeter, Console, Program)
 		// must still build; the solution file (.slnx) at the root must work too.
 		for _, name := range []string{"greeter", "console", "program"} {
