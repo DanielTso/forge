@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+
 ### Added
 
 - `django` project type (26 types): a Django 6.1 web app with a server-rendered page (`/`), the admin site
@@ -304,7 +306,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/DanielTso/forge/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/DanielTso/forge/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/DanielTso/forge/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/DanielTso/forge/compare/v0.10.0...v0.11.0
