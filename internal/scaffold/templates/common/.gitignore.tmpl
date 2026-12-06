@@ -156,6 +156,17 @@ cabal.project.local*
 *.hi
 *.o
 <% end -%>
+<% if .IsNim %>
+# Nim
+nimcache/
+nimbledeps/
+nimble.develop
+nimble.paths
+htmldocs/
+<%- if not .NimNoBin %>
+/<% .NimBinPath %>
+<%- end %>
+<% end -%>
 <% if .IsOCaml %>
 # OCaml
 _build/

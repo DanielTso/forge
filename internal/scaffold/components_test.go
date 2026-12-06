@@ -247,6 +247,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"lua":        "busted",
 		"haskell":    "hspec",
 		"ocaml":      "alcotest",
+		"nim":        "nimpretty",
 		"generic":    "my-proj",
 	}
 

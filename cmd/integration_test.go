@@ -284,6 +284,7 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 	t.Run("lua", testLuaProject)
 	t.Run("haskell", testHaskellProject)
 	t.Run("ocaml", testOCamlProject)
+	t.Run("nim", testNimProject)
 }
 
 // genType generates a project of type typ named name in a fresh temp dir and returns its path.

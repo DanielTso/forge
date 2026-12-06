@@ -42,6 +42,8 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 - **Module:** `<% .Name %>` (OpenTofu/Terraform module; the directory is the module)
 <%- else if eq .Type "haskell" %>
 - **Package:** `<% .HaskellPackage %>` (library module `<% .Pascal %>`<% if not .HaskellNoExe %>, executable `<% .HaskellExe %>`<% end %>)
+<%- else if eq .Type "nim" %>
+- **Package:** `<% .Snake %>` (module `<% .Snake %>`<% if not .NimNoBin %>, command `<% .NimBin %>`<% end %>)
 <%- else if eq .Type "ocaml" %>
 - **Package:** `<% .OCamlPackage %>` (library `<% .Snake %>`, module `<% .OCamlModule %>`<% if not .OCamlNoExe %>, command `<% .OCamlExe %>`<% end %>)
 <%- else if eq .Type "lua" %>
@@ -321,6 +323,23 @@ make check    # lint and test
 The cabal file enables `-Wall` and `-Wunused-packages`: keep builds warning-free. CI builds and tests with
 GHC 9.10, 9.12 and 9.14 and fails on any HLint hint. A new module goes in `src/` and must be listed under
 `exposed-modules` (or `other-modules`) in the cabal file.
+<%- else if eq .Type "nim" %>
+
+```sh
+make install  # nimble install --depsOnly
+<%- if not .NimNoBin %>
+make build    # nimble build
+make run      # nimble run <% .NimBin %>
+<%- end %>
+make test     # nimble test (std/unittest)
+make fmt      # nimpretty
+make lint     # nimble check, nim check --styleCheck:error and a nimpretty check
+make check    # lint and test
+```
+
+`--styleCheck:error` rejects an identifier spelled two ways (Nim treats `fooBar` and `foo_bar` as the same name):
+keep one spelling. CI builds and tests with Nim 2.2 and 2.4. Exported procs end in `*`; the command's code
+stays under `when isMainModule`. A new dependency goes in the nimble file's `requires`.
 <%- else if eq .Type "ocaml" %>
 
 ```sh
@@ -527,6 +546,12 @@ without JavaScript where possible. The Content-Security-Policy forbids inline sc
 - `test/Main.hs` — hspec test suite
 - `<% .HaskellPackage %>.cabal`, `cabal.project` — package description and build settings
 - `.hlint.yaml` — HLint config (Ormolu needs none)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "nim" %>
+
+- `src/<% .Snake %>.nim` — library, with the command under `when isMainModule`
+- `tests/test_<% .Snake %>.nim` — unittest tests (`tests/config.nims` puts `src/` on the path)
+- `<% .Snake %>.nimble`, `config.nims` — package description and compiler settings
 - `docs/` — documentation and architecture decision records
 <%- else if eq .Type "ocaml" %>
 

@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+FROM nimlang/nim:2.4 AS build
+WORKDIR /src
+# The whole project: a nimble file can read other files (a version file, an include) when nimble loads it.
+COPY . .
+RUN nimble install --depsOnly -y \
+ && nimble build -y -d:release \
+ && cp <% .NimBinPath %> /usr/local/bin/app
+
+FROM debian:13-slim
+COPY --from=build /usr/local/bin/app /usr/local/bin/<% .NimBin %>
+USER nobody
+ENTRYPOINT ["/usr/local/bin/<% .NimBin %>"]

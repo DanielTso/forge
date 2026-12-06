@@ -368,6 +368,7 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"haskell-actions/hlint-setup", "version", "3.10"},
 		{"haskell-actions/run-ormolu", "version", "0.9.0.0"},
 		{"ocaml/setup-ocaml", "ocaml-compiler", "5.5"},
+		{"jiro4989/setup-nim-action", "nim-version", "2.4"},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -473,6 +474,7 @@ func TestImagePinsFromTemplates(t *testing.T) {
 		{Image: "maven", Version: "25", Suffix: ""},
 		{Image: "mcr.microsoft.com/dotnet/runtime", Version: "10.0", Suffix: ""},
 		{Image: "mcr.microsoft.com/dotnet/sdk", Version: "10.0", Suffix: ""},
+		{Image: "nimlang/nim", Version: "2.4", Suffix: ""},
 		{Image: "node", Version: "24", Suffix: "-slim"},
 		{Image: "ocaml/opam", Version: "5.5", Suffix: ""},
 		{Image: "oven/bun", Version: "1.4.4", Suffix: ""},
@@ -734,6 +736,7 @@ func TestUpgradeV090LanguagePins(t *testing.T) {
 		"FROM swift:6.1-slim",
 		"FROM haskell:9.10-slim-bookworm AS build",
 		"FROM ocaml/opam:ubuntu-24.04-ocaml-5.3 AS ocaml",
+		"FROM nimlang/nim:2.2 AS nim",
 		// Ignored: floating, current, or variant tags.
 		"FROM composer:2 AS deps",
 		"FROM ruby:3.3-alpine",
@@ -766,6 +769,7 @@ func TestUpgradeV090LanguagePins(t *testing.T) {
 		"Dockerfile:5  swift 6.1-slim -> 6.4-slim",
 		"Dockerfile:6  haskell 9.10-slim-bookworm -> 9.12-slim-bookworm",
 		"Dockerfile:7  ocaml/opam ubuntu-24.04-ocaml-5.3 -> ubuntu-24.04-ocaml-5.5",
+		"Dockerfile:8  nimlang/nim 2.2 -> 2.4",
 	}
 	all := strings.Join(plan.Advisories, "\n")
 	if len(plan.Advisories) != len(want) {

@@ -23,14 +23,14 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict.
 - **Useful metadata flags**: `-m <module>` (Go module path, or `github.com/<user>/<repo>` for Java, Kotlin and PHP), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
 
-## Project Types (30)
+## Project Types (31)
 
 | Category | Types |
 | --- | --- |
 | Go | `go-cli` (default), `go-lib` |
 | Web apps & APIs | `nextjs` (Next.js App Router, React, TypeScript), `node-web` (`public/` frontend + `node:http` backend), `fastapi` (Python web API), `django` (Django web app with admin), `go-web` (Go pages + htmx, one binary), `go-service` |
 | JS / TS | `node`, `typescript`, `deno`, `bun` |
-| Systems & Native | `rust`, `zig`, `cpp`, `csharp`, `swift` |
+| Systems & Native | `rust`, `zig`, `cpp`, `csharp`, `swift`, `nim` (nimble, unittest, nimpretty) |
 | JVM & BEAM | `java`, `kotlin`, `elixir`, `gleam` |
 | Functional | `haskell` (Cabal, hspec, HLint, Ormolu), `ocaml` (dune, opam, alcotest, ocamlformat) |
 | Scripting & Agnostic | `python`, `ruby`, `php`, `lua`, `shell`, `generic` |
@@ -38,7 +38,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 
 - `java` and `kotlin` take the package from `-m github.com/<user>/<repo>` (`io.github.<user>`, else `com.example`); `php` takes its namespace from it (`You\Repo`, else `App\Repo`).
 - `kotlin` generates no Gradle wrapper: Gradle must be installed (or run `gradle wrapper`).
-- On create, forge refuses clashing names: `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `ruby` (Ruby core or tooling names such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (package segments that are Kotlin keywords, such as `fun`, `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`), `python`, `fastapi` and `django` (Python keywords like `class`, standard-library modules like `json`, `http`, `test`, names ending in `-`, `.`, `_`), `fastapi` and `django` also any package they install (`fastapi`, `pydantic`, `rich`, `django`, `whitenoise`, `gunicorn`, `pytest`, ...), `django` also `admin`, `auth`, `sessions`, `staticfiles`, `manage`, `tests`, `docs`, `media`, `venv`, `nextjs` (`next`, `react`, `react-dom` and its other npm dependencies), and `lua` (standard library modules like `string`, `os`, and the rocks busted/luacheck use, like `busted`, `say`, `penlight`), and `haskell` (names with a letterless part like `tool-2`, `Prelude`, `Main`, `Foreign`, `Numeric`, and packages GHC ships or hspec uses like `base`, `text`, `hspec`), `ocaml` (standard library modules like `list`, `string`, `main`, and opam packages the switch has like `dune`, `alcotest`, `fmt`). Pick another name. `forge add` and `doctor` never apply this check.
+- On create, forge refuses clashing names: `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `ruby` (Ruby core or tooling names such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (package segments that are Kotlin keywords, such as `fun`, `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`), `python`, `fastapi` and `django` (Python keywords like `class`, standard-library modules like `json`, `http`, `test`, names ending in `-`, `.`, `_`), `fastapi` and `django` also any package they install (`fastapi`, `pydantic`, `rich`, `django`, `whitenoise`, `gunicorn`, `pytest`, ...), `django` also `admin`, `auth`, `sessions`, `staticfiles`, `manage`, `tests`, `docs`, `media`, `venv`, `nextjs` (`next`, `react`, `react-dom` and its other npm dependencies), and `lua` (standard library modules like `string`, `os`, and the rocks busted/luacheck use, like `busted`, `say`, `penlight`), and `haskell` (names with a letterless part like `tool-2`, `Prelude`, `Main`, `Foreign`, `Numeric`, and packages GHC ships or hspec uses like `base`, `text`, `hspec`), `ocaml` (standard library modules like `list`, `string`, `main`, and opam packages the switch has like `dune`, `alcotest`, `fmt`), `nim` (Nim keywords like `let`, `proc` and standard library modules like `strutils`, `os`, `unittest`, ignoring underscores, and `src`, `tests`, `docs`). Pick another name. `forge add` and `doctor` never apply this check.
 
 ## Addable Components (13)
 
@@ -52,7 +52,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 
 When `forge` is configured as an MCP server (`forge mcp`), prefer its native JSON tools over shelling out:
 
-1. `list_types` — list all 30 project types, 13 components, and bundled licenses.
+1. `list_types` — list all 31 project types, 13 components, and bundled licenses.
 2. `doctor` — read-only audit of `dir` (optional `type` override).
 3. `new_project` — scaffold into `dir` (`dir`, `name`, `type`; optional `module`, `description`, `author`, `license`, `dry_run`, `force`).
 4. `add_components` — add `components[]` to `dir` (optional `type`, `name`, `module`, `author`, `license`, `dry_run`, `force`).

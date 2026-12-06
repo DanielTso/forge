@@ -1,0 +1,24 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/<% .Snake %>.nim` | Library (exported procs end in `*`) and, under `when isMainModule`, the command `<% .NimBin %>` |
+| `tests/test_<% .Snake %>.nim` | unittest tests (`nimble test` runs every `tests/t*.nim`) |
+| `tests/config.nims` | Puts `src/` on the tests' import path |
+| `<% .Snake %>.nimble` | Package description: version, dependencies, the command (`bin`) |
+| `config.nims` | Includes `nimble.paths` (written by nimble, not committed) |
+| `Makefile` | Common tasks (`make help`) |
+
+## Nim versions
+
+CI builds and tests the code with Nim 2.2 and 2.4. To add a module, put `src/<% .Snake %>/util.nim` next to the
+main module and `import <% .Snake %>/util`; a dependency goes in the nimble file (`requires "name >= 1.0"`), and
+`make install` installs it. `nim check --styleCheck:error` (in `make lint`) refuses an identifier spelled two
+ways, which Nim would otherwise accept.
+
+## Releasing
+
+Bump `version` in the nimble file and `version` in `src/<% .Snake %>.nim` (the tests check its shape, not its
+value), tag the release in git (`v0.1.0`), then `nimble publish` adds the package to the Nimble directory.

@@ -149,8 +149,13 @@ jobs:
           echo "$ORMOLU_SHA256  $RUNNER_TEMP/ormolu.zip" | sha256sum -c -
           unzip -o "$RUNNER_TEMP/ormolu.zip" -d "$RUNNER_TEMP/ormolu"
           echo "$RUNNER_TEMP/ormolu" >> "$GITHUB_PATH"
+      # Nim 2.4: the nim template's newest (its lint job's and Dockerfile's Nim).
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: "2.4.x"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format
-      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua|haskell)$' ./cmd
+      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua|haskell|nim)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

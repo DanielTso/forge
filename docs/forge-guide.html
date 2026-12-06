@@ -125,11 +125,11 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
 <div class="wrap">
 
 <header>
-  <span class="eyebrow">forge v0.18.0 · field guide</span>
+  <span class="eyebrow">forge v0.19.0 · field guide</span>
   <h1>Start every project with the right bones</h1>
   <p class="lede">forge is a command you type once at the start of a project. In about a second it builds the folder structure, tests, docs, license and automatic checks that professional teams use, so you (and your AI assistant) build on a solid base instead of a pile of loose files.</p>
   <div class="facts">
-    <span>30 project types</span>
+    <span>31 project types</span>
     <span>never overwrites your files</span>
     <span>preview before it writes</span>
   </div>
@@ -149,7 +149,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="term-bar"><span>terminal</span><button class="copy" data-copy="go install github.com/DanielTso/forge@latest" type="button">Copy</button></div>
 <pre><span class="p">$ </span><span class="c">go install github.com/DanielTso/forge@latest</span>
 <span class="p">$ </span><span class="c">forge --version</span>
-<span class="d">forge v0.18.0</span>
+<span class="d">forge v0.19.0</span>
 <span class="p">$ </span><span class="c">forge list</span>
 <span class="d">TYPE        DESCRIPTION
 go-cli      Go command-line application …</span></pre>
@@ -203,6 +203,7 @@ go-web      Go web app: html/template pages + htmx, embedded assets, Dockerfile
 lua         Lua module and command (LuaRocks rockspec, busted, luacheck, StyLua, CI)
 haskell     Haskell library and command (Cabal, hspec, HLint, Ormolu, CI on GHC 9.10-9.14)
 ocaml       OCaml library and command (dune, opam, alcotest, ocamlformat, CI on OCaml 4.14-5.5)
+nim         Nim library and command (nimble, unittest, nimpretty, styleCheck, CI on Nim 2.2-2.4)
 generic     Language-agnostic project: README, LICENSE, docs/, contributing guides
 
 Licenses: Apache-2.0, BSD-3-Clause, MIT, none</pre></div>
@@ -239,7 +240,7 @@ Choose [1]: <span class="in">1</span>
 Which language or stack fits best?
   1) go-cli      Go command-line application (cmd/, internal/, Makefile, CI)
   2) python      Python package (src layout, pyproject.toml, pytest, ruff, mypy, CI)
-  <span class="d">… 19 more matching types …</span>
+  <span class="d">… 20 more matching types …</span>
 Choose [1]: <span class="in">1</span>
 Project name: <span class="in">todo-app</span>
 One-line description (optional): <span class="in">A tiny to-do list app</span>
@@ -328,7 +329,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
   <span class="eyebrow">Explore</span>
   <h2>What each project type looks like</h2>
   <p>Every type shares the same base (README, LICENSE, docs, CI, issue templates). The difference is where the code lives and which tools check it.</p>
-  <p class="note">There are 30 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code>, <code>opentofu</code>, <code>node-web</code>, <code>nextjs</code>, <code>fastapi</code>, <code>django</code>, <code>go-web</code>, <code>lua</code>, <code>haskell</code>, <code>ocaml</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
+  <p class="note">There are 31 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code>, <code>opentofu</code>, <code>node-web</code>, <code>nextjs</code>, <code>fastapi</code>, <code>django</code>, <code>go-web</code>, <code>lua</code>, <code>haskell</code>, <code>ocaml</code>, <code>nim</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
   <div class="tabs" role="tablist" aria-label="Project type">
     <button class="tab" role="tab" id="tab-go-cli" aria-selected="true" data-type="go-cli" type="button">go-cli</button>
     <button class="tab" role="tab" id="tab-go-service" aria-selected="false" data-type="go-service" type="button">go-service</button>
@@ -388,7 +389,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
       <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
       <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
       <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
-      <tr><td><code>forge list</code></td><td>Shows all 30 project types and licenses</td></tr>
+      <tr><td><code>forge list</code></td><td>Shows all 31 project types and licenses</td></tr>
       <tr><td><code>make help</code></td><td>Inside a project: lists its shortcuts (test, run, lint …)</td></tr>
       <tr><td><code>make check</code></td><td>Inside a project: format, lint and test in one go</td></tr>
     </tbody>
@@ -406,7 +407,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
 </section>
 
 <footer>
-  forge v0.18.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.18.0.
+  forge v0.19.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.19.0.
 </footer>
 </div>
 

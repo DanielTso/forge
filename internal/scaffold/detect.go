@@ -48,6 +48,11 @@ type Detected struct {
 	// when they declare none (a library).
 	OCamlExe   string
 	OCamlNoExe bool
+	// NimBin is the first command a Nim project's nimble file declares (bin or namedBin); NimNoBin is
+	// set when it declares none (a library); NimBinDir is its binDir.
+	NimBin    string
+	NimNoBin  bool
+	NimBinDir string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -177,6 +182,11 @@ func Detect(dir string) (Detected, error) {
 		d.Name = duneProjectName(dir)
 		d.OCamlExe = duneExecutable(dir)
 		d.OCamlNoExe = d.OCamlExe == ""
+	// A top-level .nimble file is a Nim project.
+	case nimbleFile(dir) != "":
+		d.Type = "nim"
+		d.Name, d.NimBin, d.NimBinDir = detectNimble(dir)
+		d.NimNoBin = d.NimBin == ""
 	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
 	// C module can carry a CMakeLists.txt too. Haskell and Lua come before a lone Gemfile, which many
 	// repositories carry for tooling.
@@ -1515,6 +1525,116 @@ func duneExecutable(dir string) string {
 		}
 	}
 	return conditional
+}
+
+// nimbleFile returns the first top-level *.nimble file (in name order), or "".
+func nimbleFile(dir string) string {
+	files := projectGlob(dir, "*.nimble")
+	sort.Strings(files)
+	for _, f := range files {
+		if len(f) > len(".nimble") && projectIsFile(dir, f) {
+			return f
+		}
+	}
+	return ""
+}
+
+var (
+	// nimbleBinRe matches the first entry of `bin = @["a", ...]` (also `bin = @[ "a" ]`).
+	nimbleBinRe = regexp.MustCompile(`(?m)^[ \t]*bin[ \t]*=[ \t]*@\[\s*"([^"]*)"`)
+	// nimbleNamedBinRe matches the first output name of `namedBin = {"src": "name", ...}.toTable`
+	// or `namedBin["src"] = "name"`.
+	nimbleNamedBinRe = regexp.MustCompile(`(?m)^[ \t]*namedBin(?:[ \t]*=[ \t]*\{\s*"[^"]*"\s*:|\[[ \t]*"[^"]*"[ \t]*\][ \t]*=)\s*"([^"]*)"`)
+	// nimbleBinDirRe matches `binDir = "bin"`.
+	nimbleBinDirRe = regexp.MustCompile(`(?m)^[ \t]*binDir[ \t]*=[ \t]*"([^"]*)"`)
+)
+
+// detectNimble reads a Nim project's nimble file: the project name (the file name), the first command
+// (namedBin's output name, else the first bin entry; "" when neither is a plain file name) and binDir
+// ("" for the project folder, or when it is not a plain relative folder).
+func detectNimble(dir string) (name, bin, binDir string) {
+	f := nimbleFile(dir)
+	if n := strings.TrimSuffix(f, ".nimble"); ValidateName(n) == nil {
+		name = n
+	}
+	b, ok := readSmallRegularFile(dir, f)
+	if !ok {
+		return name, "", ""
+	}
+	text := stripNimComments(string(b))
+	if m := nimbleNamedBinRe.FindStringSubmatch(text); m != nil && ocamlExeRe.MatchString(m[1]) {
+		bin = m[1]
+	} else if m := nimbleBinRe.FindStringSubmatch(text); m != nil && ocamlExeRe.MatchString(m[1]) {
+		bin = m[1]
+	}
+	if m := nimbleBinDirRe.FindStringSubmatch(text); m != nil {
+		if d := strings.TrimSuffix(strings.TrimPrefix(m[1], "./"), "/"); d != "." && d != "" && validPackageDir(d) {
+			binDir = d
+		}
+	}
+	return name, bin, binDir
+}
+
+// stripNimComments removes Nim comments: # to the end of the line and (nestable) #[ ... ]# blocks,
+// leaving "strings" (with \" escapes) intact and emptying """multi-line strings""" (newlines kept); a newline inside a block comment is kept, so line
+// starts stay where they were.
+func stripNimComments(src string) string {
+	var b strings.Builder
+	depth, inString, inTriple := 0, false, false
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		switch {
+		case depth > 0:
+			switch {
+			case strings.HasPrefix(src[i:], "#["):
+				depth++
+				i++
+			case strings.HasPrefix(src[i:], "]#"):
+				depth--
+				i++
+			case c == '\n':
+				b.WriteByte(c)
+			}
+		case inTriple:
+			// The contents are dropped (newlines kept): a declaration written inside such a string is text.
+			if strings.HasPrefix(src[i:], `"""`) {
+				b.WriteString(`"""`)
+				i += 2
+				inTriple = false
+			} else if c == '\n' {
+				b.WriteByte(c)
+			}
+		case inString:
+			b.WriteByte(c)
+			if c == '\\' && i+1 < len(src) {
+				i++
+				b.WriteByte(src[i])
+			} else if c == '"' || c == '\n' {
+				inString = false
+			}
+		case strings.HasPrefix(src[i:], "#["):
+			depth = 1
+			i++
+		case c == '#':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+			if i < len(src) {
+				b.WriteByte('\n')
+			}
+		case strings.HasPrefix(src[i:], `"""`):
+			// A """triple-quoted""" string may span lines and has no escapes.
+			b.WriteString(`"""`)
+			i += 2
+			inTriple = true
+		default:
+			if c == '"' {
+				inString = true
+			}
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }
 
 // cabalPackageDirRe is the characters of a package directory forge writes into a Makefile and workflow.

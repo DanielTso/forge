@@ -201,6 +201,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make install", "make test", "make run"},
 	},
 	{
+		ID: "nim", Lang: "nim",
+		Description: "Nim library and command (nimble, unittest, nimpretty, styleCheck, CI on Nim 2.2-2.4)",
+		Sets:        []string{"common", "nim"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},
