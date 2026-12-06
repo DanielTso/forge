@@ -45,7 +45,11 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 <%- else if eq .Type "nim" %>
 - **Package:** `<% .Snake %>` (module `<% .Snake %>`<% if not .NimNoBin %>, command `<% .NimBin %>`<% end %>)
 <%- else if eq .Type "odin" %>
+<%- if .OdinNoMain %>
+- **Package:** an Odin library package in `<% .OdinSrc %>/` (no `main` proc)
+<%- else %>
 - **Command:** `<% .Name %>` (an Odin package in `<% .OdinSrc %>/`, built to `<% .OdinBinPath %>`)
+<%- end %>
 <%- else if eq .Type "ocaml" %>
 - **Package:** `<% .OCamlPackage %>` (library `<% .Snake %>`, module `<% .OCamlModule %>`<% if not .OCamlNoExe %>, command `<% .OCamlExe %>`<% end %>)
 <%- else if eq .Type "lua" %>
@@ -345,8 +349,10 @@ stays under `when isMainModule`. A new dependency goes in the nimble file's `req
 <%- else if eq .Type "odin" %>
 
 ```sh
+<%- if not .OdinNoMain %>
 make build    # odin build into <% .OdinBinPath %>
 make run      # build and run (make run ARGS=Ada)
+<%- end %>
 make test     # odin test (core:testing)
 make fmt      # odinfmt
 make lint     # odin check -vet -strict-style and an odinfmt check
@@ -572,7 +578,11 @@ without JavaScript where possible. The Content-Security-Policy forbids inline sc
 - `docs/` — documentation and architecture decision records
 <%- else if eq .Type "odin" %>
 
+<%- if .OdinNoMain %>
+- `<% .OdinSrc %>/` — the library package (no `main`, so nothing is built or run)
+<%- else %>
 - `<% .OdinSrc %>/` — the main package: the library code and `main`, built to `<% .OdinBinPath %>`
+<%- end %>
 <%- if not .OdinNoTests %>
 - `<% .OdinTests %>/` — `core:testing` tests, a package that imports `<% .OdinSrc %>` as `lib`
 <%- end %>

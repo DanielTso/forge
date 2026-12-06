@@ -462,6 +462,7 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		OdinSrc:            det.OdinSrc,
 		OdinTests:          det.OdinTests,
 		OdinNoTests:        det.OdinNoTests,
+		OdinNoMain:         det.OdinNoMain,
 		Author:             args.Author,
 		License:            args.License,
 	}

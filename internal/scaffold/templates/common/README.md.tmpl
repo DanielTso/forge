@@ -219,7 +219,9 @@ needs `odinfmt`, which comes with [ols](https://github.com/DanielGavin/ols).
 ```sh
 make test    # odin test (core:testing)
 make check   # odin check -vet -strict-style, odinfmt check and tests
+<%- if not .OdinNoMain %>
 make run     # build bin/<% .Name %> and run it (make run ARGS=Ada)
+<%- end %>
 ```
 <% else if .IsOCaml -%>
 Needs OCaml 4.14 or newer and [opam](https://opam.ocaml.org/doc/Install.html), with an opam switch active

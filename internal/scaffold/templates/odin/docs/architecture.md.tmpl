@@ -22,8 +22,9 @@ an error) and compares each file with `odinfmt`'s output; `make fmt` rewrites th
 
 CI installs the Odin release named in `.github/workflows/ci.yml` (`release: dev-2026-12`; Odin tags a release
 every month, not semantic versions) and the `odinfmt` that comes with [ols](https://github.com/DanielGavin/ols).
-Move to a newer Odin by changing the release in CI (and the `ODIN_VERSION` of a Dockerfile, if you add one), then
-fix what its compiler newly reports.
+Move to a newer Odin by changing the release in CI. If you add a Dockerfile, change its `ODIN_VERSION` and both
+`sha256` sums in its `case` (one per architecture) to match the new release's tarballs. Then fix what the compiler
+newly reports.
 
 ## Memory
 

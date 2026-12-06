@@ -51,6 +51,7 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		OdinSrc            string   `json:"odinSrc,omitempty"`
 		OdinTests          string   `json:"odinTests,omitempty"`
 		OdinNoTests        bool     `json:"odinNoTests,omitempty"`
+		OdinNoMain         bool     `json:"odinNoMain,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -153,6 +154,7 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		OdinSrc:            det.OdinSrc,
 		OdinTests:          det.OdinTests,
 		OdinNoTests:        det.OdinNoTests,
+		OdinNoMain:         det.OdinNoMain,
 		License:            "MIT",
 	}
 	opts := base

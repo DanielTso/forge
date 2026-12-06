@@ -126,6 +126,7 @@ components.`,
 				OdinSrc:            det.OdinSrc,
 				OdinTests:          det.OdinTests,
 				OdinNoTests:        det.OdinNoTests,
+				OdinNoMain:         det.OdinNoMain,
 				Author:             firstNonEmpty(author, gitConfig("user.name")),
 				License:            license,
 			}

@@ -199,6 +199,12 @@ func TestOdinDetect(t *testing.T) {
 			Detected{Type: "generic"}},
 		{"odin beats a lone Gemfile", map[string]string{"src/main.odin": odinSrc, "Gemfile": "source \"https://rubygems.org\"\n"},
 			Detected{Type: "odin", OdinSrc: "src", OdinNoTests: true}},
+		{"a library without main", map[string]string{"src/lib.odin": "package x\n\nhelper :: proc() {}\n"},
+			Detected{Type: "odin", OdinSrc: "src", OdinNoTests: true, OdinNoMain: true}},
+		{"main in any file of the package counts", map[string]string{"src/a.odin": "package x\n", "src/b.odin": odinSrc},
+			Detected{Type: "odin", OdinSrc: "src", OdinNoTests: true}},
+		{"a *.tf file keeps the folder opentofu", map[string]string{"main.tf": "", "src/main.odin": odinSrc},
+			Detected{Type: "opentofu"}},
 		{"go.mod beats odin", map[string]string{"go.mod": "module example.com/x\n\ngo 1.26\n", "src/main.odin": odinSrc},
 			Detected{Type: "go-lib", Module: "example.com/x", GoVersion: "1.26"}},
 	} {
@@ -209,7 +215,7 @@ func TestOdinDetect(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if d.Type != c.want.Type || d.OdinSrc != c.want.OdinSrc || d.OdinTests != c.want.OdinTests || d.OdinNoTests != c.want.OdinNoTests ||
+			if d.Type != c.want.Type || d.OdinSrc != c.want.OdinSrc || d.OdinTests != c.want.OdinTests || d.OdinNoTests != c.want.OdinNoTests || d.OdinNoMain != c.want.OdinNoMain ||
 				d.Module != c.want.Module {
 				t.Errorf("Detect = %+v, want %+v", d, c.want)
 			}
@@ -245,7 +251,7 @@ func TestOdinDetectedLayoutIsUsed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := Options{Name: "widget", Type: d.Type, OdinSrc: d.OdinSrc, OdinTests: d.OdinTests, OdinNoTests: d.OdinNoTests}
+		o := Options{Name: "widget", Type: d.Type, OdinSrc: d.OdinSrc, OdinTests: d.OdinTests, OdinNoTests: d.OdinNoTests, OdinNoMain: d.OdinNoMain}
 		if err := o.Normalize(); err != nil {
 			t.Fatal(err)
 		}
@@ -285,15 +291,42 @@ func TestOdinDetectedLayoutIsUsed(t *testing.T) {
 			t.Errorf("%s without a tests package still mentions one:\n%s", comp, got)
 		}
 	}
-	split := map[string]string{"app/x.go": "", "src/main.odin": "package w\n", "tests/t.odin": "package w_tests\n"}
+	split := map[string]string{"app/x.go": "", "src/main.odin": "package w\n\nmain :: proc() {}\n", "tests/t.odin": "package w_tests\n"}
 	got := render(t, split, "makefile")
 	for _, want := range []string{"$(ODIN) test tests\n", "$(ODIN) check tests -vet -strict-style -no-entry-point\n", "FIND_ODIN = find src tests -name '*.odin'\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("makefile for src + tests lacks %q:\n%s", want, got)
 		}
 	}
+	library := map[string]string{"src/lib.odin": "package w\n\nhelper :: proc() {}\n", "tests/t.odin": "package w_tests\n"}
+	for _, comp := range []string{"makefile", "ci"} {
+		got := render(t, library, comp)
+		if !strings.Contains(got, "check src -vet -strict-style -no-entry-point\n") {
+			t.Errorf("%s for a library does not check src with -no-entry-point:\n%s", comp, got)
+		}
+		for _, bad := range []string{"odin build", "ODIN) build", "bin/widget"} {
+			if strings.Contains(got, bad) {
+				t.Errorf("%s for a library still builds or runs a command (%q):\n%s", comp, bad, got)
+			}
+		}
+	}
 	if got := render(t, flat, "gitignore"); !strings.Contains(got, "\nbin/\n") {
 		t.Errorf("gitignore lacks bin/:\n%s", got)
+	}
+}
+
+// TestOdinLibraryRefusesDockerfile: a library has no command for a Dockerfile to run.
+func TestOdinLibraryRefusesDockerfile(t *testing.T) {
+	c, err := LookupComponent("dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := Options{Name: "widget", Type: "odin", OdinNoMain: true}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RenderComponent(o, c); err == nil || !strings.Contains(err.Error(), "no main proc") {
+		t.Errorf("RenderComponent(dockerfile) for a library = %v, want a no-main-proc error", err)
 	}
 }
 

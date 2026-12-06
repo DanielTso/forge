@@ -21,7 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On create, forge refuses Odin names that are keywords (`proc`, `context`, ...) or packages the project loads
   (`fmt`, `os`, `mem`, `testing`, `runtime`, ...): the compiler refuses two packages of one name.
 - Detection: `.odin` files in `src/` (or the project folder) make an Odin project (also beside a lone `Gemfile`);
-  a `tests/` folder with `.odin` files is the test package, otherwise the tests run from the main package.
+  a `tests/` folder with `.odin` files is the test package, otherwise the tests run from the main package. A main
+  package without a `main` proc is a library: its Makefile and CI build and run nothing and check it with
+  `-no-entry-point`, and `forge add dockerfile` is refused. A top-level `*.tf` file keeps the folder OpenTofu.
 - `forge new --guide` offers `odin` for command-line tools and libraries, with a file tour.
 
 ## [0.19.0] - 2026-12-06

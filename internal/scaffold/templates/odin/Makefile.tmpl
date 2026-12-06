@@ -2,7 +2,9 @@
 
 ODIN ?= odin
 ODINFMT ?= odinfmt
+<% if not .OdinNoMain -%>
 BIN := <% .OdinBinPath %>
+<% end -%>
 # Every Odin file of the project's packages; find passes each file as its own argument, so paths with
 # spaces work.
 FIND_ODIN = find<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin'
@@ -11,6 +13,7 @@ FIND_ODIN = find<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
 
+<% if not .OdinNoMain -%>
 .PHONY: build
 build: ## Build the command into bin/
 	@mkdir -p bin
@@ -20,6 +23,7 @@ build: ## Build the command into bin/
 run: build ## Run the command (make run ARGS=Ada)
 	./$(BIN) $(ARGS)
 
+<% end -%>
 .PHONY: test
 test: ## Run the tests
 <%- if .OdinNoTests %>
@@ -30,7 +34,7 @@ test: ## Run the tests
 
 .PHONY: lint
 lint: ## Check the packages with the compiler's vet and style checks, and the formatting with odinfmt
-	$(ODIN) check <% .OdinSrc %> -vet -strict-style
+	$(ODIN) check <% .OdinSrc %> -vet -strict-style<% if .OdinNoMain %> -no-entry-point<% end %>
 <%- if not .OdinNoTests %>
 	$(ODIN) check <% .OdinTests %> -vet -strict-style -no-entry-point
 <%- end %>
@@ -42,7 +46,8 @@ fmt: ## Format the code with odinfmt
 
 .PHONY: check
 check: lint test ## Lint and test (same as CI)
-
+<% if not .OdinNoMain %>
 .PHONY: clean
 clean: ## Remove the built command
 	rm -f $(BIN)
+<% end -%>

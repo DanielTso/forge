@@ -59,6 +59,8 @@ type Detected struct {
 	OdinSrc     string
 	OdinTests   string
 	OdinNoTests bool
+	// OdinNoMain is set when the main package declares no main proc (a library): nothing to build or run.
+	OdinNoMain bool
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -199,8 +201,9 @@ func Detect(dir string) (Detected, error) {
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
 		d.Type = "lua"
 		d.Name, d.LuaRockspec = luaRockName(dir), luaRockspec(dir)
-	// Odin has no manifest: a project is a src/ folder (or the project root) holding .odin files.
-	case odinFolder(dir, "src") || odinFolder(dir, "."):
+	// Odin has no manifest: a project is a src/ folder (or the project root) holding .odin files. A *.tf
+	// file beside them keeps the folder an OpenTofu project (the last case below).
+	case (odinFolder(dir, "src") || odinFolder(dir, ".")) && !hasTofuFiles(dir):
 		d.Type = "odin"
 		d.OdinSrc = "."
 		if odinFolder(dir, "src") {
@@ -210,6 +213,7 @@ func Detect(dir string) (Detected, error) {
 			d.OdinTests = "tests"
 		}
 		d.OdinNoTests = d.OdinTests == ""
+		d.OdinNoMain = !odinHasMain(dir, d.OdinSrc)
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
@@ -1548,6 +1552,22 @@ func duneExecutable(dir string) string {
 func odinFolder(dir, rel string) bool {
 	for _, f := range projectGlob(dir, path.Join(rel, "*.odin")) {
 		if path.Base(f) != ".odin" && projectIsFile(dir, f) {
+			return true
+		}
+	}
+	return false
+}
+
+// odinMainRe matches the declaration of an Odin package's entry point at the start of a line.
+var odinMainRe = regexp.MustCompile(`(?m)^[ \t]*main[ \t]*::[ \t]*proc\b`)
+
+// odinHasMain reports whether a regular .odin file in the folder rel of dir declares `main :: proc`.
+func odinHasMain(dir, rel string) bool {
+	for _, f := range projectGlob(dir, path.Join(rel, "*.odin")) {
+		if path.Base(f) == ".odin" || !projectIsFile(dir, f) {
+			continue
+		}
+		if b, err := readProjectFile(dir, f); err == nil && odinMainRe.Match(b) {
 			return true
 		}
 	}
