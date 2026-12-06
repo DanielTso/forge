@@ -40,6 +40,8 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 - **Package:** `<% .Name %>` (library `<% .Pascal %>`, executable `<% .Name %>`)
 <%- else if eq .Type "opentofu" %>
 - **Module:** `<% .Name %>` (OpenTofu/Terraform module; the directory is the module)
+<%- else if eq .Type "lua" %>
+- **Rock:** `<% .LuaRock %>` (module `<% .Snake %>`, command `<% .Name %>`)
 <%- end %>
 
 ## Commands
@@ -298,6 +300,19 @@ make check  # lint and test
 
 Use `TOFU=terraform` (e.g. `make check TOFU=terraform`) with Terraform. `tofu test` applies any run without
 `command = plan`, creating real resources: keep test runs plan-only unless the user asks otherwise.
+<%- else if eq .Type "lua" %>
+
+```sh
+make install  # luarocks install --local: dependencies, busted, luacheck
+make run      # lua bin/<% .Name %>.lua (with src/ on the module path)
+make test     # busted
+make fmt      # stylua src spec bin
+make lint     # luacheck, stylua --check and luarocks lint
+make check    # lint and test
+```
+
+Keep the code portable to Lua 5.1 through 5.5 and LuaJIT (luacheck's `std = "min"`): CI tests 5.4, 5.5 and
+LuaJIT. A new module goes in `src/` and must also be listed under `build.modules` in the rockspec.
 <%- else %>
 
 No build or test runner is configured yet for this language-agnostic (`<% .Type %>`) project. Document project-specific build, test, lint, and format commands here as tooling is added.
@@ -467,6 +482,13 @@ without JavaScript where possible. The Content-Security-Policy forbids inline sc
 - `versions.tf` — required OpenTofu version and providers
 - `variables.tf`, `main.tf`, `outputs.tf` — module inputs, logic and outputs
 - `tests/greeting.tftest.hcl` — `tofu test` suite (plan-only)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "lua" %>
+
+- `src/<% .Snake %>.lua` — library module; `bin/<% .Name %>.lua` — command-line entry point
+- `spec/` — busted specs (`.busted` puts `src/` on the module path)
+- `<% .LuaRock %>-dev-1.rockspec` — LuaRocks package (modules, command, dependencies)
+- `.luacheckrc`, `.stylua.toml` — lint and format config
 - `docs/` — documentation and architecture decision records
 <%- else %>
 

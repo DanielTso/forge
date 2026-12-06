@@ -450,6 +450,7 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		RubyVersion:     det.RubyVersion,
 		JavaVersion:     det.JavaVersion,
 		DjangoWSGI:      det.DjangoWSGI,
+		LuaRockspec:     det.LuaRockspec,
 		Author:          args.Author,
 		License:         args.License,
 	}

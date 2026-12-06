@@ -363,6 +363,8 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"gradle/actions/setup-gradle", "gradle-version", "9.9.3"},
 		{"actions/setup-java", "java-version", DefaultJavaVersion},
 		{"opentofu/setup-opentofu", "tofu_version", "1.13"},
+		{"leafo/gh-actions-lua", "luaVersion", "5.4"},
+		{"JohnnyMorganz/stylua-action", "version", "2.6.0"},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -787,5 +789,43 @@ func TestUpgradeReportsTofuVersion(t *testing.T) {
 	all := strings.Join(plan.Advisories, "\n")
 	if len(plan.Advisories) != 1 || !strings.Contains(all, "opentofu/setup-opentofu tofu_version 1.6.x -> 1.13.x") {
 		t.Fatalf("want one advisory 1.6.x -> 1.13.x, got:\n%s", all)
+	}
+}
+
+// TestUpgradeReportsLuaVersions: luaVersion is camelCase, and both it and the StyLua version are
+// advise-only (a new Lua is a new language version; a new StyLua can reformat code). A matrix
+// expression (${{ matrix.lua }}) is not a version and is left alone.
+func TestUpgradeReportsLuaVersions(t *testing.T) {
+	dir := t.TempDir()
+	writeWorkflow(t, dir, "ci.yml", `jobs:
+  t:
+    steps:
+      - uses: leafo/gh-actions-lua@v13
+        with:
+          luaVersion: ${{ matrix.lua }}
+      - uses: leafo/gh-actions-lua@v13
+        with:
+          luaVersion: "5.3"
+      - uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: "2.0.1"
+          args: --check src
+`)
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 0 {
+		t.Fatalf("lua versions are advise-only, got changes %+v", plan.Changes)
+	}
+	all := strings.Join(plan.Advisories, "\n")
+	for _, w := range []string{"leafo/gh-actions-lua luaVersion 5.3 -> 5.4", "JohnnyMorganz/stylua-action version 2.0.1 -> 2.6.0"} {
+		if !strings.Contains(all, w) {
+			t.Errorf("missing advisory %q in:\n%s", w, all)
+		}
+	}
+	if len(plan.Advisories) != 2 {
+		t.Errorf("want 2 advisories, got:\n%s", all)
 	}
 }

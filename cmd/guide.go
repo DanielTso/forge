@@ -22,7 +22,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Command-line tool",
 		summary: "terminal apps, utilities, and developer tools",
-		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift"},
+		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "lua"},
 	},
 	{
 		label:   "Website or web app",
@@ -37,12 +37,12 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Reusable library or package",
 		summary: "shared code or modules for other projects",
-		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift"},
+		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "lua"},
 	},
 	{
 		label:   "Quick script or prototype",
 		summary: "small scripts, experiments, and automation",
-		types:   []string{"python", "shell", "ruby", "php", "bun", "deno", "node"},
+		types:   []string{"python", "shell", "ruby", "php", "lua", "bun", "deno", "node"},
 	},
 	{
 		label:   "Infrastructure as code",
@@ -328,6 +328,11 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: "src/server.js (Node backend) serving public/index.html, css/ and js/app.js (the web page)",
 			tests: "test/server.test.js (HTTP tests against the real server) and test/greeting.test.js",
+		}
+	case "lua":
+		return tourSpec{
+			entry: fmt.Sprintf("bin/%s.lua (command) and src/%s.lua (module)", opts.Name, opts.Snake),
+			tests: fmt.Sprintf("spec/%s_spec.lua (busted)", opts.Snake),
 		}
 	case "opentofu":
 		return tourSpec{

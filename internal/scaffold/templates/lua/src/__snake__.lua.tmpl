@@ -1,0 +1,17 @@
+--- Greeting helpers for the project's command.
+local M = {}
+
+--- The module's version.
+M.VERSION = "0.1.0"
+
+--- Returns a greeting for name, or for the world when name is nil or empty.
+-- @tparam[opt] string name who to greet
+-- @treturn string the greeting
+function M.greet(name)
+  if name == nil or name == "" then
+    return "Hello, world!"
+  end
+  return "Hello, " .. name .. "!"
+end
+
+return M

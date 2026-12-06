@@ -1,0 +1,21 @@
+local app = require("<% .Snake %>")
+
+describe("greet", function()
+  it("greets the world without a name", function()
+    assert.are.equal("Hello, world!", app.greet())
+  end)
+
+  it("greets the world for an empty name", function()
+    assert.are.equal("Hello, world!", app.greet(""))
+  end)
+
+  it("greets a name", function()
+    assert.are.equal("Hello, Ada!", app.greet("Ada"))
+  end)
+end)
+
+describe("VERSION", function()
+  it("is a version string", function()
+    assert.matches("^%d+%.%d+%.%d+", app.VERSION)
+  end)
+end)

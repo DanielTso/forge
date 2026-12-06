@@ -1,0 +1,41 @@
+rockspec_format = "3.0"
+package = "<% .LuaRock %>"
+version = "dev-1"
+source = {
+<%- if .RepoURL %>
+  url = <% luastr (printf "git+%s.git" .RepoURL) %>,
+<%- else %>
+  -- TODO: point this at the project's repository (a git+https:// URL) before publishing the rock.
+  url = "git+https://example.com/<% .LuaRock %>.git",
+<%- end %>
+}
+description = {
+  summary = <% luastr .Description %>,
+<%- if .RepoURL %>
+  homepage = <% luastr .RepoURL %>,
+<%- end %>
+<%- if ne .License "none" %>
+  license = "<% .License %>",
+<%- end %>
+  maintainer = <% luastr .Author %>,
+}
+dependencies = {
+  "lua >= 5.1",
+}
+test_dependencies = {
+  "busted",
+}
+test = {
+  type = "busted",
+}
+build = {
+  type = "builtin",
+  modules = {
+    ["<% .Snake %>"] = "src/<% .Snake %>.lua",
+  },
+  install = {
+    bin = {
+      ["<% .Name %>"] = "bin/<% .Name %>.lua",
+    },
+  },
+}

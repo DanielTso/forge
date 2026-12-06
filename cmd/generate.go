@@ -142,6 +142,17 @@ func printNextSteps(w io.Writer, opts scaffold.Options, dir string) {
 			fmt.Fprintf(w, "  %s\n", step)
 		}
 	}
+	// AI coding agents (Claude Code, Codex, ...) work best with a guide to the project; forge can write one,
+	// unless the folder already has one (forge init in an existing project).
+	if _, err := os.Lstat(filepath.Join(dir, "AGENTS.md")); err != nil {
+		// The type and name are passed on: detection alone would see a new go-service as go-cli, and a
+		// project made with --name in a differently named folder would get the folder's name.
+		fmt.Fprintln(w, "\nUsing an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? In the project, run")
+		// The module too, always: detection cannot recover a java, kotlin or php module given with -m, and
+		// could pick up an unrelated go.mod beside a project that uses the default module.
+		fmt.Fprintf(w, "  forge add agents -t %s --name %s -m %s\n", opts.Type, quoteShellArg(opts.Name), quoteShellArg(opts.Module))
+		fmt.Fprintln(w, "for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.")
+	}
 }
 
 func quoteShellArg(s string) string {

@@ -6,6 +6,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `lua` project type (28 types): a Lua module (`src/<snake>.lua`) and command (`bin/<name>.lua`) packaged as a
+  LuaRocks rock (`<name>-dev-1.rockspec`, lowercase as LuaRocks requires), so `luarocks make` installs both.
+  busted specs, luacheck with the `min` standard (the code keeps running on Lua 5.1 through 5.5 and LuaJIT),
+  StyLua, `luarocks lint`, and a Makefile (`install`, `test`, `run`, `lint`, `fmt`, `check`, `rock`). CI tests on
+  Lua 5.4, 5.5 and LuaJIT and lints on 5.4, because luacheck 1.2 does not run on Lua 5.5 yet (on 5.5,
+  `make install` installs luacheck's development version, which does).
+  `forge add dockerfile` builds the rock on Alpine into a ~10 MB image that runs as a non-root user. New
+  projects may not be named like a standard library module (`string`, `os`, ...) or a rock busted and
+  luacheck use (`busted`, `say`, `penlight`, ...).
+- Detection: a top-level `*.rockspec`, `.luacheckrc` or `.busted` is a Lua project (the name comes from the
+  rockspec, spelled like the command in `bin/`; the Makefile, CI and Dockerfile build the project's own
+  rockspec, its dev rockspec if it has one, else the newest release).
+- `forge upgrade` reports newer `leafo/gh-actions-lua` `luaVersion` and `JohnnyMorganz/stylua-action` `version`
+  pins (advisories only). Camel-case `with:` keys are now recognised.
+- `forge new --guide` offers `lua` for command-line tools, libraries and scripts, with a file tour.
+- After creating a project, `forge new` and `forge init` suggest `forge add agents` for people using an AI coding
+  agent (an `AGENTS.md`, plus a `CLAUDE.md` that imports it); skipped when the folder already has an `AGENTS.md`.
+
+### Fixed
+
+- `rust`: the generated README said `make build` runs `cargo build`; it runs `cargo build --release`. A new test
+  checks that every `make` target a generated README or AGENTS.md mentions exists in that project's Makefile.
+
 ## [0.15.0] - 2026-12-06
 
 ### Added

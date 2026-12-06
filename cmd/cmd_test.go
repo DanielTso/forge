@@ -47,6 +47,42 @@ func TestNewCreatesProject(t *testing.T) {
 	}
 }
 
+// TestNextStepsSuggestAgents: after creating a project forge points AI-agent users at `forge add agents`,
+// but not when the folder already has an AGENTS.md.
+func TestNextStepsSuggestAgents(t *testing.T) {
+	dir := t.TempDir()
+	out, err := run(t, "new", "demo", "-t", "rust", "-o", dir, "--no-git")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "  forge add agents -t rust --name demo -m demo\n") {
+		t.Errorf("next steps do not suggest forge add agents:\n%s", out)
+	}
+	out, err = run(t, "new", "widget", "-t", "kotlin", "-o", dir, "--no-git", "-m", "github.com/me/widget")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "  forge add agents -t kotlin --name widget -m github.com/me/widget\n") {
+		t.Errorf("next steps do not suggest forge add agents:\n%s", out)
+	}
+
+	existing := filepath.Join(t.TempDir(), "has-agents")
+	if err := os.MkdirAll(existing, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(existing, "AGENTS.md"), []byte("# Guide\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(existing)
+	out, err = run(t, "init", "-t", "rust", "--no-git")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if strings.Contains(out, "forge add agents") {
+		t.Errorf("suggested forge add agents although AGENTS.md exists:\n%s", out)
+	}
+}
+
 func TestNewInsideRepoNamesTheRepo(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
@@ -142,7 +178,7 @@ func TestList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"go-cli", "go-service", "go-lib", "python", "node", "rust", "typescript", "deno", "gleam", "zig", "bun", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "opentofu", "node-web", "nextjs", "fastapi", "django", "go-web", "generic", "MIT"} {
+	for _, want := range []string{"go-cli", "go-service", "go-lib", "python", "node", "rust", "typescript", "deno", "gleam", "zig", "bun", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "opentofu", "node-web", "nextjs", "fastapi", "django", "go-web", "lua", "generic", "MIT"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list output missing %q", want)
 		}
@@ -174,6 +210,7 @@ func TestNewAllLanguageTypes(t *testing.T) {
 		"fastapi":    "src/demo_app/main.py",
 		"django":     "demo_app/settings.py",
 		"go-web":     "internal/web/web.go",
+		"lua":        "demo-app-dev-1.rockspec",
 	}
 	for typ, manifest := range want {
 		dir := t.TempDir()

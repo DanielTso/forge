@@ -281,6 +281,7 @@ func TestGeneratedNonGoProjectsWork(t *testing.T) {
 	t.Run("nextjs", testNextjsProject)
 	t.Run("fastapi", testFastAPIProject)
 	t.Run("django", testDjangoProject)
+	t.Run("lua", testLuaProject)
 }
 
 // genType generates a project of type typ named name in a fresh temp dir and returns its path.

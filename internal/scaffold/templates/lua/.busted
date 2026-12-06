@@ -1,0 +1,9 @@
+-- busted configuration: the specs find the project's modules in src/.
+return {
+  _all = {
+    lpath = "src/?.lua;src/?/init.lua",
+  },
+  default = {
+    ROOT = { "spec" },
+  },
+}

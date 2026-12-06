@@ -139,6 +139,14 @@ build/
 xcuserdata/
 DerivedData/
 <% end -%>
+<% if .IsLua %>
+# Lua (/.lua/ and /.luarocks/ are where CI installs Lua and LuaRocks)
+/lua_modules/
+/.lua/
+/.luarocks/
+*.rock
+luacov.*.out
+<% end -%>
 <% if .IsOpenTofu %>
 # OpenTofu / Terraform (commit .terraform.lock.hcl)
 .terraform/

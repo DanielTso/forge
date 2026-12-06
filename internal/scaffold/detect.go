@@ -34,6 +34,8 @@ type Detected struct {
 	JavaVersion string
 	// DjangoWSGI is the WSGI module next to the settings module manage.py names, e.g. "config.wsgi".
 	DjangoWSGI string
+	// LuaRockspec is the rockspec a Lua project's Makefile, CI and Dockerfile build, e.g. "tool-dev-1.rockspec".
+	LuaRockspec string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -154,6 +156,11 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
+	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
+	// C module can carry a CMakeLists.txt too.
+	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
+		d.Type = "lua"
+		d.Name, d.LuaRockspec = luaRockName(dir), luaRockspec(dir)
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
 		d.Name = cmakeProjectName(dir)
@@ -1008,6 +1015,67 @@ func hasTofuFiles(dir string) bool {
 		}
 	}
 	return false
+}
+
+// luaRockspec returns the regular *.rockspec file at the top of dir that the project builds, or "": a
+// development rockspec (version dev or scm, as `luarocks make` from a checkout expects) if there is one,
+// otherwise the release with the highest version.
+func luaRockspec(dir string) string {
+	var specs []string
+	for _, e := range projectReadDir(dir, ".") {
+		// A name forge could not safely write into a Makefile or workflow is ignored (rockspecFileRe).
+		if n := e.Name(); rockspecFileRe.MatchString(n) && projectIsFile(dir, n) {
+			specs = append(specs, n)
+		}
+	}
+	sort.Strings(specs)
+	best, bestVer := "", ""
+	for _, n := range specs {
+		ver := rockspecVersion(n)
+		if ver == "dev" || ver == "scm" {
+			return n
+		}
+		if best == "" || (numericVersionRe.MatchString(ver) && (!numericVersionRe.MatchString(bestVer) || compareVersions(ver, bestVer) > 0)) {
+			best, bestVer = n, ver
+		}
+	}
+	return best
+}
+
+// rockspecVersion returns the version part of <package>-<version>-<revision>.rockspec, or "".
+func rockspecVersion(file string) string {
+	parts := strings.Split(strings.TrimSuffix(file, ".rockspec"), "-")
+	if len(parts) < 3 {
+		return ""
+	}
+	return parts[len(parts)-2]
+}
+
+// luaRockName returns the package name from the rockspec's file name (<package>-<version>-<revision>.rockspec,
+// which LuaRocks requires to match its contents), or "" when there is none or it is not a valid project name.
+func luaRockName(dir string) string {
+	stem := strings.TrimSuffix(luaRockspec(dir), ".rockspec")
+	i := strings.LastIndex(stem, "-")
+	if i < 0 {
+		return ""
+	}
+	j := strings.LastIndex(stem[:i], "-")
+	if j <= 0 {
+		return ""
+	}
+	name := stem[:j]
+	if ValidateName(name) != nil {
+		return ""
+	}
+	// LuaRocks lowercases the package name; the command in bin/ keeps the project's own spelling
+	// (forge names it bin/<Name>.lua), which forge add needs to point a Dockerfile at it.
+	for _, e := range projectReadDir(dir, "bin") {
+		if cmd, ok := strings.CutSuffix(e.Name(), ".lua"); ok && strings.ToLower(cmd) == name && cmd != name &&
+			ValidateName(cmd) == nil && projectIsFile(dir, "bin/"+e.Name()) {
+			return cmd
+		}
+	}
+	return name
 }
 
 // fileExists reports whether name is a regular file inside dir; a symlink that leaves dir counts as

@@ -1,0 +1,5 @@
+#!/usr/bin/env lua
+-- Command-line entry point. Installed by `luarocks make`; from a checkout, run `make run`.
+local app = require("<% .Snake %>")
+
+print(app.greet(arg[1]))
