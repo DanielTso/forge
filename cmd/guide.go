@@ -22,7 +22,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Command-line tool",
 		summary: "terminal apps, utilities, and developer tools",
-		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "lua"},
+		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "haskell", "lua"},
 	},
 	{
 		label:   "Website or web app",
@@ -37,7 +37,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Reusable library or package",
 		summary: "shared code or modules for other projects",
-		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "lua"},
+		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "haskell", "lua"},
 	},
 	{
 		label:   "Quick script or prototype",
@@ -333,6 +333,11 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("bin/%s.lua (command) and src/%s.lua (module)", opts.Name, opts.Snake),
 			tests: fmt.Sprintf("spec/%s_spec.lua (busted)", opts.Snake),
+		}
+	case "haskell":
+		return tourSpec{
+			entry: fmt.Sprintf("app/Main.hs (command) and src/%s.hs (library)", opts.Pascal),
+			tests: "test/Main.hs (hspec)",
 		}
 	case "opentofu":
 		return tourSpec{

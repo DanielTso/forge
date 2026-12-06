@@ -1,0 +1,15 @@
+module Main (main) where
+
+<% if lt .Pascal "System.Environment" -%>
+import <% .Pascal %> (greet)
+import System.Environment (getArgs)
+
+<% else -%>
+import System.Environment (getArgs)
+import <% .Pascal %> (greet)
+
+<% end -%>
+main :: IO ()
+main = do
+  args <- getArgs
+  putStrLn (greet (unwords (take 1 args)))

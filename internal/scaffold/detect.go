@@ -156,6 +156,10 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
+	// A Cabal package (or a cabal.project / Stack project) is a Haskell project.
+	case cabalFile(dir) != "" || fileExists(dir, "cabal.project") || fileExists(dir, "stack.yaml"):
+		d.Type = "haskell"
+		d.Name = cabalPackageName(dir)
 	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
 	// C module can carry a CMakeLists.txt too.
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
@@ -1076,6 +1080,42 @@ func luaRockName(dir string) string {
 		}
 	}
 	return name
+}
+
+// cabalFile returns the first (by name) regular *.cabal file at the top of dir, or "".
+func cabalFile(dir string) string {
+	var files []string
+	for _, e := range projectReadDir(dir, ".") {
+		if n := e.Name(); strings.HasSuffix(n, ".cabal") && len(n) > len(".cabal") && projectIsFile(dir, n) {
+			files = append(files, n)
+		}
+	}
+	sort.Strings(files)
+	if len(files) == 0 {
+		return ""
+	}
+	return files[0]
+}
+
+// cabalNameRe matches a Cabal package's top-level name field (field names are case-insensitive).
+var cabalNameRe = regexp.MustCompile(`(?mi)^name[ \t]*:[ \t]*([A-Za-z0-9-]+)[ \t]*\r?$`)
+
+// cabalPackageName returns the package name from the project's .cabal file (its name field, else the
+// file name), or "" when there is none or it is not a valid project name.
+func cabalPackageName(dir string) string {
+	f := cabalFile(dir)
+	if f == "" {
+		return ""
+	}
+	if b, ok := readSmallRegularFile(dir, f); ok {
+		if m := cabalNameRe.FindSubmatch(b); m != nil && ValidateName(string(m[1])) == nil {
+			return string(m[1])
+		}
+	}
+	if name := strings.TrimSuffix(f, ".cabal"); ValidateName(name) == nil {
+		return name
+	}
+	return ""
 }
 
 // fileExists reports whether name is a regular file inside dir; a symlink that leaves dir counts as

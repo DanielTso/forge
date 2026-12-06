@@ -1,0 +1,65 @@
+cabal-version:      3.0
+name:               <% .HaskellPackage %>
+version:            0.1.0
+synopsis:           <% cabaltext .Description %>
+description:
+  <% cabaltext .Description %>
+  .
+  See README.md for usage.
+<%- if .RepoURL %>
+homepage:           <% .RepoURL %>
+bug-reports:        <% .RepoURL %>/issues
+<%- end %>
+<%- if ne .License "none" %>
+license:            <% .License %>
+license-file:       LICENSE
+<%- end %>
+author:             <% cabaltext .Author %>
+maintainer:         <% cabaltext .Author %>
+build-type:         Simple
+extra-doc-files:
+  CHANGELOG.md
+  README.md
+
+tested-with:        GHC ==9.10 || ==9.12 || ==9.14
+<%- if .RepoURL %>
+
+source-repository head
+  type:     git
+  location: <% .RepoURL %>
+<%- end %>
+
+common warnings
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wmissing-deriving-strategies
+    -Wredundant-constraints -Wunused-packages
+
+library
+  import:           warnings
+  exposed-modules:  <% .Pascal %>
+  build-depends:    base >=4.20 && <5
+  hs-source-dirs:   src
+  default-language: GHC2021
+
+executable <% .HaskellPackage %>
+  import:           warnings
+  main-is:          Main.hs
+  build-depends:
+    , base  >=4.20 && <5
+    , <% .HaskellPackage %>
+
+  hs-source-dirs:   app
+  default-language: GHC2021
+
+test-suite <% .HaskellPackage %>-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  main-is:          Main.hs
+  build-depends:
+    , base   >=4.20 && <5
+    , hspec  >=2.11 && <3
+    , <% .HaskellPackage %>
+
+  hs-source-dirs:   test
+  default-language: GHC2021

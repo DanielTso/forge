@@ -189,6 +189,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make test", "make run"},
 	},
 	{
+		ID: "haskell", Lang: "haskell",
+		Description: "Haskell library and command (Cabal, hspec, HLint, Ormolu, CI on GHC 9.10-9.14)",
+		Sets:        []string{"common", "haskell"},
+		NextSteps:   []string{"make install", "make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

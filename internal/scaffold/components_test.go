@@ -244,6 +244,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"django":     "pytest-django",
 		"go-web":     "hx-get",
 		"lua":        "busted",
+		"haskell":    "hspec",
 		"generic":    "my-proj",
 	}
 
@@ -262,7 +263,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 			if strings.TrimSpace(body) == "" {
 				t.Fatalf("AGENTS.md is empty for %s", pt.ID)
 			}
-			for _, bad := range []string{"<%", "%>", "__name__", "__pkg__", "__snake__", "__pascal__", "__javapath__", "__rock__"} {
+			for _, bad := range []string{"<%", "%>", "__name__", "__pkg__", "__snake__", "__pascal__", "__javapath__", "__rock__", "__hspkg__"} {
 				if strings.Contains(body, bad) {
 					t.Errorf("AGENTS.md for %s contains unrendered marker %q", pt.ID, bad)
 				}

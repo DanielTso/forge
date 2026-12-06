@@ -1,0 +1,44 @@
+.DEFAULT_GOAL := help
+
+CABAL ?= cabal
+HLINT ?= hlint
+ORMOLU ?= ormolu
+HS_FILES = $(shell find src app test -name '*.hs')
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Download the package index and build the dependencies (hspec included)
+	$(CABAL) update
+	$(CABAL) build all --only-dependencies
+
+.PHONY: build
+build: ## Build the library, the command and the tests
+	$(CABAL) build all
+
+.PHONY: run
+run: ## Run the command
+	$(CABAL) run -v0 exe:<% .HaskellPackage %>
+
+.PHONY: test
+test: ## Run the hspec tests
+	$(CABAL) test all --test-show-details=direct
+
+.PHONY: lint
+lint: ## Lint with HLint, check formatting with Ormolu, and check the package description
+	$(HLINT) src app test
+	$(ORMOLU) --mode check $(HS_FILES)
+	$(CABAL) check
+
+.PHONY: fmt
+fmt: ## Format the code with Ormolu
+	$(ORMOLU) --mode inplace $(HS_FILES)
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: clean
+clean: ## Remove build output
+	$(CABAL) clean

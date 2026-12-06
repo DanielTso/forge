@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-06
+
+### Added
+
+- `haskell` project type (29 types): a Haskell library (`src/<Pascal>.hs`) and command (`app/Main.hs`) in one
+  Cabal package (`<name>.cabal`; `.` and `_` in the name become `-`, as Cabal requires), GHC2021, `-Wall` and
+  `-Wunused-packages`, hspec tests (`test/Main.hs`), HLint (`.hlint.yaml`), Ormolu, `cabal check`, and a Makefile
+  (`install`, `build`, `run`, `test`, `lint`, `fmt`, `check`). CI builds and tests on GHC 9.10, 9.12 and 9.14,
+  caches the cabal store, and fails on any HLint hint. `forge add dockerfile` builds with the official
+  `haskell:9.12-slim-bookworm` image and runs the binary on `debian:13-slim` as a non-root user.
+- On create, forge refuses Haskell names Cabal or GHC cannot build: a name with a part that has no letter
+  (`tool-2`), the modules `Prelude`, `Main`, `Foreign` and `Numeric`, and packages GHC ships or hspec uses
+  (`base`, `text`, `hspec`, `QuickCheck`, ...). Free text in the cabal file is made safe for Cabal, which has no
+  escapes (line breaks and control characters become spaces, a leading `{` is dropped).
+- Detection: a top-level `*.cabal`, `cabal.project` or `stack.yaml` is a Haskell project (the name comes from
+  the cabal file's `name:` field).
+- `forge upgrade` reports newer `haskell-actions/hlint-setup` and `haskell-actions/run-ormolu` versions and
+  `haskell` base images as advisories.
+- `forge new --guide` offers `haskell` for command-line tools and libraries, with a file tour.
+
 ## [0.16.0] - 2026-12-06
 
 ### Added
@@ -353,7 +373,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/DanielTso/forge/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/DanielTso/forge/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/DanielTso/forge/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/DanielTso/forge/compare/v0.13.0...v0.14.0

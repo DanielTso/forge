@@ -175,6 +175,9 @@ var toolKeys = map[string]map[string]toolPolicy{
 	// stylua --check): report both, never rewrite.
 	"leafo/gh-actions-lua":        {"luaVersion": toolAdvise},
 	"JohnnyMorganz/stylua-action": {"version": toolAdvise},
+	// A new HLint can add hints and a new Ormolu can format differently, failing CI: report, never rewrite.
+	"haskell-actions/hlint-setup": {"version": toolAdvise},
+	"haskell-actions/run-ormolu":  {"version": toolAdvise},
 }
 
 var (
@@ -229,6 +232,8 @@ var imagePolicies = map[string]imagePolicy{
 	"php":                              {policy: toolAdvise, suffix: "-cli"},
 	"swift":                            {policy: toolAdvise, suffix: "", optionalSuffix: "-slim"},
 	"gradle":                           {policy: toolAdvise, gradle: true},
+	// A new GHC can need code changes (and the tag names its Debian release).
+	"haskell": {policy: toolAdvise, suffix: "-slim-bookworm"},
 	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag;
 	// rust:1 and composer:2 are floating major tags.
 }

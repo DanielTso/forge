@@ -321,7 +321,7 @@ func TestRenderAllTypes(t *testing.T) {
 				if strings.HasSuffix(f.Path, ".tmpl") {
 					t.Errorf("%s still has .tmpl suffix", f.Path)
 				}
-				if strings.Contains(f.Path, "__name__") || strings.Contains(f.Path, "__pkg__") || strings.Contains(f.Path, "__snake__") || strings.Contains(f.Path, "__pascal__") || strings.Contains(f.Path, "__javapath__") || strings.Contains(f.Path, "__rock__") {
+				if strings.Contains(f.Path, "__name__") || strings.Contains(f.Path, "__pkg__") || strings.Contains(f.Path, "__snake__") || strings.Contains(f.Path, "__pascal__") || strings.Contains(f.Path, "__javapath__") || strings.Contains(f.Path, "__rock__") || strings.Contains(f.Path, "__hspkg__") {
 					t.Errorf("%s has unreplaced placeholder", f.Path)
 				}
 				if strings.Contains(string(f.Content), "<%") || strings.Contains(string(f.Content), "%>") {

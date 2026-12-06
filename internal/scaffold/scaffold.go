@@ -189,6 +189,9 @@ func (o Options) IsOpenTofu() bool { return o.Lang() == "opentofu" }
 // IsLua reports whether the project type is a Lua project.
 func (o Options) IsLua() bool { return o.Lang() == "lua" }
 
+// IsHaskell reports whether the project type is a Haskell project.
+func (o Options) IsHaskell() bool { return o.Lang() == "haskell" }
+
 // PHPVendor is the Composer vendor: the GitHub user for a github.com/<user>/... module, else "app".
 func (o Options) PHPVendor() string {
 	parts := strings.Split(o.Module, "/")
@@ -275,6 +278,14 @@ func (o Options) NpmName() string { return strings.ToLower(o.Name) }
 // LuaRock is the project's LuaRocks package name. LuaRocks lowercases package names and refuses a
 // rockspec whose file name differs from its contents, so the rock (and its rockspec file) is lowercase.
 func (o Options) LuaRock() string { return strings.ToLower(o.Name) }
+
+// HaskellPackage is the project's Cabal package name, also used for its executable: the name with each
+// run of '.', '_' and '-' turned into one '-' (Cabal allows letters, digits and single hyphens), e.g.
+// "My.Cool-App" -> "My-Cool-App". CheckNewProject refuses a name whose hyphen-separated parts are not
+// all valid (each needs a letter).
+func (o Options) HaskellPackage() string {
+	return strings.Join(strings.FieldsFunc(o.Name, func(r rune) bool { return r == '.' || r == '_' || r == '-' }), "-")
+}
 
 // RepoURL is "https://" + Module when Module looks like a repository path (a host with a dot, then a
 // path, e.g. github.com/me/tool), or "" when it is a bare name (forge's default Module for non-Go projects).
@@ -397,6 +408,17 @@ func (o Options) CheckNewProject() error {
 	if o.IsLua() && (slices.Contains(luaReservedModules, o.Snake) || slices.Contains(luaReservedRocks, o.LuaRock())) {
 		return fmt.Errorf("invalid project name %q for a Lua project: module %q or rock %q clashes with a Lua standard library module or a rock the project's tools use", o.Name, o.Snake, o.LuaRock())
 	}
+	if o.IsHaskell() {
+		for _, part := range strings.Split(o.HaskellPackage(), "-") {
+			if !strings.ContainsFunc(part, unicode.IsLetter) {
+				return fmt.Errorf("invalid project name %q for a Haskell package: each part between '-', '.' or '_' needs a letter (%q has none)", o.Name, part)
+			}
+		}
+	}
+	if o.IsHaskell() && (slices.Contains(haskellReservedModules, o.Pascal) ||
+		slices.ContainsFunc(haskellReservedPackages, func(n string) bool { return strings.EqualFold(n, o.HaskellPackage()) })) {
+		return fmt.Errorf("invalid project name %q for a Haskell project: module %q or package %q clashes with a module of base or a package GHC or hspec uses", o.Name, o.Pascal, o.HaskellPackage())
+	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
 	}
@@ -505,6 +527,21 @@ var rubyReservedGems = []string{"bundler", "minitest", "rake", "rubocop"}
 // kotlinKeywords are Kotlin's hard keywords, which cannot be package name segments.
 var kotlinKeywords = strings.Fields(`as break class continue do else false for fun if in interface is
 	null object package return super this throw true try typealias typeof val var when while`)
+
+// haskellReservedModules are module names the library must not take: base's top-level modules (an
+// import of them would be ambiguous) and Main (the executable's and the test suite's module).
+var haskellReservedModules = strings.Fields(`Foreign Main Numeric Prelude`)
+
+// haskellReservedPackages are the packages that ship with GHC and those hspec depends on (from a build
+// plan with GHC 9.10 to 9.14, plus Win32 for Windows): a local package of the same name would replace
+// them for the whole build. Compared case-insensitively, as Hackage does.
+var haskellReservedPackages = strings.Fields(`Cabal Cabal-syntax HUnit QuickCheck Win32 ansi-terminal
+	ansi-terminal-types array base binary bytestring call-stack colour containers deepseq directory exceptions
+	file-io filepath ghc ghc-bignum ghc-boot ghc-boot-th ghc-compact ghc-experimental ghc-heap ghc-internal
+	ghc-platform ghc-prim ghc-toolchain ghci haddock-api haddock-library haskeline haskell-lexer hpc hspec
+	hspec-core hspec-discover hspec-expectations integer-gmp mtl os-string parsec pretty process quickcheck-io
+	random rts semaphore-compat splitmix stm system-cxx-std-lib template-haskell terminfo text time
+	transformers unix xhtml`)
 
 // luaReservedModules are module names a Lua project must not take: the standard library (plus LuaJIT's
 // bit, ffi and jit) is already in package.loaded, so require would return it instead of the project's
@@ -741,7 +778,7 @@ func renderSet(set string, opts Options) ([]File, error) {
 			return err
 		}
 
-		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath(), "__rock__", opts.LuaRock()).Replace(rel)
+		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath(), "__rock__", opts.LuaRock(), "__hspkg__", opts.HaskellPackage()).Replace(rel)
 		content := raw
 		if strings.HasSuffix(dest, ".tmpl") {
 			dest = strings.TrimSuffix(dest, ".tmpl")
@@ -780,6 +817,8 @@ var templateFuncs = template.FuncMap{
 	// luastr is a double-quoted Lua string literal valid from Lua 5.1 on: control bytes use the decimal
 	// \ddd escape (always three digits, so a following digit cannot extend it).
 	"luastr": luaString,
+	// cabaltext is free text for a one-line Cabal field (synopsis, author): see cabalText.
+	"cabaltext": cabalText,
 	// xml escapes text for an XML element.
 	"xml": func(s string) string {
 		var b strings.Builder
@@ -811,6 +850,21 @@ func quoteString(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+// cabalText makes s safe as the value of a Cabal field. Cabal fields have no escapes: a line break
+// would end the field, a control character is a parse error and a leading '{' opens a layout block. So
+// every run of whitespace and control characters becomes one space, invalid UTF-8 is replaced, and
+// leading braces are dropped. An empty result becomes "TODO".
+func cabalText(s string) string {
+	s = strings.Join(strings.FieldsFunc(strings.ToValidUTF8(s, "\uFFFD"), func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	}), " ")
+	s = strings.TrimLeft(s, "{ ")
+	if s == "" {
+		return "TODO"
+	}
+	return s
 }
 
 // luaString returns s as a double-quoted Lua string literal. Lua strings are bytes, so UTF-8 text is

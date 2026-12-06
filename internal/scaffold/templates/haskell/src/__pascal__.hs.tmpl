@@ -1,0 +1,14 @@
+-- | The library: everything the command does lives here, so the tests can reach it.
+module <% .Pascal %> (greet, version) where
+
+import Data.Char (isSpace)
+
+-- | The library version (keep it in step with the version in the cabal file).
+version :: String
+version = "0.1.0"
+
+-- | Greets someone by name, or the world when the name is empty or blank.
+greet :: String -> String
+greet name
+  | all isSpace name = "Hello, world!"
+  | otherwise = "Hello, " ++ name ++ "!"

@@ -186,6 +186,18 @@ make rock    # install the module and the <% .Name %> command with LuaRocks
 
 `luarocks install --local` puts commands in `~/.luarocks/bin`: run `eval "$(luarocks path)"` (or add it to your
 shell profile) so `busted`, `luacheck` and `<% .Name %>` are found.
+<% else if .IsHaskell -%>
+Needs GHC 9.10 or newer and cabal (both from [GHCup](https://www.haskell.org/ghcup/)), plus
+[HLint](https://github.com/ndmitchell/hlint) and [Ormolu](https://github.com/tweag/ormolu) for `make check`.
+
+```sh
+make install # cabal update, then build the dependencies (hspec)
+make test    # cabal test (hspec)
+make check   # HLint, Ormolu check, cabal check and tests
+make run     # cabal run <% .HaskellPackage %>
+```
+
+`cabal install` puts the `<% .HaskellPackage %>` command in `~/.local/bin` (or `~/.cabal/bin`).
 <% else if .IsOpenTofu -%>
 ```sh
 make init    # tofu init -backend=false

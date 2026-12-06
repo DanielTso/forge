@@ -66,6 +66,12 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"opentofu/setup-opentofu", "tofu_version"},
 		{"leafo/gh-actions-lua", "luaVersion"},
 		{"JohnnyMorganz/stylua-action", "version"},
+		{"haskell-actions/hlint-setup", "version"},
+	}
+	// forge's CI installs Ormolu itself (run-ormolu only formats, it cannot just install), pinned to the
+	// version the haskell template's run-ormolu step uses.
+	if want := toolPins["haskell-actions/run-ormolu"]["version"]; want == "" || !strings.Contains(ciContent, `ORMOLU_VERSION: "`+want+`"`) {
+		t.Errorf("%s does not install Ormolu %q (ORMOLU_VERSION)", ciPath, want)
 	}
 	for _, c := range checks {
 		want := toolPins[c.action][c.key]

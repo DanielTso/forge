@@ -1,0 +1,327 @@
+package scaffold
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestHaskellTemplate(t *testing.T) {
+	o := Options{Name: "My.Cool-App", Module: "github.com/me/my.cool-app", Type: "haskell", Author: "Jane Doe", Year: 2026}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CheckNewProject(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(o)
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	m := paths(files)
+	get := func(p string) string {
+		t.Helper()
+		f, ok := m[p]
+		if !ok {
+			t.Fatalf("missing %s (have %v)", p, files)
+		}
+		return string(f.Content)
+	}
+
+	for _, p := range []string{"cabal.project", ".hlint.yaml", "docs/architecture.md", "app/Main.hs"} {
+		get(p)
+	}
+	for _, p := range []string{"Dockerfile", ".dockerignore", "My.Cool-App.cabal"} {
+		if _, ok := m[p]; ok {
+			t.Errorf("a new haskell project should not get %s", p)
+		}
+	}
+
+	// Cabal package and executable names allow only letters, digits and single hyphens.
+	cabal := get("My-Cool-App.cabal")
+	for _, want := range []string{
+		"cabal-version:      3.0\n", "name:               My-Cool-App\n", "version:            0.1.0\n",
+		"homepage:           https://github.com/me/my.cool-app\n", "license:            MIT\n", "license-file:       LICENSE\n",
+		"author:             Jane Doe\n", "maintainer:         Jane Doe\n", "location: https://github.com/me/my.cool-app\n",
+		"exposed-modules:  MyCoolApp\n", "executable My-Cool-App\n", "test-suite My-Cool-App-test\n",
+		"hspec  >=2.11 && <3", "-Wunused-packages", "tested-with:        GHC ==9.10 || ==9.12 || ==9.14\n",
+	} {
+		if !strings.Contains(cabal, want) {
+			t.Errorf("cabal file lacks %q:\n%s", want, cabal)
+		}
+	}
+	if !strings.Contains(get("src/MyCoolApp.hs"), "module MyCoolApp (greet, version) where") {
+		t.Error("library module is not MyCoolApp")
+	}
+	for _, p := range []string{"app/Main.hs", "test/Main.hs"} {
+		if !strings.Contains(get(p), "import MyCoolApp (greet") {
+			t.Errorf("%s does not import the library module", p)
+		}
+	}
+	if !strings.Contains(get("test/Main.hs"), `greet "Ada" `+"`shouldBe`"+` "Hello, Ada!"`) {
+		t.Error("the tests do not check the greeting")
+	}
+
+	ci := get(".github/workflows/ci.yml")
+	for _, want := range []string{
+		"haskell-actions/setup@v2", `ghc: ["9.10", "9.12", "9.14"]`, "ghc-version: ${{ matrix.ghc }}",
+		"actions/cache@v6", "path: ${{ steps.setup.outputs.cabal-store }}", "cabal test all --test-show-details=direct",
+		"cabal run -v0 exe:My-Cool-App -- CI", "cabal check", "haskell-actions/hlint-setup@v2", `version: "3.10"`,
+		"haskell-actions/hlint-run@v2", "fail-on: suggestion", "haskell-actions/run-ormolu@v21", `version: "0.9.0.0"`,
+	} {
+		if !strings.Contains(ci, want) {
+			t.Errorf("ci.yml lacks %q", want)
+		}
+	}
+	mk := get("Makefile")
+	for _, want := range []string{"$(CABAL) run -v0 exe:My-Cool-App", "$(HLINT) src app test", "$(ORMOLU) --mode check $(HS_FILES)", "$(CABAL) check"} {
+		if !strings.Contains(mk, want) {
+			t.Errorf("Makefile lacks %q", want)
+		}
+	}
+	gi := get(".gitignore")
+	for _, want := range []string{"dist-newstyle/", ".stack-work/", "cabal.project.local*"} {
+		if !strings.Contains(gi, want) {
+			t.Errorf(".gitignore lacks %q", want)
+		}
+	}
+	if !strings.Contains(get("README.md"), "make run     # cabal run My-Cool-App") {
+		t.Error("README does not document make run")
+	}
+	for p, f := range m {
+		if c := string(f.Content); strings.Contains(c, "<%") || strings.Contains(c, "%>") {
+			t.Errorf("%s contains an unrendered template delimiter", p)
+		}
+	}
+}
+
+// TestHaskellCabalWithoutRepository: a bare module (forge's default for non-Go projects) gets no homepage
+// or source-repository; --license none leaves the license fields out.
+func TestHaskellCabalWithoutRepository(t *testing.T) {
+	o := Options{Name: "tool", Type: "haskell", License: "none", Year: 2026}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cabal := string(paths(files)["tool.cabal"].Content)
+	for _, bad := range []string{"homepage", "bug-reports", "source-repository", "license", "\n\n\n"} {
+		if strings.Contains(cabal, bad) {
+			t.Errorf("cabal file should not contain %q:\n%s", bad, cabal)
+		}
+	}
+}
+
+func TestCabalText(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`Says "hi" \ back -- } x`, `Says "hi" \ back -- } x`},
+		{"two\nlines\r\n\tand  tabs", "two lines and tabs"},
+		{"ctl\x01x", "ctl x"},
+		{"{ braced } text", "braced } text"},
+		{" { {x", "x"},
+		{"bad \xff byte", "bad \uFFFD byte"},
+		{"ünï ☃", "ünï ☃"},
+		{"  ", "TODO"},
+		{"{", "TODO"},
+	} {
+		if got := cabalText(c.in); got != c.want {
+			t.Errorf("cabalText(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestHaskellDescriptionIsSafe(t *testing.T) {
+	o := newOpts(t, "haskell")
+	o.Description = "{line one\nline two\x01"
+	o.Author = "O\"Brien\n{x}"
+	files, err := Render(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cabal := string(paths(files)["my-proj.cabal"].Content)
+	for _, want := range []string{"synopsis:           line one line two\n", "\n  line one line two\n  .\n", "author:             O\"Brien {x}\n"} {
+		if !strings.Contains(cabal, want) {
+			t.Errorf("cabal file lacks %q:\n%s", want, cabal)
+		}
+	}
+}
+
+func TestHaskellNames(t *testing.T) {
+	for _, c := range []struct{ name, pkg, module string }{
+		{"My.Cool-App", "My-Cool-App", "MyCoolApp"},
+		{"my_tool", "my-tool", "MyTool"},
+		{"a..b__c--d", "a-b-c-d", "ABCD"},
+		{"x2y", "x2y", "X2y"},
+	} {
+		o := Options{Name: c.name, Type: "haskell"}
+		if err := o.Normalize(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := o.HaskellPackage(); got != c.pkg {
+			t.Errorf("HaskellPackage(%q) = %q, want %q", c.name, got, c.pkg)
+		}
+		if o.Pascal != c.module {
+			t.Errorf("module for %q = %q, want %q", c.name, o.Pascal, c.module)
+		}
+	}
+}
+
+// TestHaskellReservedNames: a package part without a letter, a module base exports at the top level (or
+// Main), and a package GHC or hspec uses are refused on create; ordinary words, keywords included, are not.
+func TestHaskellReservedNames(t *testing.T) {
+	for _, name := range []string{"tool-2", "v1.2", "app_3", "prelude", "Foreign", "main", "hspec", "HSpec", "text", "base", "QuickCheck", "ghc-prim"} {
+		o := Options{Name: name, Type: "haskell"}
+		if err := o.Normalize(); err != nil {
+			t.Fatalf("Normalize(%q) should pass (only creating refuses it): %v", name, err)
+		}
+		if err := o.CheckNewProject(); err == nil {
+			t.Errorf("CheckNewProject accepted the haskell name %q", name)
+		}
+	}
+	for _, name := range []string{"end", "where", "test", "spec", "data", "tool2", "hspec-extra"} {
+		o := Options{Name: name, Type: "haskell"}
+		if err := o.Normalize(); err != nil {
+			t.Fatal(err)
+		}
+		if err := o.CheckNewProject(); err != nil {
+			t.Errorf("CheckNewProject refused %q: %v", name, err)
+		}
+	}
+	// The reserved names only apply to Haskell.
+	o := Options{Name: "tool-2", Type: "go-cli"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CheckNewProject(); err != nil {
+		t.Errorf("go-cli refused tool-2: %v", err)
+	}
+}
+
+// TestHaskellGHCVersionsAgree: the Dockerfile builds with a GHC the CI matrix tests, and the cabal file's
+// tested-with lists exactly the CI matrix.
+func TestHaskellGHCVersionsAgree(t *testing.T) {
+	ci, err := templateFS.ReadFile("templates/haskell/.github/workflows/ci.yml.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mm := regexp.MustCompile(`ghc: \[([^\]]+)\]`).FindSubmatch(ci)
+	if mm == nil {
+		t.Fatal("haskell ci.yml has no ghc matrix")
+	}
+	matrix := versionTokenRe.FindAllString(string(mm[1]), -1)
+	cabal, err := templateFS.ReadFile("templates/haskell/__hspkg__.cabal.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "tested-with:        GHC ==" + strings.Join(matrix, " || =="); !strings.Contains(string(cabal), want+"\n") {
+		t.Errorf("cabal tested-with does not match the CI matrix %v (want %q)", matrix, want)
+	}
+	df, err := templateFS.ReadFile("templates/extras/dockerfile/haskell/Dockerfile.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dm := regexp.MustCompile(`FROM haskell:(\d+\.\d+)-`).FindSubmatch(df)
+	if dm == nil {
+		t.Fatal("haskell Dockerfile has no FROM haskell:<ver>- line")
+	}
+	found := false
+	for _, v := range matrix {
+		found = found || v == string(dm[1])
+	}
+	if !found {
+		t.Errorf("Dockerfile GHC %s is not in the CI matrix %v", dm[1], matrix)
+	}
+}
+
+func TestHaskellDockerfileComponent(t *testing.T) {
+	c, err := LookupComponent("dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := Options{Name: "My.Cool-App", Type: "haskell"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := RenderComponent(o, c)
+	if err != nil {
+		t.Fatalf("RenderComponent: %v", err)
+	}
+	m := paths(files)
+	df := string(m["Dockerfile"].Content)
+	for _, want := range []string{
+		"FROM haskell:9.12-slim-bookworm AS build", "cabal build --disable-tests --only-dependencies all",
+		"cabal list-bin --disable-tests exe:My-Cool-App", "FROM debian:13-slim", "libgmp10", "USER nobody",
+		`ENTRYPOINT ["/usr/local/bin/My-Cool-App"]`,
+	} {
+		if !strings.Contains(df, want) {
+			t.Errorf("Dockerfile lacks %q:\n%s", want, df)
+		}
+	}
+	di := string(m[".dockerignore"].Content)
+	if !strings.Contains(di, "**/.env") || !strings.Contains(di, "dist-newstyle") {
+		t.Errorf(".dockerignore:\n%s", di)
+	}
+	// cabal reads every component's sources when it plans the build, so test/ must reach the image.
+	if strings.Contains(di, "test") {
+		t.Errorf(".dockerignore must not exclude test/:\n%s", di)
+	}
+}
+
+func TestHaskellDetect(t *testing.T) {
+	cases := []struct {
+		name     string
+		files    map[string]string
+		wantType string
+		wantName string
+	}{
+		{"cabal name field", map[string]string{"x.cabal": "cabal-version: 3.0\nname:    my-tool\nversion: 0.1\n"}, "haskell", "my-tool"},
+		{"field names are case-insensitive", map[string]string{"x.cabal": "Name: Other\r\nVersion: 1\r\n"}, "haskell", "Other"},
+		{"file name without a name field", map[string]string{"tool.cabal": "version: 1\n"}, "haskell", "tool"},
+		{"indented name is not the package name", map[string]string{"tool.cabal": "library\n  name: inner\n"}, "haskell", "tool"},
+		{"first cabal file by name", map[string]string{"b.cabal": "name: b\n", "a.cabal": "name: a\n"}, "haskell", "a"},
+		{"cabal.project only", map[string]string{"cabal.project": "packages: */*.cabal\n"}, "haskell", ""},
+		{"stack.yaml only", map[string]string{"stack.yaml": "snapshot: lts-24.0\n"}, "haskell", ""},
+		{"a bare .cabal is not a package", map[string]string{".cabal": "name: x\n"}, "generic", ""},
+		{"package.json wins", map[string]string{"x.cabal": "name: x\n", "package.json": `{"name":"web"}`}, "node", "web"},
+		{"cabal beats CMakeLists.txt", map[string]string{"t.cabal": "name: t\n", "CMakeLists.txt": "project(t)\n"}, "haskell", "t"},
+		{"cabal beats a rockspec", map[string]string{"t.cabal": "name: t\n", "t-dev-1.rockspec": ""}, "haskell", "t"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, c.files)
+			d, err := Detect(dir)
+			if err != nil {
+				t.Fatalf("Detect: %v", err)
+			}
+			if d.Type != c.wantType || d.Name != c.wantName {
+				t.Errorf("Detect = (%q, %q), want (%q, %q)", d.Type, d.Name, c.wantType, c.wantName)
+			}
+		})
+	}
+
+	t.Run("a cabal directory or outside symlink does not count", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(dir, "x.cabal"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		outside := filepath.Join(t.TempDir(), "y.cabal")
+		if err := os.WriteFile(outside, []byte("name: y\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(outside, filepath.Join(dir, "y.cabal")); err != nil {
+			t.Skipf("symlink: %v", err)
+		}
+		d, err := Detect(dir)
+		if err != nil {
+			t.Fatalf("Detect: %v", err)
+		}
+		if d.Type == "haskell" {
+			t.Error("a directory or an outside symlink named *.cabal was detected as a haskell project")
+		}
+	})
+}

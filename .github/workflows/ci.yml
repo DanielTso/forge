@@ -132,8 +132,22 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: "2.6.0"
           args: false
+      # GHC 9.12: the haskell template's default (its Dockerfile's GHC).
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: "9.12"
+      - uses: haskell-actions/hlint-setup@v2
+        with:
+          version: "3.10"
+      - name: Install Ormolu
+        env:
+          ORMOLU_VERSION: "0.9.0.0"
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/ormolu.zip" "https://github.com/tweag/ormolu/releases/download/$ORMOLU_VERSION/ormolu-x86_64-linux.zip"
+          unzip -o "$RUNNER_TEMP/ormolu.zip" -d "$RUNNER_TEMP/ormolu"
+          echo "$RUNNER_TEMP/ormolu" >> "$GITHUB_PATH"
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format
-      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua)$' ./cmd
+      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua|haskell)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

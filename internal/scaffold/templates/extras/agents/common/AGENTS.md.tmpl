@@ -40,6 +40,8 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 - **Package:** `<% .Name %>` (library `<% .Pascal %>`, executable `<% .Name %>`)
 <%- else if eq .Type "opentofu" %>
 - **Module:** `<% .Name %>` (OpenTofu/Terraform module; the directory is the module)
+<%- else if eq .Type "haskell" %>
+- **Package:** `<% .HaskellPackage %>` (library module `<% .Pascal %>`, executable `<% .HaskellPackage %>`)
 <%- else if eq .Type "lua" %>
 - **Rock:** `<% .LuaRock %>` (module `<% .Snake %>`, command `<% .Name %>`)
 <%- end %>
@@ -300,6 +302,21 @@ make check  # lint and test
 
 Use `TOFU=terraform` (e.g. `make check TOFU=terraform`) with Terraform. `tofu test` applies any run without
 `command = plan`, creating real resources: keep test runs plan-only unless the user asks otherwise.
+<%- else if eq .Type "haskell" %>
+
+```sh
+make install  # cabal update and build the dependencies
+make build    # cabal build all
+make run      # cabal run <% .HaskellPackage %>
+make test     # cabal test (hspec)
+make fmt      # ormolu --mode inplace
+make lint     # hlint, ormolu --mode check and cabal check
+make check    # lint and test
+```
+
+The cabal file enables `-Wall` and `-Wunused-packages`: keep builds warning-free. CI builds and tests with
+GHC 9.10, 9.12 and 9.14 and fails on any HLint hint. A new module goes in `src/` and must be listed under
+`exposed-modules` (or `other-modules`) in the cabal file.
 <%- else if eq .Type "lua" %>
 
 ```sh
@@ -482,6 +499,13 @@ without JavaScript where possible. The Content-Security-Policy forbids inline sc
 - `versions.tf` — required OpenTofu version and providers
 - `variables.tf`, `main.tf`, `outputs.tf` — module inputs, logic and outputs
 - `tests/greeting.tftest.hcl` — `tofu test` suite (plan-only)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "haskell" %>
+
+- `src/<% .Pascal %>.hs` — library module; `app/Main.hs` — command-line entry point
+- `test/Main.hs` — hspec test suite
+- `<% .HaskellPackage %>.cabal`, `cabal.project` — package description and build settings
+- `.hlint.yaml` — HLint config (Ormolu needs none)
 - `docs/` — documentation and architecture decision records
 <%- else if eq .Type "lua" %>
 
