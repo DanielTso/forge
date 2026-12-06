@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-06
+
 ### Added
 
 - `lua` project type (28 types): a Lua module (`src/<snake>.lua`) and command (`bin/<name>.lua`) packaged as a
@@ -351,7 +353,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/DanielTso/forge/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/DanielTso/forge/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/DanielTso/forge/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/DanielTso/forge/compare/v0.12.0...v0.13.0
