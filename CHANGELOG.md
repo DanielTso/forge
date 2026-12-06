@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   swapped in without navigation, escaped, with no console errors or CSP violations.
 - `forge new --guide`: "Website or web app" offers `go-web`, with a file tour.
 
+### Fixed
+
+- `go-service` (and `go-web`): a server that cannot start, for example on an invalid `ADDR`, now exits with
+  status 1 instead of 0, so supervisors see the failure; a requested stop still exits 0. `make docker` tags the
+  image with the Docker-safe name (`MyService` → `myservice`), which Docker accepts.
+
 ## [0.14.0] - 2026-12-06
 
 ### Added

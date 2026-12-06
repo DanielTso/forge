@@ -63,14 +63,20 @@ func TestHealth(t *testing.T) {
 }
 
 func TestStaticFiles(t *testing.T) {
-	for path, wantType := range map[string]string{
-		"/static/htmx-2.0.11.min.js": "text/javascript",
-		"/static/style.css":          "text/css",
-		"/static/favicon.svg":        "image/svg+xml",
+	// The types come from Go's MIME table, which a host's mime.types can override, so .js may be either.
+	for path, wantTypes := range map[string][]string{
+		"/static/htmx-2.0.11.min.js": {"text/javascript", "application/javascript"},
+		"/static/style.css":          {"text/css"},
+		"/static/favicon.svg":        {"image/svg+xml"},
 	} {
 		res, _ := get(t, path)
-		if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), wantType) {
-			t.Errorf("GET %s = %d %q, want 200 %s", path, res.StatusCode, res.Header.Get("Content-Type"), wantType)
+		got := res.Header.Get("Content-Type")
+		ok := false
+		for _, want := range wantTypes {
+			ok = ok || strings.HasPrefix(got, want)
+		}
+		if res.StatusCode != http.StatusOK || !ok {
+			t.Errorf("GET %s = %d %q, want 200 %v", path, res.StatusCode, got, wantTypes)
 		}
 	}
 }

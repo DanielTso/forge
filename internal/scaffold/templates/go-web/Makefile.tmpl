@@ -1,4 +1,5 @@
 BINARY  := <% .Name %>
+IMAGE   := <% .DockerName %>
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)
@@ -42,5 +43,5 @@ clean: ## Remove build artifacts
 
 .PHONY: docker
 docker: ## Build the container image and run it on port 8080
-	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(BINARY):$(VERSION) .
-	docker run --rm -p 8080:8080 $(BINARY):$(VERSION)
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE):$(VERSION) .
+	docker run --rm -p 8080:8080 $(IMAGE):$(VERSION)
