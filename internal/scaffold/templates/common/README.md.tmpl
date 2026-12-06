@@ -194,10 +194,10 @@ Needs GHC 9.10 or newer and cabal (both from [GHCup](https://www.haskell.org/ghc
 make install # cabal update, then build the dependencies (hspec)
 make test    # cabal test (hspec)
 make check   # HLint, Ormolu check, cabal check and tests
-make run     # cabal run <% .HaskellPackage %>
+make run     # cabal run <% .HaskellExe %>
 ```
 
-`cabal install` puts the `<% .HaskellPackage %>` command in `~/.local/bin` (or `~/.cabal/bin`).
+`cabal install` puts the `<% .HaskellExe %>` command in `~/.local/bin` (or `~/.cabal/bin`).
 <% else if .IsOpenTofu -%>
 ```sh
 make init    # tofu init -backend=false

@@ -5,7 +5,7 @@
 | Path | Responsibility |
 | --- | --- |
 | `src/<% .Pascal %>.hs` | Library code (module `<% .Pascal %>`) |
-| `app/Main.hs` | Command-line entry point (executable `<% .HaskellPackage %>`) |
+| `app/Main.hs` | Command-line entry point (executable `<% .HaskellExe %>`) |
 | `test/Main.hs` | hspec tests (test suite `<% .HaskellPackage %>-test`) |
 | `<% .HaskellPackage %>.cabal` | Package description: components, dependencies, GHC warnings |
 | `cabal.project` | Builds the package with its tests (`tests: True`) |
@@ -21,5 +21,6 @@ under `exposed-modules` (or `other-modules`) in the cabal file. Add a dependency
 
 ## Releasing
 
-Bump `version` in the cabal file, tag the release in git (`v0.1.0`), then `cabal sdist` builds the
+Bump `version` in the cabal file and `version` in `src/<% .Pascal %>.hs` (the tests check its shape, not
+its value), tag the release in git (`v0.1.0`), then `cabal sdist` builds the
 source archive that `cabal upload` publishes to Hackage (as a candidate until you add `--publish`).

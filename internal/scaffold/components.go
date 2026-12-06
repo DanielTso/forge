@@ -71,6 +71,10 @@ func RenderComponent(opts Options, c Component) ([]File, error) {
 		}
 	}
 
+	if c.Name == "dockerfile" && opts.IsHaskell() && opts.HaskellNoExe {
+		return nil, fmt.Errorf("component %q needs an executable, and this Haskell project's cabal files declare none", c.Name)
+	}
+
 	var files []File
 	if c.Extra != "" {
 		var err error

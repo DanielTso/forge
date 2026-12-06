@@ -36,6 +36,10 @@ type Detected struct {
 	DjangoWSGI string
 	// LuaRockspec is the rockspec a Lua project's Makefile, CI and Dockerfile build, e.g. "tool-dev-1.rockspec".
 	LuaRockspec string
+	// HaskellExe is the first executable a Haskell project's cabal files declare; HaskellNoExe is set
+	// when they declare none (a library).
+	HaskellExe   string
+	HaskellNoExe bool
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -156,10 +160,12 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
-	// A Cabal package (or a cabal.project / Stack project) is a Haskell project.
-	case cabalFile(dir) != "" || fileExists(dir, "cabal.project") || fileExists(dir, "stack.yaml"):
+	// A Cabal package, or a cabal.project naming packages in subfolders, is a Haskell project. (A Stack
+	// project without a .cabal file, generated from package.yaml by hpack, is not: cabal cannot build it.)
+	case cabalFile(dir) != "" || fileExists(dir, "cabal.project"):
 		d.Type = "haskell"
 		d.Name = cabalPackageName(dir)
+		d.HaskellExe, d.HaskellNoExe = cabalExecutable(dir)
 	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
 	// C module can carry a CMakeLists.txt too.
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
@@ -1097,8 +1103,34 @@ func cabalFile(dir string) string {
 	return files[0]
 }
 
-// cabalNameRe matches a Cabal package's top-level name field (field names are case-insensitive).
-var cabalNameRe = regexp.MustCompile(`(?mi)^name[ \t]*:[ \t]*([A-Za-z0-9-]+)[ \t]*\r?$`)
+// cabalNameFieldRe matches a Cabal package's top-level name field (field names are case-insensitive).
+var cabalNameFieldRe = regexp.MustCompile(`(?mi)^name[ \t]*:[ \t]*([A-Za-z0-9-]+)[ \t]*\r?$`)
+
+// cabalExecutableRe matches an executable section header (section names are case-insensitive).
+var cabalExecutableRe = regexp.MustCompile(`(?mi)^executable[ \t]+([A-Za-z0-9-]+)[ \t]*\r?$`)
+
+// cabalExecutable returns the first executable declared by the project's top-level .cabal file, else by
+// the .cabal files one folder down (a cabal.project with packages in subfolders). noExe is true when
+// cabal files exist but declare no executable; with no cabal file at all, both results are zero.
+func cabalExecutable(dir string) (exe string, noExe bool) {
+	files := projectGlob(dir, "*/*.cabal")
+	sort.Strings(files)
+	if f := cabalFile(dir); f != "" {
+		files = append([]string{f}, files...)
+	}
+	found := false
+	for _, f := range files {
+		b, ok := readSmallRegularFile(dir, f)
+		if !ok {
+			continue
+		}
+		found = true
+		if m := cabalExecutableRe.FindSubmatch(b); m != nil && cabalNameRe.Match(m[1]) {
+			return string(m[1]), false
+		}
+	}
+	return "", found
+}
 
 // cabalPackageName returns the package name from the project's .cabal file (its name field, else the
 // file name), or "" when there is none or it is not a valid project name.
@@ -1108,7 +1140,7 @@ func cabalPackageName(dir string) string {
 		return ""
 	}
 	if b, ok := readSmallRegularFile(dir, f); ok {
-		if m := cabalNameRe.FindSubmatch(b); m != nil && ValidateName(string(m[1])) == nil {
+		if m := cabalNameFieldRe.FindSubmatch(b); m != nil && ValidateName(string(m[1])) == nil {
 			return string(m[1])
 		}
 	}

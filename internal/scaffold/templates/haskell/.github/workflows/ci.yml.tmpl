@@ -31,8 +31,12 @@ jobs:
       - run: cabal build all --only-dependencies
       - run: cabal build all
       - run: cabal test all --test-show-details=direct
-      - run: cabal run -v0 exe:<% .HaskellPackage %> -- CI
+<%- if not .HaskellNoExe %>
+      - run: cabal run -v0 exe:<% .HaskellExe %> -- CI
+<%- end %>
+<%- if ne .License "none" %>
       - run: cabal check
+<%- end %>
 
   lint:
     runs-on: ubuntu-latest

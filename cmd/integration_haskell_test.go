@@ -72,28 +72,34 @@ func testHaskellProject(t *testing.T) {
 		}
 	}
 
-	// Free text goes into the cabal file, which has no escapes: quotes, backslashes, a comment marker,
-	// a leading brace and a line break must leave it parseable, with the text as cabal reads it.
-	d := genType(t, "haskell", "quoted", "--description", "{Says \"hi\" \\ back -- }\nagain", "--author", `O"Brien \ Co`)
+	// Without a license, cabal check (which requires one) is left out of make check and CI.
+	makeCheck(t, genType(t, "haskell", "unlicensed", "--license", "none"))
+
+	// Free text goes into the cabal file, which has no escapes: quotes, backslashes, a comment marker
+	// (also at the start, where a line of its own would be a comment), a leading brace and a line break
+	// must leave it parseable, with the text as cabal reads it.
+	d := genType(t, "haskell", "quoted", "--description", "{-- Says \"hi\" \\ back -- }\nagain", "--author", `O"Brien \ Co`)
 	check(t, d)
 	probe := filepath.Join(t.TempDir(), "probe.hs")
 	if err := os.WriteFile(probe, []byte(cabalProbe), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out := runIn(t, d, "cabal", "-v0", "run", probe, "--", "quoted.cabal")
-	if want := `Says "hi" \ back -- } again|O"Brien \ Co`; out != want {
-		t.Errorf("cabal file synopsis|author = %q, want %q", out, want)
+	text := `-- Says "hi" \ back -- } again`
+	if want := text + "|" + text + "\n.\nSee README.md for usage.|" + `O"Brien \ Co`; out != want {
+		t.Errorf("cabal file synopsis|description|author = %q, want %q", out, want)
 	}
 }
 
-// cabalProbe is a cabal script that prints a cabal file's synopsis and author as Cabal parses them.
+// cabalProbe is a cabal script that prints a cabal file's synopsis, description and author as Cabal
+// parses them.
 const cabalProbe = `{- cabal:
 build-depends: base, bytestring, Cabal-syntax
 -}
 import qualified Data.ByteString as B
 import Distribution.PackageDescription.Parsec (parseGenericPackageDescription, runParseResult)
 import Distribution.Types.GenericPackageDescription (packageDescription)
-import Distribution.Types.PackageDescription (author, synopsis)
+import Distribution.Types.PackageDescription (author, description, synopsis)
 import Distribution.Utils.ShortText (fromShortText)
 import System.Environment (getArgs)
 
@@ -103,5 +109,7 @@ main = do
   bs <- B.readFile f
   case snd (runParseResult (parseGenericPackageDescription bs)) of
     Left (_, errs) -> error (show errs)
-    Right g -> putStr (fromShortText (synopsis (packageDescription g)) ++ "|" ++ fromShortText (author (packageDescription g)))
+    Right g ->
+      let p = packageDescription g
+       in putStr (fromShortText (synopsis p) ++ "|" ++ fromShortText (description p) ++ "|" ++ fromShortText (author p))
 `

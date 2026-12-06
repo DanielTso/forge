@@ -1,19 +1,20 @@
 # syntax=docker/dockerfile:1
 FROM haskell:9.12-slim-bookworm AS build
 WORKDIR /src
-# Dependencies first, in their own layer: a code change does not rebuild them.
-# cabal.project* also picks up a cabal.project.freeze, which pins the dependency versions.
-COPY *.cabal cabal.project* ./
-RUN cabal update && cabal build --disable-tests --only-dependencies all
 COPY . .
-RUN cabal build --disable-tests exe:<% .HaskellPackage %> \
- && cp "$(cabal list-bin --disable-tests exe:<% .HaskellPackage %>)" /usr/local/bin/app
+# The cache mounts keep cabal's package index and built dependencies between builds, so a code change
+# does not rebuild them (and any package layout works, cabal.project with subfolders included).
+RUN --mount=type=cache,target=/root/.cache/cabal \
+    --mount=type=cache,target=/root/.local/state/cabal \
+    cabal update \
+ && cabal build --disable-tests exe:<% .HaskellExe %> \
+ && cp "$(cabal list-bin --disable-tests exe:<% .HaskellExe %>)" /usr/local/bin/app
 
 # GHC links Haskell libraries statically; the binary only needs glibc and libgmp.
 FROM debian:13-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libgmp10 \
  && rm -rf /var/lib/apt/lists/*
-COPY --from=build /usr/local/bin/app /usr/local/bin/<% .HaskellPackage %>
+COPY --from=build /usr/local/bin/app /usr/local/bin/<% .HaskellExe %>
 USER nobody
-ENTRYPOINT ["/usr/local/bin/<% .HaskellPackage %>"]
+ENTRYPOINT ["/usr/local/bin/<% .HaskellExe %>"]

@@ -41,7 +41,7 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 <%- else if eq .Type "opentofu" %>
 - **Module:** `<% .Name %>` (OpenTofu/Terraform module; the directory is the module)
 <%- else if eq .Type "haskell" %>
-- **Package:** `<% .HaskellPackage %>` (library module `<% .Pascal %>`, executable `<% .HaskellPackage %>`)
+- **Package:** `<% .HaskellPackage %>` (library module `<% .Pascal %>`<% if not .HaskellNoExe %>, executable `<% .HaskellExe %>`<% end %>)
 <%- else if eq .Type "lua" %>
 - **Rock:** `<% .LuaRock %>` (module `<% .Snake %>`, command `<% .Name %>`)
 <%- end %>
@@ -307,10 +307,12 @@ Use `TOFU=terraform` (e.g. `make check TOFU=terraform`) with Terraform. `tofu te
 ```sh
 make install  # cabal update and build the dependencies
 make build    # cabal build all
-make run      # cabal run <% .HaskellPackage %>
+<%- if not .HaskellNoExe %>
+make run      # cabal run <% .HaskellExe %>
+<%- end %>
 make test     # cabal test (hspec)
 make fmt      # ormolu --mode inplace
-make lint     # hlint, ormolu --mode check and cabal check
+make lint     # hlint, ormolu --mode check<% if ne .License "none" %> and cabal check<% end %>
 make check    # lint and test
 ```
 

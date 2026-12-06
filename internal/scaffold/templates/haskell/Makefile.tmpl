@@ -18,19 +18,28 @@ install: ## Download the package index and build the dependencies (hspec include
 build: ## Build the library, the command and the tests
 	$(CABAL) build all
 
+<% if not .HaskellNoExe -%>
 .PHONY: run
 run: ## Run the command
-	$(CABAL) run -v0 exe:<% .HaskellPackage %>
+	$(CABAL) run -v0 exe:<% .HaskellExe %>
 
+<% end -%>
 .PHONY: test
 test: ## Run the hspec tests
 	$(CABAL) test all --test-show-details=direct
 
 .PHONY: lint
+<% if ne .License "none" -%>
 lint: ## Lint with HLint, check formatting with Ormolu, and check the package description
 	$(HLINT) src app test
 	$(ORMOLU) --mode check $(HS_FILES)
 	$(CABAL) check
+<% else -%>
+# No cabal check: it fails without a license, which Hackage requires.
+lint: ## Lint with HLint and check formatting with Ormolu
+	$(HLINT) src app test
+	$(ORMOLU) --mode check $(HS_FILES)
+<% end -%>
 
 .PHONY: fmt
 fmt: ## Format the code with Ormolu

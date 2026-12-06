@@ -143,7 +143,7 @@ func TestHaskellDescriptionIsSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 	cabal := string(paths(files)["my-proj.cabal"].Content)
-	for _, want := range []string{"synopsis:           line one line two\n", "\n  line one line two\n  .\n", "author:             O\"Brien {x}\n"} {
+	for _, want := range []string{"synopsis:           line one line two\n", "description:        line one line two\n  .\n", "author:             O\"Brien {x}\n"} {
 		if !strings.Contains(cabal, want) {
 			t.Errorf("cabal file lacks %q:\n%s", want, cabal)
 		}
@@ -237,6 +237,120 @@ func TestHaskellGHCVersionsAgree(t *testing.T) {
 	}
 }
 
+// TestHaskellExecutableDetect: the executable is read from the cabal files separately from the package
+// name (also one folder down, for a cabal.project with packages in subfolders); a library has none.
+func TestHaskellExecutableDetect(t *testing.T) {
+	cases := []struct {
+		name    string
+		files   map[string]string
+		wantExe string
+		noExe   bool
+	}{
+		{"same as the package", map[string]string{"t.cabal": "name: t\nexecutable t\n  main-is: Main.hs\n"}, "t", false},
+		{"named differently", map[string]string{"t.cabal": "name: widget\nlibrary\nExecutable widget-cli\n  main-is: Main.hs\n"}, "widget-cli", false},
+		{"first executable", map[string]string{"t.cabal": "name: t\nexecutable b\nexecutable a\n"}, "b", false},
+		{"library only", map[string]string{"t.cabal": "name: t\nlibrary\n  exposed-modules: T\n"}, "", true},
+		{"packages in subfolders", map[string]string{"cabal.project": "packages: */*.cabal\n", "core/core.cabal": "name: core\nlibrary\n", "cli/cli.cabal": "name: cli\nexecutable tool\n"}, "tool", false},
+		{"cabal.project without packages", map[string]string{"cabal.project": "packages: .\n"}, "", false},
+		{"an indented executable line is not a section", map[string]string{"t.cabal": "name: t\n  executable x\n"}, "", true},
+		{"an unsafe executable name is ignored", map[string]string{"t.cabal": "name: t\nexecutable a--b\n"}, "", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, c.files)
+			d, err := Detect(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d.Type != "haskell" || d.HaskellExe != c.wantExe || d.HaskellNoExe != c.noExe {
+				t.Errorf("Detect = (%q, exe %q, noExe %v), want (haskell, %q, %v)", d.Type, d.HaskellExe, d.HaskellNoExe, c.wantExe, c.noExe)
+			}
+		})
+	}
+}
+
+// TestHaskellDetectedExecutableIsUsed: forge add renders the detected executable into CI, the Makefile and
+// the Dockerfile; a library gets no run step and no Dockerfile.
+func TestHaskellDetectedExecutableIsUsed(t *testing.T) {
+	render := func(t *testing.T, files map[string]string, component string) ([]File, error) {
+		t.Helper()
+		dir := t.TempDir()
+		writeTree(t, dir, files)
+		d, err := Detect(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := Options{Name: d.Name, Type: d.Type, HaskellExe: d.HaskellExe, HaskellNoExe: d.HaskellNoExe}
+		if err := o.Normalize(); err != nil {
+			t.Fatal(err)
+		}
+		c, err := LookupComponent(component)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return RenderComponent(o, c)
+	}
+	cli := map[string]string{"widget.cabal": "name: widget\nexecutable widget-cli\n"}
+	for comp, want := range map[string]string{
+		"ci":         "cabal run -v0 exe:widget-cli -- CI",
+		"makefile":   "$(CABAL) run -v0 exe:widget-cli",
+		"dockerfile": `ENTRYPOINT ["/usr/local/bin/widget-cli"]`,
+	} {
+		files, err := render(t, cli, comp)
+		if err != nil {
+			t.Fatalf("%s: %v", comp, err)
+		}
+		all := ""
+		for _, f := range files {
+			all += string(f.Content)
+		}
+		if !strings.Contains(all, want) || regexp.MustCompile(`exe:widget\b[^-]`).MatchString(all) {
+			t.Errorf("%s does not use the detected executable (want %q):\n%s", comp, want, all)
+		}
+	}
+
+	lib := map[string]string{"core.cabal": "name: core\nlibrary\n"}
+	for _, comp := range []string{"ci", "makefile"} {
+		files, err := render(t, lib, comp)
+		if err != nil {
+			t.Fatalf("%s: %v", comp, err)
+		}
+		for _, f := range files {
+			if c := string(f.Content); strings.Contains(c, "cabal run") || strings.Contains(c, "\nrun:") {
+				t.Errorf("%s for a library has a run step:\n%s", f.Path, c)
+			}
+		}
+	}
+	if _, err := render(t, lib, "dockerfile"); err == nil {
+		t.Error("a Dockerfile was rendered for a Haskell library")
+	}
+}
+
+// TestHaskellLicenseNone: cabal check fails without a license, so --license none leaves it out of make
+// lint and CI (the cabal file has no license fields).
+func TestHaskellLicenseNone(t *testing.T) {
+	render := func(license string) map[string]File {
+		t.Helper()
+		o := Options{Name: "tool", Type: "haskell", License: license, Year: 2026}
+		if err := o.Normalize(); err != nil {
+			t.Fatal(err)
+		}
+		files, err := Render(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return paths(files)
+	}
+	m := render("none")
+	if strings.Contains(string(m["Makefile"].Content), "$(CABAL) check") || strings.Contains(string(m[".github/workflows/ci.yml"].Content), "cabal check") {
+		t.Error("a project without a license runs cabal check")
+	}
+	if !strings.Contains(string(render("MIT")["Makefile"].Content), "$(CABAL) check") {
+		t.Error("a licensed project's make lint does not run cabal check")
+	}
+}
+
 func TestHaskellDockerfileComponent(t *testing.T) {
 	c, err := LookupComponent("dockerfile")
 	if err != nil {
@@ -253,7 +367,8 @@ func TestHaskellDockerfileComponent(t *testing.T) {
 	m := paths(files)
 	df := string(m["Dockerfile"].Content)
 	for _, want := range []string{
-		"FROM haskell:9.12-slim-bookworm AS build", "cabal build --disable-tests --only-dependencies all",
+		"FROM haskell:9.12-slim-bookworm AS build", "COPY . .", "--mount=type=cache,target=/root/.cache/cabal",
+		"--mount=type=cache,target=/root/.local/state/cabal", "cabal build --disable-tests exe:My-Cool-App",
 		"cabal list-bin --disable-tests exe:My-Cool-App", "FROM debian:13-slim", "libgmp10", "USER nobody",
 		`ENTRYPOINT ["/usr/local/bin/My-Cool-App"]`,
 	} {
@@ -284,7 +399,8 @@ func TestHaskellDetect(t *testing.T) {
 		{"indented name is not the package name", map[string]string{"tool.cabal": "library\n  name: inner\n"}, "haskell", "tool"},
 		{"first cabal file by name", map[string]string{"b.cabal": "name: b\n", "a.cabal": "name: a\n"}, "haskell", "a"},
 		{"cabal.project only", map[string]string{"cabal.project": "packages: */*.cabal\n"}, "haskell", ""},
-		{"stack.yaml only", map[string]string{"stack.yaml": "snapshot: lts-24.0\n"}, "haskell", ""},
+		{"stack.yaml without a cabal file", map[string]string{"stack.yaml": "snapshot: lts-24.0\n", "package.yaml": "name: x\n"}, "generic", ""},
+		{"stack.yaml with a cabal file", map[string]string{"stack.yaml": "", "x.cabal": "name: x\n"}, "haskell", "x"},
 		{"a bare .cabal is not a package", map[string]string{".cabal": "name: x\n"}, "generic", ""},
 		{"package.json wins", map[string]string{"x.cabal": "name: x\n", "package.json": `{"name":"web"}`}, "node", "web"},
 		{"cabal beats CMakeLists.txt", map[string]string{"t.cabal": "name: t\n", "CMakeLists.txt": "project(t)\n"}, "haskell", "t"},

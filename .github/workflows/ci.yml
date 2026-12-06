@@ -142,8 +142,11 @@ jobs:
       - name: Install Ormolu
         env:
           ORMOLU_VERSION: "0.9.0.0"
+          # sha256 of that release's ormolu-x86_64-linux.zip: a changed archive stops the job.
+          ORMOLU_SHA256: 367eb4969986504cf171f71f91e24ea5d7d9d97c41701e8e6eef9b642fd0d201
         run: |
           curl -fsSL -o "$RUNNER_TEMP/ormolu.zip" "https://github.com/tweag/ormolu/releases/download/$ORMOLU_VERSION/ormolu-x86_64-linux.zip"
+          echo "$ORMOLU_SHA256  $RUNNER_TEMP/ormolu.zip" | sha256sum -c -
           unzip -o "$RUNNER_TEMP/ormolu.zip" -d "$RUNNER_TEMP/ormolu"
           echo "$RUNNER_TEMP/ormolu" >> "$GITHUB_PATH"
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format

@@ -54,7 +54,13 @@ type Options struct {
 	// LuaRockspec is the rockspec file a Lua project builds (default "<rock>-dev-1.rockspec"; forge add
 	// takes the one an existing project has, which may be a release such as "tool-1.2.0-1.rockspec").
 	LuaRockspec string
-	Year        int
+	// HaskellExe is the Cabal executable a Haskell project's Makefile, CI and Dockerfile build and run
+	// (default HaskellPackage; forge add takes the first executable an existing cabal file declares).
+	HaskellExe string
+	// HaskellNoExe is set for an existing Haskell project whose cabal files declare no executable (a
+	// library): its CI and Makefile get no run step, and it gets no Dockerfile.
+	HaskellNoExe bool
+	Year         int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -288,10 +294,12 @@ func (o Options) HaskellPackage() string {
 }
 
 // RepoURL is "https://" + Module when Module looks like a repository path (a host with a dot, then a
-// path, e.g. github.com/me/tool), or "" when it is a bare name (forge's default Module for non-Go projects).
+// path, e.g. github.com/me/tool), or "" when it is a bare name (forge's default Module for non-Go projects)
+// or holds characters a URL path does not need (spaces, line breaks, quotes, ...): manifests such as the
+// cabal file write it unquoted.
 func (o Options) RepoURL() string {
 	host, rest, ok := strings.Cut(o.Module, "/")
-	if !ok || !strings.Contains(host, ".") || strings.Trim(rest, "/") == "" {
+	if !ok || !strings.Contains(host, ".") || strings.Trim(rest, "/") == "" || !repoPathRe.MatchString(o.Module) {
 		return ""
 	}
 	return "https://" + strings.TrimRight(o.Module, "/")
@@ -322,6 +330,14 @@ func (o Options) Lang() string {
 	}
 	return pt.Lang
 }
+
+// repoPathRe is the characters RepoURL accepts in a module path: host and path characters only.
+var repoPathRe = regexp.MustCompile(`^[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~-]+)+/?$`)
+
+// cabalNameRe is a valid Cabal package or component name as forge writes it: letters and digits in
+// parts joined by single hyphens (Cabal also needs a letter in each part; CheckNewProject checks that
+// for new projects).
+var cabalNameRe = regexp.MustCompile(`^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$`)
 
 var nameRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]*$`)
 
@@ -679,6 +695,12 @@ func (o *Options) Normalize() error {
 	}
 	if !rockspecFileRe.MatchString(o.LuaRockspec) {
 		return fmt.Errorf("invalid rockspec file name %q: only letters, digits, '.', '_' and '-' are allowed", o.LuaRockspec)
+	}
+	if o.HaskellExe == "" {
+		o.HaskellExe = o.HaskellPackage()
+	}
+	if o.IsHaskell() && !cabalNameRe.MatchString(o.HaskellExe) {
+		return fmt.Errorf("invalid Haskell executable name %q: only letters, digits and single '-' are allowed", o.HaskellExe)
 	}
 	if o.DjangoWSGI == "" {
 		o.DjangoWSGI = o.Snake + ".wsgi"

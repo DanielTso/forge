@@ -2,8 +2,7 @@ cabal-version:      3.0
 name:               <% .HaskellPackage %>
 version:            0.1.0
 synopsis:           <% cabaltext .Description %>
-description:
-  <% cabaltext .Description %>
+description:        <% cabaltext .Description %>
   .
   See README.md for usage.
 <%- if .RepoURL %>
@@ -42,7 +41,7 @@ library
   hs-source-dirs:   src
   default-language: GHC2021
 
-executable <% .HaskellPackage %>
+executable <% .HaskellExe %>
   import:           warnings
   main-is:          Main.hs
   build-depends:
