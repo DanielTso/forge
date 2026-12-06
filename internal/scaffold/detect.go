@@ -53,6 +53,14 @@ type Detected struct {
 	NimBin    string
 	NimNoBin  bool
 	NimBinDir string
+	// OdinSrc is the folder of an Odin project's main package ("src", or "." for the project root),
+	// OdinTests its test package's folder ("tests"), and OdinNoTests is set when there is none (the
+	// tests, if any, are in the main package).
+	OdinSrc     string
+	OdinTests   string
+	OdinNoTests bool
+	// OdinNoMain is set when the main package declares no main proc (a library): nothing to build or run.
+	OdinNoMain bool
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -193,6 +201,19 @@ func Detect(dir string) (Detected, error) {
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
 		d.Type = "lua"
 		d.Name, d.LuaRockspec = luaRockName(dir), luaRockspec(dir)
+	// Odin has no manifest: a project is a src/ folder (or the project root) holding .odin files. A *.tf
+	// file beside them keeps the folder an OpenTofu project (the last case below).
+	case (odinFolder(dir, "src") || odinFolder(dir, ".")) && !hasTofuFiles(dir):
+		d.Type = "odin"
+		d.OdinSrc = "."
+		if odinFolder(dir, "src") {
+			d.OdinSrc = "src"
+		}
+		if odinFolder(dir, "tests") {
+			d.OdinTests = "tests"
+		}
+		d.OdinNoTests = d.OdinTests == ""
+		d.OdinNoMain = !odinHasMain(dir, d.OdinSrc)
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
@@ -1525,6 +1546,108 @@ func duneExecutable(dir string) string {
 		}
 	}
 	return conditional
+}
+
+// odinFolder reports whether the folder rel of dir (an Odin package) holds a regular .odin file.
+func odinFolder(dir, rel string) bool {
+	for _, f := range projectGlob(dir, path.Join(rel, "*.odin")) {
+		if path.Base(f) != ".odin" && projectIsFile(dir, f) {
+			return true
+		}
+	}
+	return false
+}
+
+// odinMainRe matches the declaration of an Odin package's entry point at the start of a line; Odin
+// allows a newline between `::` and `proc`.
+var odinMainRe = regexp.MustCompile(`(?m)^[ \t]*main[ \t]*::\s*proc\b`)
+
+// odinHasMain reports whether a regular .odin file in the folder rel of dir declares `main :: proc`.
+func odinHasMain(dir, rel string) bool {
+	for _, f := range projectGlob(dir, path.Join(rel, "*.odin")) {
+		if path.Base(f) == ".odin" || !projectIsFile(dir, f) {
+			continue
+		}
+		if b, err := readProjectFile(dir, f); err == nil && odinMainRe.Match(odinCode(b)) {
+			return true
+		}
+	}
+	return false
+}
+
+// odinCode returns Odin source with comments (// and nestable /* */) and the contents of string and rune
+// literals ("...", `raw`, 'r', and triple-quoted """...""" or ```...```) replaced by spaces. Newlines are kept, so line-based patterns see only code.
+func odinCode(b []byte) []byte {
+	out := make([]byte, len(b))
+	blank := func(c byte) byte {
+		if c == '\n' {
+			return c
+		}
+		return ' '
+	}
+	for i := 0; i < len(b); {
+		switch c := b[i]; {
+		case c == '/' && i+1 < len(b) && b[i+1] == '/':
+			for ; i < len(b) && b[i] != '\n'; i++ {
+				out[i] = ' '
+			}
+		case c == '/' && i+1 < len(b) && b[i+1] == '*':
+			depth := 0
+			for i < len(b) {
+				switch {
+				case b[i] == '/' && i+1 < len(b) && b[i+1] == '*':
+					depth++
+					out[i], out[i+1] = ' ', ' '
+					i += 2
+				case b[i] == '*' && i+1 < len(b) && b[i+1] == '/':
+					depth--
+					out[i], out[i+1] = ' ', ' '
+					i += 2
+				default:
+					out[i] = blank(b[i])
+					i++
+				}
+				if depth == 0 {
+					break
+				}
+			}
+		case (c == '"' || c == '`') && i+2 < len(b) && b[i+1] == c && b[i+2] == c:
+			// A triple-quoted (multi-line) literal ends only at the next matching triple delimiter.
+			out[i], out[i+1], out[i+2] = c, c, c
+			i += 3
+			for i < len(b) && (i+2 >= len(b) || b[i] != c || b[i+1] != c || b[i+2] != c) {
+				if c == '"' && b[i] == '\\' && i+1 < len(b) {
+					out[i] = ' '
+					i++
+				}
+				out[i] = blank(b[i])
+				i++
+			}
+			for k := 0; k < 3 && i < len(b); k++ {
+				out[i] = c
+				i++
+			}
+		case c == '"' || c == '\'' || c == '`':
+			out[i] = c
+			i++
+			for i < len(b) && b[i] != c {
+				if c != '`' && b[i] == '\\' && i+1 < len(b) {
+					out[i] = ' '
+					i++
+				}
+				out[i] = blank(b[i])
+				i++
+			}
+			if i < len(b) {
+				out[i] = c
+				i++
+			}
+		default:
+			out[i] = c
+			i++
+		}
+	}
+	return out
 }
 
 // nimbleFile returns the first top-level *.nimble file (in name order), or "".

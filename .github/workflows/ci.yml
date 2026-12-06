@@ -154,8 +154,26 @@ jobs:
         with:
           nim-version: "2.4.x"
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Odin: the odin template's release (its CI's and Dockerfile's), with the runner's clang as linker.
+      - uses: laytan/setup-odin@v2
+        with:
+          release: dev-2026-12
+          token: ${{ github.token }}
+      - name: Install odinfmt
+        env:
+          OLS_VERSION: dev-2026-11
+          # sha256 of that release's ols-x86_64-unknown-linux-gnu.zip: a changed archive stops the job.
+          OLS_SHA256: 7503771000baeba08590461ce81141654fb83a6161344e381dae7a8e9336d7d2
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/ols.zip" "https://github.com/DanielGavin/ols/releases/download/$OLS_VERSION/ols-x86_64-unknown-linux-gnu.zip"
+          echo "$OLS_SHA256  $RUNNER_TEMP/ols.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/odinfmt"
+          unzip -o "$RUNNER_TEMP/ols.zip" odinfmt-x86_64-unknown-linux-gnu -d "$RUNNER_TEMP/odinfmt"
+          mv "$RUNNER_TEMP/odinfmt/odinfmt-x86_64-unknown-linux-gnu" "$RUNNER_TEMP/odinfmt/odinfmt"
+          chmod +x "$RUNNER_TEMP/odinfmt/odinfmt"
+          echo "$RUNNER_TEMP/odinfmt" >> "$GITHUB_PATH"
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format
-      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua|haskell|nim)$' ./cmd
+      - run: go test -v -timeout 30m -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua|haskell|nim|odin)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

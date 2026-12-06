@@ -248,6 +248,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"haskell":    "hspec",
 		"ocaml":      "alcotest",
 		"nim":        "nimpretty",
+		"odin":       "odinfmt",
 		"generic":    "my-proj",
 	}
 

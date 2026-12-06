@@ -207,6 +207,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make test", "make run"},
 	},
 	{
+		ID: "odin", Lang: "odin",
+		Description: "Odin command and package (odin build, core:testing, odin check -vet, odinfmt, CI)",
+		Sets:        []string{"common", "odin"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

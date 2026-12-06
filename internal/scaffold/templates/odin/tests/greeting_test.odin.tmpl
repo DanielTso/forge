@@ -1,0 +1,25 @@
+package <% .Snake %>_tests
+
+import lib "../src"
+import "core:testing"
+
+@(test)
+test_greeting_default :: proc(t: ^testing.T) {
+	msg := lib.greeting("")
+	defer delete(msg)
+	testing.expect_value(t, msg, "Hello, world!")
+}
+
+@(test)
+test_greeting_named :: proc(t: ^testing.T) {
+	msg := lib.greeting("Ada")
+	defer delete(msg)
+	testing.expect_value(t, msg, "Hello, Ada!")
+}
+
+@(test)
+test_greeting_uses_the_allocator :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	msg := lib.greeting("Grace", context.temp_allocator)
+	testing.expect_value(t, msg, "Hello, Grace!")
+}

@@ -1,0 +1,10 @@
+package <% .Snake %>
+
+import "core:fmt"
+
+// greeting returns the message the command prints: a greeting for name, or for the world when name is
+// empty. The caller owns the result and frees it with delete (or the allocator it passed).
+greeting :: proc(name: string, allocator := context.allocator) -> string {
+	who := name if name != "" else "world"
+	return fmt.aprintf("Hello, %s!", who, allocator = allocator)
+}

@@ -22,7 +22,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Command-line tool",
 		summary: "terminal apps, utilities, and developer tools",
-		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "haskell", "ocaml", "nim", "lua"},
+		types:   []string{"go-cli", "python", "rust", "typescript", "node", "deno", "bun", "zig", "gleam", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "haskell", "ocaml", "nim", "odin", "lua"},
 	},
 	{
 		label:   "Website or web app",
@@ -37,7 +37,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Reusable library or package",
 		summary: "shared code or modules for other projects",
-		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "haskell", "ocaml", "nim", "lua"},
+		types:   []string{"go-lib", "python", "typescript", "rust", "zig", "gleam", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "haskell", "ocaml", "nim", "odin", "lua"},
 	},
 	{
 		label:   "Quick script or prototype",
@@ -343,6 +343,11 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("src/%s.nim (library, with the command under `when isMainModule`)", opts.Snake),
 			tests: fmt.Sprintf("tests/test_%s.nim (std/unittest)", opts.Snake),
+		}
+	case "odin":
+		return tourSpec{
+			entry: fmt.Sprintf("%s/main.odin (command) and %s/greeting.odin (library code, one package)", opts.OdinSrc, opts.OdinSrc),
+			tests: fmt.Sprintf("%s/greeting_test.odin (core:testing)", opts.OdinTests),
 		}
 	case "ocaml":
 		return tourSpec{

@@ -77,6 +77,9 @@ func RenderComponent(opts Options, c Component) ([]File, error) {
 	if c.Name == "dockerfile" && opts.IsOCaml() && opts.OCamlNoExe {
 		return nil, fmt.Errorf("component %q needs an executable, and this OCaml project's dune files declare no public one", c.Name)
 	}
+	if c.Name == "dockerfile" && opts.IsOdin() && opts.OdinNoMain {
+		return nil, fmt.Errorf("component %q needs a command, and this Odin project's main package declares no main proc", c.Name)
+	}
 	if c.Name == "dockerfile" && opts.IsNim() && opts.NimNoBin {
 		return nil, fmt.Errorf("component %q needs a command, and this Nim project's nimble file declares none", c.Name)
 	}

@@ -25,7 +25,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between 31 project types (Go, Go web apps with htmx, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, Haskell, OCaml, Nim, Lua, OpenTofu…) | [Project Types](Project-Types) |
+| Choose between 32 project types (Go, Go web apps with htmx, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, Haskell, OCaml, Nim, Odin, Lua, OpenTofu…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
 | Build with Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Copilot or Cursor (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates all 31 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, busted, luacheck, StyLua, `cabal test` (hspec), HLint, Ormolu, `dune test` (alcotest), ocamlformat, `opam lint`, `nimble test`, nimpretty, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 32 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, busted, luacheck, StyLua, `cabal test` (hspec), HLint, Ormolu, `dune test` (alcotest), ocamlformat, `opam lint`, `nimble test`, nimpretty, `odin test`, odinfmt, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -208,6 +208,7 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 | `haskell` | [GHC](https://www.haskell.org/ghc/) 9.10+ and [cabal](https://www.haskell.org/cabal/) (both from [GHCup](https://www.haskell.org/ghcup/)); [HLint](https://github.com/ndmitchell/hlint) and [Ormolu](https://github.com/tweag/ormolu) for `make check` |
 | `ocaml` | OCaml 4.14+ and [opam](https://opam.ocaml.org/doc/Install.html) with an active switch (`eval $(opam env)`); `make install` adds dune, alcotest and ocamlformat |
 | `nim` | [Nim](https://nim-lang.org/install.html) 2.2+ with nimble (nimpretty comes with Nim) |
+| `odin` | The [Odin compiler](https://odin-lang.org/docs/install/) and clang (its linker); `make lint` also needs `odinfmt` from [ols](https://github.com/DanielGavin/ols) |
 | `lua` | [Lua](https://www.lua.org) 5.1+ or LuaJIT, [LuaRocks](https://luarocks.org) (`make install` adds busted and luacheck) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
 | Any `Dockerfile` | Docker |
 
@@ -343,9 +344,10 @@ notes = {
  "haskell": ("A Haskell library and command in one Cabal package.", "`src/<Pascal>.hs` is the library module, `app/Main.hs` the command and `test/Main.hs` the hspec tests. `<name>.cabal` (with `.`/`_` turned into `-`, as Cabal requires) describes all three, uses the GHC2021 language edition and turns on `-Wall` and `-Wunused-packages`; `cabal.project` builds the tests too. HLint (CI fails on any hint) and Ormolu check the code, `cabal check` the package description. CI builds and tests on GHC 9.10, 9.12 and 9.14 and caches the cabal store. `forge add dockerfile` builds with the official `haskell` image and runs the binary on `debian:13-slim`.", "`make install`, `make test`, `make run`, `make check`"),
  "ocaml": ("An OCaml library and command built with dune.", "`lib/<snake>.ml` is the library (dune wraps it as module `<Snake>`), `lib/<snake>.mli` its interface, `bin/main.ml` the command and `test/test_<snake>.ml` the alcotest tests. `<name>.opam` (lowercase, with `.` turned into `-`, as opam requires) lists the dependencies; `dune-project` sets the dune version and formats only OCaml code. dune's default dev profile turns warnings into errors, ocamlformat (version in `.ocamlformat`) checks the formatting and `opam lint` the opam file. CI builds and tests on OCaml 4.14, 5.4 and 5.5 and lints with setup-ocaml's lint-fmt and lint-opam. `forge add dockerfile` builds with `ocaml/opam` and runs the binary on `debian:13-slim`.", "`make install`, `make test`, `make run`, `make check`"),
  "nim": ("A Nim library and command in one module, packaged with nimble.", "`src/<snake>.nim` holds the library (exported procs end in `*`) and, under `when isMainModule`, the command; `tests/test_<snake>.nim` has the `std/unittest` tests (`tests/config.nims` puts `src/` on the path) and `<snake>.nimble` describes the package (Nim modules are identifiers, so the package, module and command use the snake_case name). `nim check --styleCheck:error` checks every module and refuses an identifier spelled two ways; nimpretty checks the formatting. CI builds and tests on Nim 2.2 and 2.4. `forge add dockerfile` builds with `nimlang/nim` and runs the binary on `debian:13-slim`.", "`make test`, `make run`, `make check`"),
+ "odin": ("An Odin command and its library code in one package.", "`src/greeting.odin` holds the library code and `src/main.odin` the command, one package named after the snake_case name (an Odin package is a folder); the command is built to `bin/<name>`. `tests/greeting_test.odin` is a `core:testing` package of its own that imports `src` as `lib`. `make lint` runs `odin check -vet -strict-style` (an unused import or variable is an error) and compares every file with odinfmt's output. Odin has no package manager and tags a release every month (`dev-YYYY-MM`): CI installs the pinned release with `laytan/setup-odin`. `forge add dockerfile` downloads that release (checksum-verified), builds with clang on `debian:13-slim` and runs the binary as a non-root user.", "`make test`, `make run`, `make check`"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.19.0 supports 31 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.20.0 supports 32 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -366,7 +368,7 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `haskell`, `ocaml`, `nim` or `lua` projects: `forge add dockerfile` (`go-service`, `go-web`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `haskell`, `ocaml`, `nim`, `odin` or `lua` projects: `forge add dockerfile` (`go-service`, `go-web`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
@@ -410,6 +412,7 @@ forge looks at the folder to work out the language:
 | a top-level `*.cabal` or `cabal.project` | `haskell`, also beside a `Gemfile`. The name comes from the top-level cabal file's `name:` field (else its file name, else the first package `cabal.project` lists, else the folder name: pass `--name` to choose); the executable from the first `executable` section of the local packages `cabal.project` lists in `packages` and `optional-packages` (default: the top-level `*.cabal` files; remote packages, paths outside the project and entries with four or more `/` are ignored). A library gets no run step and no Dockerfile; `cabal check` runs in each package folder whose name uses only letters, digits, `.`, `_`, `-` and `/` (others are left out), except with `--license none`, which leaves it out |
 | `dune-project` | `ocaml`, also beside a `Gemfile`. The name comes from dune-project's top-level `(name ...)`, else the first top-level `*.opam` file, else the folder name; the command from the first public executable (`public_name`, or the first entry of `public_names` that is not `-`; quoted names and indented stanzas count, comments do not; a stanza with `enabled_if` only when no other has a public name) in the top-level `dune` file, then the `dune` files one folder down in name order (at most 64). A library gets no run step and no Dockerfile |
 | a top-level `*.nimble` file | `nim`, also beside a `Gemfile`. The name comes from the nimble file's name; the command from `namedBin` (its first output name), else the first `bin` entry, built into `binDir` (a plain folder inside the project; else the project folder). A library gets no run step and no Dockerfile |
+| `.odin` files in `src/` (or the project folder) | `odin`, also beside a `Gemfile`. Odin has no manifest: the main package is `src/` (else the project folder), a `tests/` folder with `.odin` files is the test package, otherwise the tests run from the main package; the command is `bin/<folder name>`. Without a `main` proc the package is a library: nothing is built or run and no Dockerfile is offered. A top-level `*.tf` file keeps the folder `opentofu` |
 | a top-level `*.rockspec`, `.luacheckrc` or `.busted` | `lua` (name read from the rockspec's file name, spelled like the command in `bin/`); beats a lone `Gemfile`, `CMakeLists.txt` and `.shellcheckrc` |
 | `.shellcheckrc` | `shell` |
 | a top-level `*.tf` or `*.tofu` file | `opentofu`, only when nothing above matches (`*.tfvars` alone does not count) |
@@ -604,11 +607,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.19.0 (31 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.20.0 (32 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints all 31 project types and supported licenses. No flags.
+Prints all 32 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -641,7 +644,7 @@ Run `forge add agents` inside any project to write a project-tailored `AGENTS.md
 
 | Tool | What it does |
 |---|---|
-| `list_types` | Lists all 31 project types, descriptions, and supported licenses |
+| `list_types` | Lists all 32 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
 | `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
@@ -782,13 +785,13 @@ internal/scaffold/
 │   ├── go-common/         # shared by all Go types (go.mod, CI, golangci config)
 │   ├── go-cli/  go-service/  go-lib/  python/  node/  typescript/  deno/  bun/
 │   ├── java/  rust/  gleam/  zig/  shell/  elixir/  csharp/  cpp/
-│   ├── ruby/  php/  kotlin/  swift/  opentofu/  lua/  haskell/  ocaml/  nim/
+│   ├── ruby/  php/  kotlin/  swift/  opentofu/  lua/  haskell/  ocaml/  nim/  odin/
 │   ├── node-web/  nextjs/  fastapi/  django/  go-web/
 │   ├── extras/
 │   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of all 31 project types
+├── types.go               # registry of all 32 project types
 ├── components.go          # registry of all 13 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics
@@ -803,7 +806,7 @@ Templates are compiled into the binary with `go:embed`.
 - Files ending in `.tmpl` are rendered with Go's `text/template` using **`<%` `%>`** delimiters (so GitHub's `${{ }}` and code braces need no escaping); the suffix is removed. Other files are copied as-is.
 - In paths, `__name__` becomes the project name, `__pkg__` the Go package name, `__snake__` the snake_case identifier, `__pascal__` the PascalCase identifier, `__javapath__` the Java package directory, `__rock__` the lowercase LuaRocks package name, `__hspkg__` the Cabal package name, and `__opampkg__` the opam package name.
 - `.sh` files and files starting with `#!` are written executable (`0755`).
-- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`, `.IsRuby`, `.IsPHP`, `.IsKotlin`, `.IsSwift`, `.IsOpenTofu`, `.IsLua`, `.IsHaskell`, `.IsOCaml`, `.IsNim`, `.IsNodeWeb`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath .LuaRock .HaskellPackage .OCamlPackage .OCamlModule .NimBin .NimBinPath .RepoURL`.
+- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`, `.IsRuby`, `.IsPHP`, `.IsKotlin`, `.IsSwift`, `.IsOpenTofu`, `.IsLua`, `.IsHaskell`, `.IsOCaml`, `.IsNim`, `.IsOdin`, `.IsNodeWeb`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath .LuaRock .HaskellPackage .OCamlPackage .OCamlModule .NimBin .NimBinPath .OdinBinPath .RepoURL`.
 - **Whitespace:** `-%>` also removes the *next line's indentation*. In YAML or indented JSON, put the dash on the left (`<%- if … %>`) instead.
 
 ## Add a project type
