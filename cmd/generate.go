@@ -145,8 +145,11 @@ func printNextSteps(w io.Writer, opts scaffold.Options, dir string) {
 	// AI coding agents (Claude Code, Codex, ...) work best with a guide to the project; forge can write one,
 	// unless the folder already has one (forge init in an existing project).
 	if _, err := os.Lstat(filepath.Join(dir, "AGENTS.md")); err != nil {
-		fmt.Fprintln(w, "\nUsing an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? Run `forge add agents` in the")
-		fmt.Fprintln(w, "project for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.")
+		// The type and name are passed on: detection alone would see a new go-service as go-cli, and a
+		// project made with --name in a differently named folder would get the folder's name.
+		fmt.Fprintln(w, "\nUsing an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? In the project, run")
+		fmt.Fprintf(w, "  forge add agents -t %s --name %s\n", opts.Type, quoteShellArg(opts.Name))
+		fmt.Fprintln(w, "for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.")
 	}
 }
 

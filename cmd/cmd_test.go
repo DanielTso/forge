@@ -55,7 +55,7 @@ func TestNextStepsSuggestAgents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "Run `forge add agents` in the") {
+	if !strings.Contains(out, "  forge add agents -t rust --name demo\n") {
 		t.Errorf("next steps do not suggest forge add agents:\n%s", out)
 	}
 

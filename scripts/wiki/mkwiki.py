@@ -262,8 +262,9 @@ Next steps:
   make test
   make run
 
-Using an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? Run `forge add agents` in the
-project for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.
+Using an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? In the project, run
+  forge add agents -t go-cli --name todo-app
+for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.
 ```
 
 Prefer one line? This does the same with defaults:
