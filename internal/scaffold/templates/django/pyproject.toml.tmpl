@@ -15,7 +15,7 @@ authors = [{ name = <% quote .Author %> }]
 dependencies = ["django~=6.1", "whitenoise>=6.12", "gunicorn>=23"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-django>=4.11", "ruff>=0.6", "mypy>=1.10", "django-stubs>=6.1"]
+dev = ["pytest>=8", "pytest-django>=4.13", "ruff>=0.6", "mypy>=1.10", "django-stubs>=6.1"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["<% .Snake %>"]

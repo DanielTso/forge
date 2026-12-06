@@ -48,10 +48,10 @@ type Options struct {
 	RubyVersion string
 	// JavaVersion is the JDK a Kotlin project builds with, e.g. "25" (from jvmToolchain(N)).
 	JavaVersion string
-	// DjangoPackage is the Python package of a Django project holding settings.py and wsgi.py, e.g.
-	// "config" (from manage.py's DJANGO_SETTINGS_MODULE in an existing project; default Snake).
-	DjangoPackage string
-	Year          int
+	// DjangoWSGI is the WSGI module gunicorn serves in a Django project, e.g. "config.wsgi" (next to
+	// the settings module manage.py names, in an existing project; default "<Snake>.wsgi").
+	DjangoWSGI string
+	Year       int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -367,7 +367,7 @@ func (o Options) CheckNewProject() error {
 		return fmt.Errorf("invalid project name %q for a Django project: it is the name of a package the app installs (Django, its server or its dev tools)", o.Name)
 	}
 	if o.IsDjango() && slices.Contains(djangoReservedLabels, o.Snake) {
-		return fmt.Errorf("invalid project name %q for a Django project: package %q clashes with a built-in Django app or a file of the project", o.Name, o.Snake)
+		return fmt.Errorf("invalid project name %q for a Django project: package %q clashes with a built-in Django app or a folder of the project", o.Name, o.Snake)
 	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
@@ -430,8 +430,9 @@ var djangoReservedDists = strings.Fields(`asgiref ast-serialize django django-st
 var djangoReservedImports = strings.Fields(`mypy_django_plugin mypyc py`)
 
 // djangoReservedLabels are package names that clash inside a Django project: the labels of the
-// contrib apps in INSTALLED_APPS (labels must be unique), manage.py, the tests folder and STATIC_ROOT.
-var djangoReservedLabels = strings.Fields(`admin auth contenttypes manage messages sessions staticfiles tests`)
+// contrib apps in INSTALLED_APPS (labels must be unique), manage.py, the tests and docs folders, and the
+// folders the Docker image leaves out (STATIC_ROOT, media, venv).
+var djangoReservedLabels = strings.Fields(`admin auth contenttypes docs manage media messages sessions staticfiles tests venv`)
 
 // pep503 normalizes a Python distribution name: lowercase, with runs of "-", "_" and "." as one "-".
 func pep503(name string) string {
@@ -597,8 +598,8 @@ func (o *Options) Normalize() error {
 	if o.DotnetVersion == "" {
 		o.DotnetVersion = DefaultDotnetVersion
 	}
-	if o.DjangoPackage == "" {
-		o.DjangoPackage = o.Snake
+	if o.DjangoWSGI == "" {
+		o.DjangoWSGI = o.Snake + ".wsgi"
 	}
 	if o.RubyVersion == "" {
 		o.RubyVersion = DefaultRubyVersion

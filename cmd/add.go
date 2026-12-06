@@ -111,7 +111,7 @@ components.`,
 				DotnetWorkspace: det.DotnetWorkspace,
 				RubyVersion:     det.RubyVersion,
 				JavaVersion:     det.JavaVersion,
-				DjangoPackage:   det.DjangoPackage,
+				DjangoWSGI:      det.DjangoWSGI,
 				Author:          firstNonEmpty(author, gitConfig("user.name")),
 				License:         license,
 			}

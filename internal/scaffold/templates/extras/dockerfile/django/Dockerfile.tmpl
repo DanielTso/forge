@@ -1,17 +1,21 @@
 # syntax=docker/dockerfile:1
 FROM python:3.13-slim
+# forge's settings.py keeps SQLite at DJANGO_DB_PATH; /app is read-only for the app, so other settings must
+# point the database somewhere writable (or use PostgreSQL).
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000 DJANGO_DB_PATH=/data/db.sqlite3
 WORKDIR /app
 COPY . .
-# Install from requirements.txt (plus gunicorn) if the project has one, else from pyproject.toml.
+# Install from requirements.txt if the project has one, else from pyproject.toml; plus gunicorn either way.
 RUN if [ -f requirements.txt ]; then pip install --no-cache-dir --root-user-action=ignore -r requirements.txt gunicorn; \
-    else pip install --no-cache-dir --root-user-action=ignore .; fi
+    else pip install --no-cache-dir --root-user-action=ignore . gunicorn; fi
 # Gather static files for WhiteNoise; /data holds the SQLite database (mount a volume there to keep it).
 RUN python manage.py collectstatic --noinput || { echo 'collectstatic failed: settings.py needs STATIC_ROOT (and WhiteNoise to serve static files): see https://whitenoise.readthedocs.io' >&2; exit 1; }
 RUN mkdir -p /data && chown nobody /data
 USER nobody
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/healthz', timeout=2)"
+# Healthy while the server answers without a server error: forge's app answers /healthz with 200; other
+# projects may answer 404 (no such route) or 400 (host not in ALLOWED_HOSTS), which still means it is up.
+HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import http.client, os; c = http.client.HTTPConnection('127.0.0.1', int(os.environ['PORT']), timeout=2); c.request('GET', '/healthz'); raise SystemExit(c.getresponse().status >= 500)"
 # Apply migrations, then serve with gunicorn; exec so gunicorn gets Docker's stop signal.
 # Production needs DJANGO_SECRET_KEY (and DJANGO_ALLOWED_HOSTS for your domain): see docs/architecture.md.
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn <% .DjangoPackage %>.wsgi --bind \"0.0.0.0:$PORT\""]
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn <% .DjangoWSGI %> --bind \"0.0.0.0:$PORT\""]

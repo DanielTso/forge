@@ -449,7 +449,7 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		DotnetWorkspace: det.DotnetWorkspace,
 		RubyVersion:     det.RubyVersion,
 		JavaVersion:     det.JavaVersion,
-		DjangoPackage:   det.DjangoPackage,
+		DjangoWSGI:      det.DjangoWSGI,
 		Author:          args.Author,
 		License:         args.License,
 	}

@@ -4,3 +4,6 @@ dist
 coverage
 docs
 *.log
+.env
+.env.*
+!.env.example

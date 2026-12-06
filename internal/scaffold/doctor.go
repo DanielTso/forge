@@ -38,7 +38,7 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		DotnetWorkspace string `json:"dotnetWorkspace,omitempty"`
 		RubyVersion     string `json:"rubyVersion,omitempty"`
 		JavaVersion     string `json:"javaVersion,omitempty"`
-		DjangoPackage   string `json:"djangoPackage,omitempty"`
+		DjangoWSGI      string `json:"djangoWsgi,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -128,7 +128,7 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		DotnetWorkspace: det.DotnetWorkspace,
 		RubyVersion:     det.RubyVersion,
 		JavaVersion:     det.JavaVersion,
-		DjangoPackage:   det.DjangoPackage,
+		DjangoWSGI:      det.DjangoWSGI,
 		License:         "MIT",
 	}
 	opts := base

@@ -4,3 +4,6 @@ coverage
 test
 docs
 *.log
+.env
+.env.*
+!.env.example

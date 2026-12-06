@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -139,11 +140,11 @@ func testDjangoProject(t *testing.T) {
 	// gunicorn, as in the Dockerfile, must refuse the development secret key and serve with a real one.
 	gunicorn := filepath.Join(dir, ".venv", "bin", "gunicorn")
 	check := exec.Command(gunicorn, "--check-config", "sample_site.wsgi")
-	check.Dir = dir
+	check.Dir, check.Env = dir, djangoEnv("DJANGO_DEBUG=0")
 	if out, err := check.CombinedOutput(); err == nil || !strings.Contains(string(out), "DJANGO_SECRET_KEY is not set") {
 		t.Errorf("gunicorn did not refuse the development secret key (%v):\n%s", err, out)
 	}
-	serveAndGetEnv(t, dir, append(os.Environ(), "DJANGO_SECRET_KEY=integration-test-"+strings.Repeat("k", 40)),
+	serveAndGetEnv(t, dir, djangoEnv("DJANGO_DEBUG=0", "DJANGO_SECRET_KEY=integration-test-"+strings.Repeat("k", 40)),
 		gunicorn, "/?name=Ada", "Hello, Ada!", "sample_site.wsgi", "--bind")
 
 	// The tests must really check something: break the greeting and expect pytest to fail.
@@ -158,6 +159,12 @@ func testDjangoProject(t *testing.T) {
 			makeCheck(t, d)
 		})
 	}
+}
+
+// djangoEnv is forge's environment without any DJANGO_* variable the developer exported, plus extra.
+func djangoEnv(extra ...string) []string {
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "DJANGO_") })
+	return append(env, extra...)
 }
 
 // serveAndGet starts a server (cmdName args... <free port>) in dir, waits until path answers, and checks the

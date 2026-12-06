@@ -32,8 +32,8 @@ type Detected struct {
 	RubyVersion string
 	// JavaVersion is the JDK from a Kotlin build's jvmToolchain(N) or JavaLanguageVersion.of(N).
 	JavaVersion string
-	// DjangoPackage is the package holding a Django project's settings, from manage.py.
-	DjangoPackage string
+	// DjangoWSGI is the WSGI module next to the settings module manage.py names, e.g. "config.wsgi".
+	DjangoWSGI string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -63,14 +63,18 @@ func Detect(dir string) (Detected, error) {
 	// Python comes before the JS/TS runtimes: a Python app with a TypeScript or Deno frontend is a
 	// Python project (and was detected as one before those types existed). A manage.py that sets
 	// DJANGO_SETTINGS_MODULE makes it a Django project, also without a pyproject.toml.
-	case isDjango(dir):
+	case djangoSettings(dir) != "":
 		d.Type = "django"
-		d.DjangoPackage = djangoPackage(dir)
+		pkg := djangoSettingsPackage(djangoSettings(dir))
+		d.DjangoWSGI = "wsgi"
+		if pkg != "" {
+			d.DjangoWSGI = pkg + ".wsgi"
+		}
 		d.Name = tomlName(dir, "pyproject.toml", "project")
 		// Without a pyproject.toml, `startproject shop` names its settings package after the project; a
 		// config/ package (cookiecutter-django's layout) says nothing, so the folder name is used then.
-		if d.Name == "" && d.DjangoPackage != "config" && !strings.Contains(d.DjangoPackage, ".") {
-			d.Name = d.DjangoPackage
+		if d.Name == "" && pkg != "" && pkg != "config" && !strings.Contains(pkg, ".") {
+			d.Name = pkg
 		}
 	case fileExists(dir, "pyproject.toml"):
 		d.Type = "python"
@@ -280,35 +284,36 @@ func nextjsApp(dir string) bool {
 	return dep || devDep
 }
 
-// djangoSettingsRe reads the settings module from manage.py's os.environ.setdefault call.
-var djangoSettingsRe = regexp.MustCompile(`DJANGO_SETTINGS_MODULE["']\s*,\s*["']([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)["']`)
+// djangoSettingsRe reads the settings module manage.py selects, with os.environ.setdefault(...) or
+// os.environ[...] = ....
+var djangoSettingsRe = regexp.MustCompile(`DJANGO_SETTINGS_MODULE["']\s*(?:,|\]\s*=)\s*["']([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)["']`)
 
-// isDjango reports whether dir has a Django manage.py.
-func isDjango(dir string) bool {
-	b, ok := readSmallRegularFile(dir, "manage.py")
-	return ok && strings.Contains(string(b), "DJANGO_SETTINGS_MODULE")
-}
-
-// djangoPackage returns the package holding a Django project's settings and wsgi module: for
-// "config.settings" or "config.settings.production" in manage.py it is "config". It returns "" when
-// manage.py does not name a settings module inside a package.
-func djangoPackage(dir string) string {
+// djangoSettings returns the settings module manage.py in dir selects ("config.settings"), or "" when
+// dir has no Django manage.py. Comment lines do not count.
+func djangoSettings(dir string) string {
 	b, ok := readSmallRegularFile(dir, "manage.py")
 	if !ok {
 		return ""
 	}
-	m := djangoSettingsRe.FindStringSubmatch(string(b))
-	if m == nil {
-		return ""
-	}
-	parts := strings.Split(m[1], ".")
-	if i := slices.Index(parts, "settings"); i > 0 {
-		return strings.Join(parts[:i], ".")
-	}
-	if len(parts) > 1 {
-		return strings.Join(parts[:len(parts)-1], ".")
+	for line := range strings.Lines(string(b)) {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+			continue
+		}
+		if m := djangoSettingsRe.FindStringSubmatch(line); m != nil {
+			return m[1]
+		}
 	}
 	return ""
+}
+
+// djangoSettingsPackage returns the package holding a settings module, where Django keeps wsgi.py: for
+// "config.settings" or "config.settings.production" it is "config", for a top-level "settings" "".
+func djangoSettingsPackage(mod string) string {
+	parts := strings.Split(mod, ".")
+	if i := slices.Index(parts, "settings"); i >= 0 {
+		return strings.Join(parts[:i], ".")
+	}
+	return strings.Join(parts[:len(parts)-1], ".")
 }
 
 // scanTOMLLine removes the comment from one line of TOML, tracking strings of every kind: basic ("),

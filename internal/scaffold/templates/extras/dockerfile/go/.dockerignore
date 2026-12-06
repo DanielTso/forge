@@ -3,3 +3,6 @@ bin
 dist
 docs
 *.md
+.env
+.env.*
+!.env.example

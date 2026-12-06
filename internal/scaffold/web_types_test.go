@@ -238,26 +238,41 @@ func TestDjangoTemplate(t *testing.T) {
 // starts the right wsgi module.
 func TestDjangoDetectPackage(t *testing.T) {
 	for mod, want := range map[string]string{
-		"shop.settings":              "shop",
-		"config.settings":            "config",
-		"config.settings.production": "config",
-		"site.conf.settings":         "site.conf",
-		"mysite.prod":                "mysite",
-		"settings":                   "",
+		"shop.settings":              "shop.wsgi",
+		"config.settings":            "config.wsgi",
+		"config.settings.production": "config.wsgi",
+		"site.conf.settings":         "site.conf.wsgi",
+		"mysite.prod":                "mysite.wsgi",
+		"settings":                   "wsgi",
 	} {
-		dir := t.TempDir()
-		writeFiles(t, dir, map[string]string{"manage.py": djangoManage(mod)})
-		d, err := Detect(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if d.Type != "django" || d.DjangoPackage != want {
-			t.Errorf("%s: got type %q package %q, want django %q", mod, d.Type, d.DjangoPackage, want)
+		for form, manage := range map[string]string{
+			"setdefault": djangoManage(mod),
+			"assignment": "import os\nos.environ[\"DJANGO_SETTINGS_MODULE\"] = \"" + mod + "\"\n",
+		} {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{"manage.py": manage, "pyproject.toml": "[project]\nname = \"shop\"\n"})
+			d, err := Detect(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d.Type != "django" || d.DjangoWSGI != want {
+				t.Errorf("%s (%s): got type %q wsgi %q, want django %q", mod, form, d.Type, d.DjangoWSGI, want)
+			}
 		}
 	}
 
+	// A mention in a comment, or a commented-out line, is not a Django project.
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"manage.py":      "# DJANGO_SETTINGS_MODULE is not used\n# os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'x.settings')\nprint('hi')\n",
+		"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"fastapi\"]\n",
+	})
+	if d, _ := Detect(dir); d.Type != "fastapi" {
+		t.Errorf("manage.py mentioning DJANGO_SETTINGS_MODULE in comments: got %q, want fastapi", d.Type)
+	}
+
 	// forge add dockerfile on a project laid out as config/ serves config.wsgi.
-	o := Options{Name: "shop", Type: "django", DjangoPackage: "config", License: "MIT"}
+	o := Options{Name: "shop", Type: "django", DjangoWSGI: "config.wsgi", License: "MIT"}
 	if err := o.Normalize(); err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +293,7 @@ func TestWebTypesReservedNames(t *testing.T) {
 		{"fastapi", "dotenv"}, {"nextjs", "next"}, {"nextjs", "react-dom"},
 		{"django", "django"}, {"django", "Django"}, {"django", "whitenoise"}, {"django", "gunicorn"}, {"django", "pytest-django"},
 		{"django", "django_stubs"}, {"django", "mypy_django_plugin"}, {"django", "admin"}, {"django", "auth"},
-		{"django", "staticfiles"}, {"django", "tests"}, {"django", "manage"}, {"django", "json"}, {"django", "site"}, {"django", "shop-"},
+		{"django", "staticfiles"}, {"django", "tests"}, {"django", "manage"}, {"django", "docs"}, {"django", "media"}, {"django", "venv"}, {"django", "json"}, {"django", "site"}, {"django", "shop-"},
 	} {
 		o := Options{Name: c.name, Type: c.typ, License: "MIT"}
 		if err := o.Normalize(); err != nil {

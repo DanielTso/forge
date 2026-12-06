@@ -1,3 +1,6 @@
 .git
 bin
 docs
+.env
+.env.*
+!.env.example
