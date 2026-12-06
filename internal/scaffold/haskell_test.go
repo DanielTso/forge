@@ -78,7 +78,7 @@ func TestHaskellTemplate(t *testing.T) {
 		}
 	}
 	mk := get("Makefile")
-	for _, want := range []string{"$(CABAL) run -v0 exe:My-Cool-App", "$(HLINT) $(HS_DIRS)", "HS_DIRS = $(or $(wildcard src app test),.)", "$(ORMOLU) --mode check $(HS_FILES)", "$(CABAL) check"} {
+	for _, want := range []string{"$(CABAL) run -v0 exe:My-Cool-App", "$(HLINT) $(HS_DIRS)", "HS_DIRS = $(or $(wildcard src app test),.)", "$(FIND_HS) -exec $(ORMOLU) --mode check {} +", "$(CABAL) check"} {
 		if !strings.Contains(mk, want) {
 			t.Errorf("Makefile lacks %q", want)
 		}
@@ -313,8 +313,8 @@ func TestHaskellPackageDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for comp, wants := range map[string][]string{
-		"ci":       {"      - run: cabal check\n        working-directory: \"cli\"\n", "      - run: cabal check\n        working-directory: \"core\"\n"},
-		"makefile": {"\tcd cli && $(CABAL) check\n", "\tcd core && $(CABAL) check\n", "HS_DIRS = .\n"},
+		"ci":       {"      - run: cabal check\n        working-directory: \"cli\"\n", "      - run: cabal check\n        working-directory: \"core\"\n", `path: '["cli/", "core/"]'`},
+		"makefile": {"\tcd cli && $(CABAL) check\n", "\tcd core && $(CABAL) check\n", "HS_DIRS = cli core\n"},
 	} {
 		c, err := LookupComponent(comp)
 		if err != nil {
@@ -356,6 +356,9 @@ func TestHaskellPackageDirs(t *testing.T) {
 func TestCabalPackageSearchIsBounded(t *testing.T) {
 	if got := len(expandBraces("{a,b,c,d,e,f}/{a,b,c,d,e,f}/{a,b,c,d,e,f}")); got != maxCabalBraceAlts {
 		t.Errorf("expandBraces kept %d alternatives, want the cap %d", got, maxCabalBraceAlts)
+	}
+	if got := expandBraces("{a,b}{a,b}{a,b}{a,b}{a,b}"); got != nil {
+		t.Errorf("expandBraces expanded %d groups (> maxCabalBraces): %v", 5, got)
 	}
 	if got := expandBraces("{core,cli}/*.cabal"); !slices.Equal(got, []string{"core/*.cabal", "cli/*.cabal"}) {
 		t.Errorf("expandBraces = %v", got)

@@ -1123,6 +1123,7 @@ var cabalPackagesFieldRe = regexp.MustCompile(`(?i)^(?:optional-)?packages[ \t]*
 const (
 	maxCabalEntries   = 64
 	maxCabalBraceAlts = 16
+	maxCabalBraces    = 4
 	maxCabalSegments  = 4
 	maxCabalPackages  = 64
 )
@@ -1173,8 +1174,12 @@ func cabalProjectEntries(dir string) []string {
 }
 
 // expandBraces expands Cabal's {a,b} alternatives in a glob (not nested), returning at most
-// maxCabalBraceAlts patterns.
+// maxCabalBraceAlts patterns. A pattern with more than maxCabalBraces groups is not expanded, and each
+// group's suffix is expanded once, so the work stays bounded too.
 func expandBraces(p string) []string {
+	if strings.Count(p, "{") > maxCabalBraces {
+		return nil
+	}
 	open := strings.IndexByte(p, '{')
 	if open < 0 {
 		return []string{p}
@@ -1184,8 +1189,9 @@ func expandBraces(p string) []string {
 		return []string{p}
 	}
 	var out []string
+	rests := expandBraces(p[open+end+1:])
 	for _, alt := range strings.Split(p[open+1:open+end], ",") {
-		for _, rest := range expandBraces(p[open+end+1:]) {
+		for _, rest := range rests {
 			if len(out) == maxCabalBraceAlts {
 				return out
 			}

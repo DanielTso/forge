@@ -4,13 +4,14 @@ CABAL ?= cabal
 HLINT ?= hlint
 ORMOLU ?= ormolu
 <% if .HaskellCheckDirs -%>
-# Packages in subfolders: lint and format the whole project.
-HS_DIRS = .
+# The package folders (named explicitly: HLint skips hidden folders such as .packages/ when it walks ".").
+HS_DIRS =<% range .HaskellCheckDirs %> <% . %><% end %>
 <% else -%>
 # The source folders that exist (a library has no app/), else the whole project.
 HS_DIRS = $(or $(wildcard src app test),.)
 <% end -%>
-HS_FILES = $(shell find $(HS_DIRS) -name '*.hs' -not -path '*/dist-newstyle/*')
+# find passes each file to Ormolu as its own argument, so paths with spaces work.
+FIND_HS = find $(HS_DIRS) -name '*.hs' -not -path '*/dist-newstyle/*'
 
 .PHONY: help
 help: ## Show this help
@@ -39,7 +40,7 @@ test: ## Run the hspec tests
 <% if ne .License "none" -%>
 lint: ## Lint with HLint, check formatting with Ormolu, and check the package description
 	$(HLINT) $(HS_DIRS)
-	$(ORMOLU) --mode check $(HS_FILES)
+	$(FIND_HS) -exec $(ORMOLU) --mode check {} +
 <%- if .HaskellCheckDirs %>
 <%- range .HaskellCheckDirs %>
 	cd <% . %> && $(CABAL) check
@@ -51,12 +52,12 @@ lint: ## Lint with HLint, check formatting with Ormolu, and check the package de
 # No cabal check: it fails without a license, which Hackage requires.
 lint: ## Lint with HLint and check formatting with Ormolu
 	$(HLINT) $(HS_DIRS)
-	$(ORMOLU) --mode check $(HS_FILES)
+	$(FIND_HS) -exec $(ORMOLU) --mode check {} +
 <% end -%>
 
 .PHONY: fmt
 fmt: ## Format the code with Ormolu
-	$(ORMOLU) --mode inplace $(HS_FILES)
+	$(FIND_HS) -exec $(ORMOLU) --mode inplace {} +
 
 .PHONY: check
 check: lint test ## Lint and test (same as CI)
