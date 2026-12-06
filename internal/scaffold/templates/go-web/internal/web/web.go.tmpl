@@ -1,0 +1,110 @@
+// Package web serves <% .Name %>'s pages: HTML rendered on the server with html/template, made
+// interactive with htmx, plus /healthz. Templates and static files are embedded in the binary.
+package web
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"<% .Module %>/internal/greeting"
+)
+
+//go:embed templates static
+var files embed.FS
+
+// Server wires dependencies into HTTP handlers.
+type Server struct {
+	log   *slog.Logger
+	pages *template.Template
+}
+
+// New returns a Server. It panics if the embedded templates do not parse, which tests catch.
+func New(log *slog.Logger) *Server {
+	return &Server{log: log, pages: template.Must(template.ParseFS(files, "templates/*.html"))}
+}
+
+// Handler returns the root HTTP handler with all routes registered.
+func (s *Server) Handler() http.Handler {
+	static, err := fs.Sub(files, "static")
+	if err != nil {
+		panic(err) // the embed directive guarantees the directory
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.handleHome)
+	mux.HandleFunc("GET /greeting", s.handleGreeting)
+	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.Handle("GET /static/", http.StripPrefix("/static/", filesOnly(http.FileServerFS(static))))
+	return securityHeaders(mux)
+}
+
+// filesOnly answers 404 for directory paths, so the file server never lists what static/ contains.
+func filesOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "" || strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// page is the data the templates render.
+type page struct {
+	Name    string // the name typed into the form
+	Message string // the greeting, or "" before the form is sent
+}
+
+// handleHome renders the whole page. Without JavaScript the form submits here (?name=...), so the page
+// works before htmx loads, or without it.
+func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
+	p := page{}
+	if r.URL.Query().Has("name") {
+		p.Name = r.URL.Query().Get("name")
+		p.Message = greeting.Greet(p.Name)
+	}
+	s.render(w, "index.html", p)
+}
+
+// handleGreeting renders only the greeting: htmx swaps this fragment into the page.
+func (s *Server) handleGreeting(w http.ResponseWriter, r *http.Request) {
+	s.render(w, "greeting", page{Message: greeting.Greet(r.URL.Query().Get("name"))})
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]string{"status": "ok"}); err != nil {
+		s.log.Error("write health response", "err", err)
+	}
+}
+
+// render executes a template into a buffer first, so a template error becomes a clean 500.
+func (s *Server) render(w http.ResponseWriter, name string, data any) {
+	var buf bytes.Buffer
+	if err := s.pages.ExecuteTemplate(&buf, name, data); err != nil {
+		s.log.Error("render template", "template", name, "err", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if _, err := buf.WriteTo(w); err != nil {
+		s.log.Error("write response", "err", err)
+	}
+}
+
+// securityHeaders sets headers that keep browsers strict: scripts and styles only from this server (no
+// inline code), no MIME sniffing, no framing by other sites.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
+}

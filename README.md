@@ -177,6 +177,7 @@ forge new my-site -t node-web                # web app: HTML/CSS/JS frontend + N
 forge new my-shop -t nextjs                  # Next.js app (React, TypeScript, API route handlers)
 forge new my-api -t fastapi                  # FastAPI web API with interactive docs at /docs
 forge new my-site -t django                  # Django web app (pages, admin, JSON API)
+forge new my-site -t go-web                  # Go web app: server-rendered pages + htmx, one binary
 forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, opentofu, go-lib, generic
 forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
@@ -200,7 +201,7 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 
 | Flag | Meaning |
 | --- | --- |
-| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `nextjs`, `fastapi`, `django`, `generic` |
+| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `nextjs`, `fastapi`, `django`, `go-web`, `generic` |
 | `-m, --module` | Go, Java, Kotlin or PHP module path (default: project name); Java and Kotlin derive their package from it (`io.github.<user>`), PHP its namespace |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
@@ -314,7 +315,7 @@ args = ["mcp"]
 To install the skill in a project, copy or symlink `skills/forge/` to `.agents/skills/forge` (read by Codex,
 OpenCode, Antigravity, Gemini CLI, Copilot CLI and Cursor) or `.claude/skills/forge` (Claude Code). For every
 project, use the same folders under your home directory (`~/.agents/skills/forge`, `~/.claude/skills/forge`),
-except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 26 project types and 13
+except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 27 project types and 13
 components, and how to use `forge mcp`.
 
 ## Project types
@@ -328,6 +329,7 @@ components, and how to use `forge mcp`.
 | `node` | ESM package, `bin/` entry point, `node:test`, ESLint, Makefile, CI |
 | `node-web` | web app: plain HTML/CSS/JS frontend in `public/`, zero-dependency `node:http` backend in `src/` (`/healthz`, JSON API under `/api/`, safe static file serving, graceful shutdown), `node:test` HTTP tests, Dockerfile on port 3000, CI |
 | `nextjs` | Next.js 16 App Router app: React Server Components plus a Client Component, route handlers (`/api/greeting`, `/healthz`), TypeScript 6, ESLint (`eslint-config-next`), Vitest with jsdom and Testing Library, `make dev`/`build`/`run`, standalone Dockerfile on port 3000, CI on Node 22 and 24 |
+| `go-web` | Go web app with only the standard library: pages rendered with `html/template`, interactivity with [htmx](https://htmx.org) 2 (bundled, no JavaScript build step), forms that also work without JavaScript, templates/CSS/htmx embedded in the binary, a strict Content-Security-Policy, `/healthz`, graceful shutdown, `httptest` tests, golangci-lint, distroless Dockerfile on port 8080 |
 | `django` | Django 6.1 web app: server-rendered templates, the admin site, a JSON API (`/api/greeting`) and `/healthz`, settings from `DJANGO_*` environment variables (the app refuses to serve with the development secret key), SQLite, WhiteNoise for static files, pytest-django, ruff, strict mypy (django-stubs), `make dev`/`migrate`/`superuser`, Dockerfile (collectstatic, migrate, gunicorn) on port 8000, CI on Python 3.12 and 3.13 checking for missing migrations |
 | `fastapi` | FastAPI web API: `src/` layout, typed routes with pydantic models, interactive docs at `/docs`, `[tool.fastapi]` entrypoint for `fastapi dev`/`fastapi run`, pytest with `TestClient`, ruff, strict mypy (pydantic plugin), Dockerfile on port 8000, CI on Python 3.11 and 3.13 |
 | `rust` | binary + library crate, integration test, rustfmt, clippy, Makefile, CI |

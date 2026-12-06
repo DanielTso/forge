@@ -181,6 +181,15 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 		})
 	})
 
+	t.Run("go-web", func(t *testing.T) {
+		checkWebImage(t, "go-web", 8080, []webCheck{
+			{"/healthz", "application/json", `{"status":"ok"}`},
+			{"/?name=Ada", "text/html", `Hello, Ada!`},
+			{"/greeting?name=Ada", "text/html", `<p role="status">Hello, Ada!</p>`},
+			{"/static/htmx-2.0.11.min.js", "text/javascript", "var htmx=function()"},
+		})
+	})
+
 	t.Run("django", func(t *testing.T) {
 		checkWebImage(t, "django", 8000, []webCheck{
 			{"/healthz", "application/json", `{"status": "ok"}`},

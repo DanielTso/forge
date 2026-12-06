@@ -12,7 +12,7 @@ RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=${VERSION} -X main.co
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/<% .Name %> /<% .Name %>
-<%- if eq .Type "go-service" %>
+<%- if or (eq .Type "go-service") (eq .Type "go-web") %>
 EXPOSE 8080
 <%- end %>
 ENTRYPOINT ["/<% .Name %>"]

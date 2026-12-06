@@ -59,6 +59,8 @@ make lint    # golangci-lint run
 make check   # fmt, vet, and test
 <%- if eq .Type "go-service" %>
 make docker  # docker build
+<%- else if eq .Type "go-web" %>
+make docker  # docker build, then run on port 8080
 <%- end %>
 ```
 <%- else if eq .Type "python" %>
@@ -314,6 +316,18 @@ No build or test runner is configured yet for this language-agnostic (`<% .Type 
 - `internal/server/` — HTTP handlers, routing (`GET /healthz`), and tests
 - `Dockerfile` — multi-stage container build
 - `docs/` — documentation and architecture decision records
+<%- else if eq .Type "go-web" %>
+
+- `cmd/<% .Name %>/main.go` — server entry point (config, logging, graceful shutdown)
+- `internal/web/` — routes and handlers; `templates/` (html/template) and `static/` (CSS, htmx) are embedded
+- `internal/greeting/` — logic without HTTP, with unit tests
+- `Dockerfile` — multi-stage container build (distroless, port 8080)
+- `docs/` — documentation and architecture decision records
+
+Pages are rendered on the server. Interactive parts use htmx: a handler renders an HTML fragment (a
+`{{define}}` block) and an element points at it with `hx-get`/`hx-post` and `hx-target`. Keep forms working
+without JavaScript where possible. The Content-Security-Policy forbids inline scripts and styles: put them in
+`internal/web/static/`. Use only the standard library unless a dependency is clearly worth it.
 <%- else if eq .Type "go-lib" %>
 
 - `<% .Pkg %>.go` — public library API (package `<% .Pkg %>`)

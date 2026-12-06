@@ -177,6 +177,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make install", "make check", "make dev   # then open http://localhost:8000"},
 	},
 	{
+		ID: "go-web", Lang: "go",
+		Description: "Go web app: html/template pages + htmx, embedded assets, Dockerfile",
+		Sets:        []string{"common", "go-common", "extras/dockerfile/go", "go-web"},
+		NextSteps:   []string{"make test", "make run   # then open http://localhost:8080"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

@@ -1,0 +1,21 @@
+package greeting
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestGreet(t *testing.T) {
+	for in, want := range map[string]string{
+		"Ada":                    "Hello, Ada!",
+		"  Ada  ":                "Hello, Ada!",
+		"":                       "Hello, world!",
+		"   ":                    "Hello, world!",
+		"Zoë":                    "Hello, Zoë!",
+		strings.Repeat("é", 150): "Hello, " + strings.Repeat("é", MaxNameLength) + "!",
+	} {
+		if got := Greet(in); got != want {
+			t.Errorf("Greet(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

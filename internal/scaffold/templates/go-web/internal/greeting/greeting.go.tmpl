@@ -1,0 +1,22 @@
+// Package greeting holds the app's logic, kept free of HTTP so it is easy to test and reuse.
+package greeting
+
+import (
+	"strings"
+	"unicode/utf8"
+)
+
+// MaxNameLength is the longest name Greet uses, in characters; longer names are cut.
+const MaxNameLength = 100
+
+// Greet returns a greeting for name, or for the world if it is empty.
+func Greet(name string) string {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > MaxNameLength {
+		name = string([]rune(name)[:MaxNameLength])
+	}
+	if name == "" {
+		name = "world"
+	}
+	return "Hello, " + name + "!"
+}

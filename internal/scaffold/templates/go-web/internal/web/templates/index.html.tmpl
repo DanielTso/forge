@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- No inline indicator styles: the Content-Security-Policy allows only this server's stylesheets. -->
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+    <title><% .Name %></title>
+    <link rel="icon" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/htmx-2.0.11.min.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1><% .Name %></h1>
+      <p>A Go web app: pages rendered on the server, made interactive with htmx. Edit
+        <code>internal/web/templates/index.html</code> and restart.</p>
+      <!-- Without JavaScript the form loads /?name=...; with htmx it fetches just the greeting. -->
+      <form action="/" method="get" hx-get="/greeting" hx-target="#greeting">
+        <label for="name">Your name</label>
+        <input id="name" name="name" value="{{.Name}}" maxlength="100" placeholder="Ada">
+        <button type="submit">Greet me</button>
+      </form>
+      <div id="greeting" aria-live="polite">{{if .Message}}{{template "greeting" .}}{{end}}</div>
+    </main>
+  </body>
+</html>
