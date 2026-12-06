@@ -1,0 +1,22 @@
+opam-version: "2.0"
+synopsis: <% opamstr .Description %>
+description: <% opamstr (print .Description ". See README.md for usage.") %>
+maintainer: [<% opamstr .Author %>]
+authors: [<% opamstr .Author %>]
+<%- if ne .License "none" %>
+license: "<% .License %>"
+<%- end %>
+<%- if .RepoURL %>
+homepage: "<% .RepoURL %>"
+bug-reports: "<% .RepoURL %>/issues"
+dev-repo: "git+<% .RepoURL %>.git"
+<%- end %>
+depends: [
+  "ocaml" {>= "4.14"}
+  "dune" {>= "3.20"}
+  "alcotest" {with-test & >= "1.7"}
+]
+build: [
+  ["dune" "subst"] {dev}
+  ["dune" "build" "-p" name "-j" jobs "@install" "@runtest" {with-test}]
+]

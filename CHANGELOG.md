@@ -6,6 +6,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-06
+
+### Added
+
+- `ocaml` project type (30 types): an OCaml library (`lib/<snake>.ml` with its `lib/<snake>.mli` interface)
+  and command (`bin/main.ml`) built with dune, an opam file (`<name>.opam`, lowercase with `.` turned into `-`,
+  as opam requires), alcotest tests (`test/test_<snake>.ml`), ocamlformat (`.ocamlformat`), `opam lint`, and a
+  Makefile (`install`, `build`, `run`, `test`, `lint`, `fmt`, `check`). dune's dev profile turns warnings into
+  errors. CI builds and tests on OCaml 4.14, 5.4 and 5.5 with `ocaml/setup-ocaml` and lints with its lint-fmt
+  and lint-opam actions. `forge add dockerfile` builds with `ocaml/opam:debian-13-ocaml-5.5` and runs the
+  binary on `debian:13-slim` as a non-root user.
+- On create, forge refuses OCaml names whose library would hide a standard library module (`list`, `string`,
+  `unix`, `main`, ...) or whose package the switch already has (`dune`, `alcotest`, `fmt`, `ocamlformat`,
+  ...). Free text in the opam file is written as one escaped string per field.
+- Detection: a `dune-project` file is an OCaml project (also beside a lone `Gemfile`). The name comes from its
+  top-level `(name ...)`, else the first `*.opam` file, and the command from the first public executable in
+  the top-level `dune` file or one a folder down, so `forge add ci`, `makefile` and `dockerfile` run the right
+  command; a library gets no run step and no Dockerfile.
+- `forge upgrade` reports newer `ocaml/setup-ocaml` `ocaml-compiler` versions and `ocaml/opam` base images
+  (keeping the distro part of the tag) as advisories.
+- `forge new --guide` offers `ocaml` for command-line tools and libraries, with a file tour.
+
 ## [0.17.0] - 2026-12-06
 
 ### Added
@@ -380,7 +402,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/DanielTso/forge/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/DanielTso/forge/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/DanielTso/forge/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/DanielTso/forge/compare/v0.14.0...v0.15.0

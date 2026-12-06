@@ -454,6 +454,8 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		HaskellExe:         det.HaskellExe,
 		HaskellNoExe:       det.HaskellNoExe,
 		HaskellPackageDirs: det.HaskellPackageDirs,
+		OCamlExe:           det.OCamlExe,
+		OCamlNoExe:         det.OCamlNoExe,
 		Author:             args.Author,
 		License:            args.License,
 	}

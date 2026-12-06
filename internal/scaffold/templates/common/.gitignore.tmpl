@@ -156,6 +156,13 @@ cabal.project.local*
 *.hi
 *.o
 <% end -%>
+<% if .IsOCaml %>
+# OCaml
+_build/
+_opam/
+*.install
+.merlin
+<% end -%>
 <% if .IsOpenTofu %>
 # OpenTofu / Terraform (commit .terraform.lock.hcl)
 .terraform/

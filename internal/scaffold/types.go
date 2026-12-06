@@ -195,6 +195,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make install", "make test", "make run"},
 	},
 	{
+		ID: "ocaml", Lang: "ocaml",
+		Description: "OCaml library and command (dune, opam, alcotest, ocamlformat, CI on OCaml 4.14-5.5)",
+		Sets:        []string{"common", "ocaml"},
+		NextSteps:   []string{"make install", "make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

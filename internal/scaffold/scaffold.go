@@ -63,7 +63,13 @@ type Options struct {
 	// HaskellPackageDirs are an existing Haskell project's package directories ("." for the top level),
 	// where cabal check must run; empty for forge's own one-package layout.
 	HaskellPackageDirs []string
-	Year               int
+	// OCamlExe is the public executable an OCaml project's Makefile, CI and Dockerfile build and run
+	// (default OCamlPackage; forge add takes the first public executable an existing dune file declares).
+	OCamlExe string
+	// OCamlNoExe is set for an existing OCaml project whose dune files declare no public executable (a
+	// library): its CI and Makefile get no run step, and it gets no Dockerfile.
+	OCamlNoExe bool
+	Year       int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -201,6 +207,9 @@ func (o Options) IsLua() bool { return o.Lang() == "lua" }
 // IsHaskell reports whether the project type is a Haskell project.
 func (o Options) IsHaskell() bool { return o.Lang() == "haskell" }
 
+// IsOCaml reports whether the project type is an OCaml project.
+func (o Options) IsOCaml() bool { return o.Lang() == "ocaml" }
+
 // PHPVendor is the Composer vendor: the GitHub user for a github.com/<user>/... module, else "app".
 func (o Options) PHPVendor() string {
 	parts := strings.Split(o.Module, "/")
@@ -294,6 +303,22 @@ func (o Options) LuaRock() string { return strings.ToLower(o.Name) }
 // all valid (each needs a letter).
 func (o Options) HaskellPackage() string {
 	return strings.Join(strings.FieldsFunc(o.Name, func(r rune) bool { return r == '.' || r == '_' || r == '-' }), "-")
+}
+
+// OCamlPackage is the project's opam package name, also its dune public library and executable name:
+// the name lowercased, with each '.' turned into '-' (opam names allow letters, digits, '_' and '-';
+// a '.' would start the version), e.g. "My.Cool-App" -> "my-cool-app".
+func (o Options) OCamlPackage() string {
+	return strings.ToLower(strings.ReplaceAll(o.Name, ".", "-"))
+}
+
+// OCamlModule is the OCaml module of the project's library: Snake capitalized, as dune names the
+// wrapper module of a library called Snake, e.g. "my_cool_app" -> "My_cool_app".
+func (o Options) OCamlModule() string {
+	if o.Snake == "" {
+		return ""
+	}
+	return strings.ToUpper(o.Snake[:1]) + o.Snake[1:]
 }
 
 // HaskellCheckDirs are the directories to run cabal check in when they are not just the top level (a
@@ -447,11 +472,34 @@ func (o Options) CheckNewProject() error {
 		slices.ContainsFunc(haskellReservedPackages, func(n string) bool { return strings.EqualFold(n, o.HaskellPackage()) })) {
 		return fmt.Errorf("invalid project name %q for a Haskell project: module %q or package %q clashes with a module of base or a package GHC or hspec uses", o.Name, o.Pascal, o.HaskellPackage())
 	}
+	if o.IsOCaml() && (slices.Contains(ocamlReservedModules, o.Snake) || slices.Contains(ocamlReservedPackages, o.OCamlPackage()) ||
+		slices.Contains(ocamlReservedPackages, o.Snake)) {
+		return fmt.Errorf("invalid project name %q for an OCaml project: library %q or package %q clashes with a standard library module or a package the project's tools use", o.Name, o.Snake, o.OCamlPackage())
+	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
 	}
 	return nil
 }
+
+// ocamlReservedModules are library names (Snake) whose wrapper module would hide a module the
+// project's code uses: the standard library's modules (OCaml 5.5), the libraries shipped with the
+// compiler, and Main (the command's own module).
+var ocamlReservedModules = strings.Fields(`arg array arraylabels atomic bigarray bool buffer bytes byteslabels
+	callback char complex condition digest domain dynarray effect either ephemeron filename float format fun
+	gc hashtbl iarray in_channel int int32 int64 lazy lexing list listlabels map marshal morelabels mutex
+	nativeint obj oo option out_channel pair parsing pqueue printexc printf queue random repr result scanf
+	semaphore seq set stack stdlabels string stringlabels sys type uchar unit weak
+	stdlib std_exit dynlink event runtime_events str thread threads unix main`)
+
+// ocamlReservedPackages are opam packages and findlib libraries the project's switch has (OCaml, dune,
+// alcotest, ocamlformat and their dependencies): opam cannot install the project under one of these
+// names, and dune refuses a second library of the same name.
+var ocamlReservedPackages = strings.Fields(`alcotest astring base bytes camlp-streams cmdliner compiler-cloning
+	compiler-libs csexp dune dune-build-info dune-configurator dynlink either findlib fix fmt fpath menhir
+	menhircst menhirglr menhirlib menhirsdk ocaml ocaml-version ocaml_intrinsics_kernel ocamlbuild ocamldoc
+	ocamlfind ocamlformat ocamlformat-lib ocp-indent opam re result runtime_events seq sexplib0 stdio stdlib
+	stdlib-shims str threads topkg unix uucp uuseg uutf`)
 
 // pythonKeywords are Python's hard keywords (lowercase ones; project names are lowercased into Snake),
 // which cannot be package names: `from class import ...` is a syntax error.
@@ -719,6 +767,12 @@ func (o *Options) Normalize() error {
 	if o.IsHaskell() && !cabalNameRe.MatchString(o.HaskellExe) {
 		return fmt.Errorf("invalid Haskell executable name %q: only letters, digits and single '-' are allowed", o.HaskellExe)
 	}
+	if o.OCamlExe == "" {
+		o.OCamlExe = o.OCamlPackage()
+	}
+	if o.IsOCaml() && !ocamlExeRe.MatchString(o.OCamlExe) {
+		return fmt.Errorf("invalid OCaml executable name %q: only letters, digits, '.', '_' and '-' are allowed", o.OCamlExe)
+	}
 	if o.DjangoWSGI == "" {
 		o.DjangoWSGI = o.Snake + ".wsgi"
 	}
@@ -817,7 +871,7 @@ func renderSet(set string, opts Options) ([]File, error) {
 			return err
 		}
 
-		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath(), "__rock__", opts.LuaRock(), "__hspkg__", opts.HaskellPackage()).Replace(rel)
+		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath(), "__rock__", opts.LuaRock(), "__hspkg__", opts.HaskellPackage(), "__opampkg__", opts.OCamlPackage()).Replace(rel)
 		content := raw
 		if strings.HasSuffix(dest, ".tmpl") {
 			dest = strings.TrimSuffix(dest, ".tmpl")
@@ -858,6 +912,8 @@ var templateFuncs = template.FuncMap{
 	"luastr": luaString,
 	// cabaltext is free text for a one-line Cabal field (synopsis, author): see cabalText.
 	"cabaltext": cabalText,
+	// opamstr is a double-quoted one-line opam string.
+	"opamstr": opamString,
 	// xml escapes text for an XML element.
 	"xml": func(s string) string {
 		var b strings.Builder
@@ -904,6 +960,19 @@ func cabalText(s string) string {
 		return "TODO"
 	}
 	return s
+}
+
+// opamString returns s as a double-quoted opam string on one line: runs of whitespace and control
+// characters become one space, invalid UTF-8 is replaced, and the quote and the backslash are escaped.
+// An empty value becomes "TODO" (opam lint rejects an empty synopsis or author).
+func opamString(s string) string {
+	s = strings.Join(strings.FieldsFunc(strings.ToValidUTF8(s, "\uFFFD"), func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	}), " ")
+	if s == "" {
+		s = "TODO"
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
 // luaString returns s as a double-quoted Lua string literal. Lua strings are bytes, so UTF-8 text is

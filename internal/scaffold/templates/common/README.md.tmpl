@@ -198,6 +198,18 @@ make run     # cabal run <% .HaskellExe %>
 ```
 
 `cabal install` puts the `<% .HaskellExe %>` command in `~/.local/bin` (or `~/.cabal/bin`).
+<% else if .IsOCaml -%>
+Needs OCaml 4.14 or newer and [opam](https://opam.ocaml.org/doc/Install.html), with an opam switch active
+(`eval $(opam env)`). `make install` adds dune, alcotest and ocamlformat to it.
+
+```sh
+make install # opam install the dependencies and ocamlformat
+make test    # dune test (alcotest)
+make check   # dune build @check, ocamlformat check, opam lint and tests
+make run     # dune exec <% .OCamlExe %>
+```
+
+`opam install .` installs the library and the `<% .OCamlExe %>` command into the current switch.
 <% else if .IsOpenTofu -%>
 ```sh
 make init    # tofu init -backend=false

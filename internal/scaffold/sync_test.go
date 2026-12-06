@@ -67,6 +67,16 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"leafo/gh-actions-lua", "luaVersion"},
 		{"JohnnyMorganz/stylua-action", "version"},
 		{"haskell-actions/hlint-setup", "version"},
+		{"ocaml/setup-ocaml", "ocaml-compiler"},
+	}
+	// forge's CI installs ocamlformat with opam, at the version the ocaml template's .ocamlformat names
+	// (dune build @fmt refuses any other).
+	if b, err := templateFS.ReadFile("templates/ocaml/.ocamlformat"); err != nil {
+		t.Error(err)
+	} else if m := regexp.MustCompile(`(?m)^version = (\S+)$`).FindSubmatch(b); m == nil {
+		t.Errorf("templates/ocaml/.ocamlformat names no version")
+	} else if !strings.Contains(ciContent, "ocamlformat."+string(m[1])) {
+		t.Errorf("%s does not install ocamlformat %s", ciPath, m[1])
 	}
 	// forge's CI installs Ormolu itself (run-ormolu only formats, it cannot just install), pinned to the
 	// version the haskell template's run-ormolu step uses.
