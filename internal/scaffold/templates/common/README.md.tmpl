@@ -205,10 +205,13 @@ Needs Nim 2.2 or newer with nimble (from [nim-lang.org](https://nim-lang.org/ins
 ```sh
 make test    # nimble test (std/unittest)
 make check   # nimble check, nim check --styleCheck:error, nimpretty check and tests
+<%- if not .NimNoBin %>
 make run     # nimble run <% .NimBin %>
+<%- end %>
 ```
-
+<% if not .NimNoBin %>
 `nimble install` puts the `<% .NimBin %>` command in `~/.nimble/bin`.
+<% end -%>
 <% else if .IsOCaml -%>
 Needs OCaml 4.14 or newer and [opam](https://opam.ocaml.org/doc/Install.html), with an opam switch active
 (`eval $(opam env)`). `make install` adds dune, alcotest and ocamlformat to it.

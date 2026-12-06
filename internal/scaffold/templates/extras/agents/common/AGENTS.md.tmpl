@@ -327,8 +327,8 @@ GHC 9.10, 9.12 and 9.14 and fails on any HLint hint. A new module goes in `src/`
 
 ```sh
 make install  # nimble install --depsOnly
-make build    # nimble build
 <%- if not .NimNoBin %>
+make build    # nimble build
 make run      # nimble run <% .NimBin %>
 <%- end %>
 make test     # nimble test (std/unittest)

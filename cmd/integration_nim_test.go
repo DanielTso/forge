@@ -68,7 +68,7 @@ func testNimProject(t *testing.T) {
 	// Dots and mixed case become a snake_case module and command; a long name must still come out
 	// formatted (nimpretty wraps long lines).
 	for name, want := range map[string]string{
-		"My.Cool-App": "my_cool_app", "a": "a", "x_y": "x_y", "tests": "tests",
+		"My.Cool-App": "my_cool_app", "a": "a", "x_y": "x_y", "test": "test",
 		"a-really-long-project-name-that-nimpretty-might-wrap-somewhere": "a_really_long_project_name_that_nimpretty_might_wrap_somewhere",
 	} {
 		if got := check(t, genType(t, "nim", name)); got != want {

@@ -1541,10 +1541,10 @@ func nimbleFile(dir string) string {
 
 var (
 	// nimbleBinRe matches the first entry of `bin = @["a", ...]` (also `bin = @[ "a" ]`).
-	nimbleBinRe = regexp.MustCompile(`(?m)^[ \t]*bin[ \t]*=[ \t]*@\[[ \t]*"([^"]*)"`)
+	nimbleBinRe = regexp.MustCompile(`(?m)^[ \t]*bin[ \t]*=[ \t]*@\[\s*"([^"]*)"`)
 	// nimbleNamedBinRe matches the first output name of `namedBin = {"src": "name", ...}.toTable`
 	// or `namedBin["src"] = "name"`.
-	nimbleNamedBinRe = regexp.MustCompile(`(?m)^[ \t]*namedBin(?:[ \t]*=[ \t]*\{[ \t]*"[^"]*"[ \t]*:|\[[ \t]*"[^"]*"[ \t]*\][ \t]*=)[ \t]*"([^"]*)"`)
+	nimbleNamedBinRe = regexp.MustCompile(`(?m)^[ \t]*namedBin(?:[ \t]*=[ \t]*\{\s*"[^"]*"\s*:|\[[ \t]*"[^"]*"[ \t]*\][ \t]*=)\s*"([^"]*)"`)
 	// nimbleBinDirRe matches `binDir = "bin"`.
 	nimbleBinDirRe = regexp.MustCompile(`(?m)^[ \t]*binDir[ \t]*=[ \t]*"([^"]*)"`)
 )
@@ -1561,15 +1561,7 @@ func detectNimble(dir string) (name, bin, binDir string) {
 	if !ok {
 		return name, "", ""
 	}
-	// Drop # comments (a '#' inside a string only cuts that line short).
-	var lines []string
-	for _, line := range strings.Split(string(b), "\n") {
-		if i := strings.IndexByte(line, '#'); i >= 0 {
-			line = line[:i]
-		}
-		lines = append(lines, line)
-	}
-	text := strings.Join(lines, "\n")
+	text := stripNimComments(string(b))
 	if m := nimbleNamedBinRe.FindStringSubmatch(text); m != nil && ocamlExeRe.MatchString(m[1]) {
 		bin = m[1]
 	} else if m := nimbleBinRe.FindStringSubmatch(text); m != nil && ocamlExeRe.MatchString(m[1]) {
@@ -1581,6 +1573,54 @@ func detectNimble(dir string) (name, bin, binDir string) {
 		}
 	}
 	return name, bin, binDir
+}
+
+// stripNimComments removes Nim comments: # to the end of the line and (nestable) #[ ... ]# blocks,
+// leaving "strings" (with \" escapes) intact; a newline inside a block comment is kept, so line
+// starts stay where they were.
+func stripNimComments(src string) string {
+	var b strings.Builder
+	depth, inString := 0, false
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		switch {
+		case depth > 0:
+			switch {
+			case strings.HasPrefix(src[i:], "#["):
+				depth++
+				i++
+			case strings.HasPrefix(src[i:], "]#"):
+				depth--
+				i++
+			case c == '\n':
+				b.WriteByte(c)
+			}
+		case inString:
+			b.WriteByte(c)
+			if c == '\\' && i+1 < len(src) {
+				i++
+				b.WriteByte(src[i])
+			} else if c == '"' || c == '\n' {
+				inString = false
+			}
+		case strings.HasPrefix(src[i:], "#["):
+			depth = 1
+			i++
+		case c == '#':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+			if i < len(src) {
+				b.WriteByte('\n')
+			}
+		default:
+			if c == '"' {
+				inString = true
+			}
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
 }
 
 // cabalPackageDirRe is the characters of a package directory forge writes into a Makefile and workflow.

@@ -80,7 +80,7 @@ func TestNimTemplate(t *testing.T) {
 		"jiro4989/setup-nim-action@v2", `nim: ["2.2.x", "2.4.x"]`, "nim-version: ${{ matrix.nim }}",
 		"repo-token: ${{ secrets.GITHUB_TOKEN }}", "nimble build -y", "nimble test -y",
 		"nimble run -y --silent my_cool_app CI", `nim-version: "2.4.x"`, "nimble check",
-		"nim check --hints:off --styleCheck:error", "nimpretty --out:",
+		`nim check --hints:off --styleCheck:error "$f" || status=1`, "nimpretty --out:",
 	} {
 		if !strings.Contains(ci, want) {
 			t.Errorf("ci.yml lacks %q", want)
@@ -89,8 +89,8 @@ func TestNimTemplate(t *testing.T) {
 	mk := get("Makefile")
 	for _, want := range []string{
 		"$(NIMBLE) install --depsOnly -y", "$(NIMBLE) build -y", "$(NIMBLE) run -y --silent my_cool_app",
-		"$(NIMBLE) test -y", "$(NIMBLE) check", "$(NIM) check --hints:off --styleCheck:error {} \\;",
-		"$(NIMPRETTY) --out:", "$(FIND_NIM) -exec $(NIMPRETTY) {} +", "rm -rf nimcache my_cool_app",
+		"$(NIMBLE) test -y", "$(NIMBLE) check", `$(NIM) check --hints:off --styleCheck:error "$$f" || status=1`,
+		"$(NIMPRETTY) --out:", "$(FIND_NIM) -exec $(NIMPRETTY) {} +", "\trm -rf nimcache\n", "\trm -f my_cool_app\n",
 	} {
 		if !strings.Contains(mk, want) {
 			t.Errorf("Makefile lacks %q", want)
@@ -143,7 +143,9 @@ func TestNimDescriptionIsSafe(t *testing.T) {
 }
 
 func TestNimReservedNames(t *testing.T) {
-	for _, name := range []string{"let", "proc", "strutils", "unittest", "os", "system", "nimble", "Tables"} {
+	// Nim compares identifiers without underscores (not_in is notin, str_utils is strutils), and the
+	// command, built into the project folder, cannot be named like one of its folders.
+	for _, name := range []string{"let", "proc", "strutils", "unittest", "os", "system", "nimble", "Tables", "not_in", "str-utils", "src", "tests", "docs"} {
 		o := Options{Name: name, Type: "nim"}
 		if err := o.Normalize(); err != nil {
 			t.Fatal(err)
@@ -152,7 +154,7 @@ func TestNimReservedNames(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	for _, name := range []string{"my-os", "lets", "tests", "x_y"} {
+	for _, name := range []string{"my-os", "lets", "test", "x_y"} {
 		o := Options{Name: name, Type: "nim"}
 		if err := o.Normalize(); err != nil {
 			t.Fatal(err)
@@ -209,6 +211,10 @@ func TestNimDetect(t *testing.T) {
 		{"binDir outside the project is ignored", map[string]string{"t.nimble": "bin = @[\"t\"]\nbinDir = \"../out\"\n"}, "t", "t", ""},
 		{"commented bin is skipped", map[string]string{"t.nimble": "# bin = @[\"old\"]\n"}, "t", "", ""},
 		{"library", map[string]string{"core.nimble": "srcDir = \"src\"\ninstallExt = @[\"nim\"]\n"}, "core", "", ""},
+		{"multi-line bin", map[string]string{"t.nimble": "bin = @[\n  \"multi\",\n  \"other\"\n]\n"}, "t", "multi", ""},
+		{"multi-line namedBin", map[string]string{"t.nimble": "namedBin = {\n  \"main\": \"named-multi\"\n}.toTable\n"}, "t", "named-multi", ""},
+		{"block comments are skipped", map[string]string{"t.nimble": "#[ bin = @[\"old\"]\n #[ nested ]#\nbin = @[\"still-comment\"] ]#\nbin = @[\"live\"]\n"}, "t", "live", ""},
+		{"a # in a string is not a comment", map[string]string{"t.nimble": "description = \"a # b\"\nbin = @[\"after\"]\n"}, "t", "after", ""},
 		{"unsafe names are skipped", map[string]string{"t.nimble": "bin = @[\"a b\"]\n"}, "t", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -227,6 +233,35 @@ func TestNimDetect(t *testing.T) {
 	writeTree(t, dir, map[string]string{"t.nimble": "bin = @[\"t\"]\n", "Gemfile": "source \"https://rubygems.org\"\n"})
 	if d, err := Detect(dir); err != nil || d.Type != "nim" {
 		t.Errorf("Detect = %+v, %v; want nim", d, err)
+	}
+}
+
+// TestNimLibraryFiles: a detected library's Makefile, CI, README and AGENTS.md offer no build, run or
+// installed command.
+func TestNimLibraryFiles(t *testing.T) {
+	o := Options{Name: "core", Type: "nim", NimNoBin: true, Year: 2026}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agents, err := LookupComponent("agents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	extra, err := RenderComponent(o, agents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range append(files, extra...) {
+		c := string(f.Content)
+		for _, bad := range []string{"nimble build", "nimble run", "make run", "make build", "~/.nimble/bin", "rm -f core"} {
+			if strings.Contains(c, bad) {
+				t.Errorf("%s for a library contains %q", f.Path, bad)
+			}
+		}
 	}
 }
 
@@ -308,7 +343,7 @@ func TestNimDockerfileComponent(t *testing.T) {
 	m := paths(files)
 	df := string(m["Dockerfile"].Content)
 	for _, want := range []string{
-		"FROM nimlang/nim:2.4 AS build", "COPY *.nimble ./", "nimble install --depsOnly -y",
+		"FROM nimlang/nim:2.4 AS build", "COPY . .", "nimble install --depsOnly -y",
 		"nimble build -y -d:release", "cp my_cool_app /usr/local/bin/app", "FROM debian:13-slim", "USER nobody",
 		`ENTRYPOINT ["/usr/local/bin/my_cool_app"]`,
 	} {

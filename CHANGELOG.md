@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and tests on Nim 2.2 and 2.4 with `jiro4989/setup-nim-action`. `forge add dockerfile` builds with
   `nimlang/nim:2.4` and runs the binary on `debian:13-slim` as a non-root user.
 - On create, forge refuses Nim names that are keywords (`let`, `proc`, ...) or standard library modules
-  (`strutils`, `os`, `unittest`, ...). Free text in the nimble file is written as one escaped string. Without a
+  (`strutils`, `os`, `unittest`, ...), compared without underscores as Nim does, and `src`, `tests` and `docs`,
+  which the command would be built over. Free text in the nimble file is written as one escaped string. Without a
   license (`--license none`) the nimble file says `Proprietary`, since nimble requires the field.
 - Detection: a top-level `*.nimble` file is a Nim project (also beside a lone `Gemfile`). The name comes from
   the file name, the command from `namedBin` or the first `bin` entry, built into `binDir`, so `forge add ci`,

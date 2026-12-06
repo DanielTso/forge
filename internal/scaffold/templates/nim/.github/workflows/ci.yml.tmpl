@@ -21,7 +21,9 @@ jobs:
         with:
           nim-version: ${{ matrix.nim }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+<%- if not .NimNoBin %>
       - run: nimble build -y
+<%- end %>
       - run: nimble test -y
 <%- if not .NimNoBin %>
       - run: nimble run -y --silent <% .NimBin %> CI
@@ -37,7 +39,7 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: nimble check
       # Compile-check every module; inconsistent identifier spelling is an error.
-      - run: find . -name '*.nim' -not -path '*/nimcache/*' -not -path './nimbledeps/*' -exec nim check --hints:off --styleCheck:error {} \;
+      - run: find . -name '*.nim' -not -path '*/nimcache/*' -not -path './nimbledeps/*' -exec sh -c 'status=0; for f; do nim check --hints:off --styleCheck:error "$f" || status=1; done; exit $status' sh {} +
       - name: Check formatting (nimpretty)
         run: |
           status=0

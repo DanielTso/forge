@@ -496,8 +496,13 @@ func (o Options) CheckNewProject() error {
 		slices.Contains(ocamlReservedPackages, o.Snake)) {
 		return fmt.Errorf("invalid project name %q for an OCaml project: library %q or package %q clashes with a standard library module or a package the project's tools use", o.Name, o.Snake, o.OCamlPackage())
 	}
-	if o.IsNim() && (slices.Contains(nimKeywords, o.Snake) || slices.Contains(nimReservedModules, o.Snake)) {
+	// Nim ignores underscores when comparing identifiers (not_in is notin), so compare without them.
+	if nimID := strings.ReplaceAll(o.Snake, "_", ""); o.IsNim() && (slices.Contains(nimKeywords, nimID) ||
+		slices.ContainsFunc(nimReservedModules, func(m string) bool { return strings.ReplaceAll(m, "_", "") == nimID })) {
 		return fmt.Errorf("invalid project name %q for a Nim project: module %q is a Nim keyword or a standard library module", o.Name, o.Snake)
+	}
+	if o.IsNim() && slices.Contains(nimReservedFolders, o.Snake) {
+		return fmt.Errorf("invalid project name %q for a Nim project: the command %q would be built over the project's %s/ folder", o.Name, o.Snake, o.Snake)
 	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
@@ -545,6 +550,10 @@ var nimReservedModules = strings.Fields(`algorithm appdirs assertions async asyn
 	symlinks syncio sysatomics sysrand system tables tasks tempfiles terminal threadpool times typedthreads
 	typeinfo typetraits unicode unittest uri varints volatile widestrs with wordwrap wrapnils xmlparser xmltree
 	nimble nim`)
+
+// nimReservedFolders are folders a new Nim project has: nimble builds the command (named Snake) into
+// the project folder, where it cannot share a name with one of them.
+var nimReservedFolders = []string{"src", "tests", "docs"}
 
 // pythonKeywords are Python's hard keywords (lowercase ones; project names are lowercased into Snake),
 // which cannot be package names: `from class import ...` is a syntax error.
