@@ -39,7 +39,7 @@ jobs:
       # cabal check reads the .cabal file in its working directory: check each package from its own.
 <%- range .HaskellCheckDirs %>
       - run: cabal check
-        working-directory: <% . %>
+        working-directory: "<% . %>"
 <%- end %>
 <%- else %>
       - run: cabal check

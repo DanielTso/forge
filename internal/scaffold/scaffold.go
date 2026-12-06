@@ -712,7 +712,7 @@ func (o *Options) Normalize() error {
 		o.HaskellExe = o.HaskellPackage()
 	}
 	for _, d := range o.HaskellPackageDirs {
-		if d != "." && !cabalPackageDirRe.MatchString(d) {
+		if !validPackageDir(d) {
 			return fmt.Errorf("invalid Haskell package directory %q", d)
 		}
 	}

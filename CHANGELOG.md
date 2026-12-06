@@ -22,8 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   escapes (line breaks and control characters become spaces, a leading `{` is dropped).
 - Detection: a top-level `*.cabal` or `cabal.project` is a Haskell project (also beside a lone `Gemfile`, which
   now loses to Lua projects too). The name comes from the top-level cabal file's `name:` field (else the first
-  package `cabal.project` lists), and the executable from the first `executable` section of the packages
-  `cabal.project` lists (default: the top-level `*.cabal` files), so `forge add ci`, `makefile` and `dockerfile`
+  package `cabal.project` lists), and the executable from the first `executable` section of the local packages
+  `cabal.project` lists in `packages` and `optional-packages` (directories, `.cabal` files, globs with `{a,b}`;
+  default: the top-level `*.cabal` files; the search is bounded), so `forge add ci`, `makefile` and `dockerfile`
   run the right command; a library gets no run step and no Dockerfile, and `cabal check` runs in each package's
   folder. The Dockerfile copies the whole project and caches cabal's packages in BuildKit cache mounts, so
   any package layout builds. Without a license (`--license none`), `make lint` and CI skip `cabal check`, which

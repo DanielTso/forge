@@ -1,7 +1,6 @@
 .git
 dist-newstyle
 cabal.project.local*
-docs
 **/.env
 **/.env.*
 **/.envrc

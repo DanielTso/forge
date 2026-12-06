@@ -1,6 +1,7 @@
 package scaffold
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -270,6 +271,11 @@ func TestHaskellExecutableDetect(t *testing.T) {
 			"cli/extra.text": "",
 		}, "c1", false},
 		{"paths outside the project are ignored", map[string]string{"cabal.project": "packages: ../other ./lib\n", "lib/lib.cabal": "name: lib\nlibrary\n"}, "", true},
+		{"optional-packages count", map[string]string{"cabal.project": "packages: lib\noptional-packages: tools/*\n", "lib/lib.cabal": "name: lib\nlibrary\n", "tools/t/t.cabal": "name: t\nexecutable tee\n"}, "tee", false},
+		{"optional globs without matches", map[string]string{"cabal.project": "packages: lib\noptional-packages: vendor/*/\n", "lib/lib.cabal": "name: lib\nlibrary\n"}, "", true},
+		{"brace globs", map[string]string{"cabal.project": "packages: {core,cli}/*.cabal, extra\n", "core/core.cabal": "name: core\nlibrary\n", "cli/cli.cabal": "name: cli\nexecutable brace\n"}, "brace", false},
+		{"quoted entries", map[string]string{"cabal.project": "packages: \"cli\"\n", "cli/cli.cabal": "name: cli\nexecutable quoted\n"}, "quoted", false},
+		{"dot-prefixed package folders", map[string]string{"cabal.project": "packages: .packages/core\n", ".packages/core/core.cabal": "name: core\nexecutable dotted\n"}, "dotted", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -307,8 +313,8 @@ func TestHaskellPackageDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for comp, wants := range map[string][]string{
-		"ci":       {"      - run: cabal check\n        working-directory: cli\n", "      - run: cabal check\n        working-directory: core\n"},
-		"makefile": {"\tcd cli && $(CABAL) check\n", "\tcd core && $(CABAL) check\n"},
+		"ci":       {"      - run: cabal check\n        working-directory: \"cli\"\n", "      - run: cabal check\n        working-directory: \"core\"\n"},
+		"makefile": {"\tcd cli && $(CABAL) check\n", "\tcd core && $(CABAL) check\n", "HS_DIRS = .\n"},
 	} {
 		c, err := LookupComponent(comp)
 		if err != nil {
@@ -343,6 +349,42 @@ func TestHaskellPackageDirs(t *testing.T) {
 	o = Options{Name: "t", Type: "haskell", HaskellPackageDirs: []string{"a b"}}
 	if err := o.Normalize(); err == nil {
 		t.Error("Normalize accepted a package directory with a space")
+	}
+}
+
+// TestCabalPackageSearchIsBounded: a crafted cabal.project cannot make the package search unbounded.
+func TestCabalPackageSearchIsBounded(t *testing.T) {
+	if got := len(expandBraces("{a,b,c,d,e,f}/{a,b,c,d,e,f}/{a,b,c,d,e,f}")); got != maxCabalBraceAlts {
+		t.Errorf("expandBraces kept %d alternatives, want the cap %d", got, maxCabalBraceAlts)
+	}
+	if got := expandBraces("{core,cli}/*.cabal"); !slices.Equal(got, []string{"core/*.cabal", "cli/*.cabal"}) {
+		t.Errorf("expandBraces = %v", got)
+	}
+	dir := t.TempDir()
+	files := map[string]string{"cabal.project": "packages: " + strings.Repeat("p ", 500) + "a/b/c/d/e\n"}
+	for i := range 100 {
+		files[fmt.Sprintf("p%03d.cabal", i)] = "name: x\nlibrary\n"
+	}
+	writeTree(t, dir, files)
+	if got := cabalProjectEntries(dir); len(got) != maxCabalEntries {
+		t.Errorf("read %d entries, want the cap %d", len(got), maxCabalEntries)
+	}
+	writeTree(t, dir, map[string]string{"cabal.project": "packages: *.cabal a/b/c/d/e/*.cabal\n"})
+	if got := cabalPackageFiles(dir); len(got) != maxCabalPackages {
+		t.Errorf("kept %d package files, want the cap %d", len(got), maxCabalPackages)
+	}
+}
+
+// TestHaskellDockerfileKeepsDocs: a package may live under docs/, so the Docker build context keeps it.
+func TestHaskellDockerfileKeepsDocs(t *testing.T) {
+	b, err := templateFS.ReadFile("templates/extras/dockerfile/haskell/.dockerignore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if line == "docs" || line == "docs/" {
+			t.Errorf(".dockerignore excludes %q, where a listed package may live", line)
+		}
 	}
 }
 

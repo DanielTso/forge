@@ -3,8 +3,13 @@
 CABAL ?= cabal
 HLINT ?= hlint
 ORMOLU ?= ormolu
+<% if .HaskellCheckDirs -%>
+# Packages in subfolders: lint and format the whole project.
+HS_DIRS = .
+<% else -%>
 # The source folders that exist (a library has no app/), else the whole project.
 HS_DIRS = $(or $(wildcard src app test),.)
+<% end -%>
 HS_FILES = $(shell find $(HS_DIRS) -name '*.hs' -not -path '*/dist-newstyle/*')
 
 .PHONY: help
