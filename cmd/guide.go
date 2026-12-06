@@ -27,7 +27,7 @@ var guideGoals = []guideGoal{
 	{
 		label:   "Website or web app",
 		summary: "pages people open in a browser, with a backend",
-		types:   []string{"nextjs", "django", "node-web"},
+		types:   []string{"nextjs", "django", "go-web", "node-web"},
 	},
 	{
 		label:   "Web API or service",
@@ -313,6 +313,11 @@ func tourForOptions(opts scaffold.Options) tourSpec {
 		return tourSpec{
 			entry: fmt.Sprintf("src/%s/main.py (the FastAPI app and its routes; docs at /docs)", opts.Snake),
 			tests: "tests/test_api.py (pytest with TestClient)",
+		}
+	case "go-web":
+		return tourSpec{
+			entry: fmt.Sprintf("cmd/%s/main.go (server), internal/web/web.go (routes) and internal/web/templates/index.html (the page, with htmx)", opts.Name),
+			tests: "internal/web/web_test.go (httptest) and internal/greeting/greeting_test.go",
 		}
 	case "django":
 		return tourSpec{

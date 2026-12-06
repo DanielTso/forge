@@ -25,7 +25,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between 26 project types (Go, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
+| Choose between 27 project types (Go, Go web apps with htmx, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
 | Build with Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Copilot or Cursor (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates all 26 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 27 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -184,7 +184,7 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 
 | Project type | Needs |
 |---|---|
-| `go-cli`, `go-service`, `go-lib` | Go; optionally [golangci-lint](https://golangci-lint.run) for `make lint` |
+| `go-cli`, `go-service`, `go-web`, `go-lib` | Go; optionally [golangci-lint](https://golangci-lint.run) for `make lint` |
 | `python` | Python 3.10+ (the Makefile creates a private `.venv`) |
 | `fastapi` | Python 3.11+ (the Makefile creates a private `.venv`) |
 | `django` | Python 3.12+ (the Makefile creates a private `.venv`) |
@@ -306,6 +306,7 @@ Next: [Adding Components](Adding-Components) · [Using forge with AI](Using-forg
 
 notes = {
  "go-cli": ("A command-line program in Go.", "`internal/app/app.go` is your code; `cmd/<name>/main.go` only wires it up (flags, exit codes, version info). Smallest Docker image: about 3.6 MB.", "make test · make run · make build · make lint · make check"),
+ "go-web": ("A web app in Go: pages rendered on the server, made interactive with htmx.", "`internal/web/web.go` registers the routes: `/` renders the whole page from `internal/web/templates/index.html` (`html/template` escapes what it inserts), `/greeting` renders just an HTML fragment, and htmx (bundled in `internal/web/static/`, no JavaScript build step) fetches that fragment when the form is sent and swaps it into the page. Without JavaScript the same form loads the whole page, so it still works. Templates, CSS and htmx are embedded in the binary; a strict Content-Security-Policy allows scripts and styles only from the app. Logic without HTTP lives in `internal/greeting/`. Tests use `httptest`. The distroless Dockerfile serves on port 8080 as a non-root user. `make run`, then open http://localhost:8080.", "make test · make run · make lint · make check · make docker"),
  "go-service": ("An HTTP API / web service in Go.", "`internal/server/server.go` holds the routes; `GET /healthz` returns `{\"status\":\"ok\"}`. The server logs JSON, reads `ADDR` (default `:8080`) and shuts down cleanly on Ctrl-C or SIGTERM. Includes a Dockerfile that builds a non-root image of about 9 MB.", "make test · make run · make docker · make check"),
  "go-lib": ("A reusable Go package for other programs to import.", "The package lives at the project root; `example_test.go` doubles as documentation on pkg.go.dev, and `examples/basic` is a runnable demo.", "make test · make lint · make check"),
  "python": ("A Python package with a command-line entry point.", "Code lives in `src/<name>/` (the *src layout*, which makes tests run against the installed package). Tests use pytest, style uses ruff, types use mypy (strict). Run `make install` first; it creates a private `.venv`.", "make install · make test · make run · make check"),
@@ -332,7 +333,7 @@ notes = {
  "opentofu": ("An OpenTofu/Terraform module with tofu test.", "`variables.tf` declares the inputs (with validation), `main.tf` holds the logic, `outputs.tf` the outputs and `versions.tf` the required OpenTofu version. `tests/greeting.tftest.hcl` runs plan-only `tofu test` checks, so no providers or cloud account are needed. `make check` runs `tofu fmt -check`, `tofu validate` and the tests. With Terraform instead of OpenTofu, run `make check TOFU=terraform`. Careful: `tofu test` applies (creates real resources for) any run without `command = plan`, so keep test runs plan-only unless you mean it. There is no Dockerfile for this type.", "make init · make fmt · make lint · make test · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.14.0 supports 26 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.15.0 supports 27 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -353,7 +354,7 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service`, `go-web`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
@@ -581,11 +582,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.14.0 (26 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.15.0 (27 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints all 26 project types and supported licenses. No flags.
+Prints all 27 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -618,7 +619,7 @@ Run `forge add agents` inside any project to write a project-tailored `AGENTS.md
 
 | Tool | What it does |
 |---|---|
-| `list_types` | Lists all 26 project types, descriptions, and supported licenses |
+| `list_types` | Lists all 27 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
 | `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
@@ -760,11 +761,12 @@ internal/scaffold/
 │   ├── go-cli/  go-service/  go-lib/  python/  node/  typescript/  deno/  bun/
 │   ├── java/  rust/  gleam/  zig/  shell/  elixir/  csharp/  cpp/
 │   ├── ruby/  php/  kotlin/  swift/  opentofu/
+│   ├── node-web/  nextjs/  fastapi/  django/  go-web/
 │   ├── extras/
 │   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of all 26 project types
+├── types.go               # registry of all 27 project types
 ├── components.go          # registry of all 13 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics

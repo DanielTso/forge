@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `go-web` project type (27 types): a Go web app using only the standard library. Pages are rendered with
+  `html/template`; [htmx](https://htmx.org) 2.0.11 (bundled unmodified, 0BSD) fetches HTML fragments so parts of
+  the page update without a reload, with no JavaScript build step, and the form also works without JavaScript.
+  Templates, CSS, a favicon and htmx are embedded in the binary. A strict Content-Security-Policy
+  (`default-src 'self'`, htmx's inline indicator styles turned off), `nosniff` and a referrer policy are set on
+  every response. `/healthz`, structured logging and graceful shutdown as in `go-service`; `httptest` tests,
+  golangci-lint, and a distroless Dockerfile on port 8080. Checked in a real headless Chromium: the greeting is
+  swapped in without navigation, escaped, with no console errors or CSP violations.
+- `forge new --guide`: "Website or web app" offers `go-web`, with a file tour.
+
+### Fixed
+
+- `go-service` (and `go-web`): a server that cannot start, for example on an invalid `ADDR`, now exits with
+  status 1 instead of 0, so supervisors see the failure; a requested stop still exits 0. `make docker` tags the
+  image with the Docker-safe name (`MyService` → `myservice`), which Docker accepts.
+
 ## [0.14.0] - 2026-12-06
 
 ### Added

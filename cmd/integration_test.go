@@ -19,7 +19,7 @@ func TestGeneratedGoProjectsBuildAndPass(t *testing.T) {
 		missingTool(t, "go toolchain not on PATH")
 	}
 
-	for _, typ := range []string{"go-cli", "go-service", "go-lib"} {
+	for _, typ := range []string{"go-cli", "go-service", "go-lib", "go-web"} {
 		t.Run(typ, func(t *testing.T) {
 			parent := t.TempDir()
 			if out, err := run(t, "new", "sample-app", "-t", typ, "-o", parent, "--no-git", "-m", "sample-app"); err != nil {
@@ -47,6 +47,10 @@ func TestGeneratedGoProjectsBuildAndPass(t *testing.T) {
 			c.Dir = proj
 			if out, err := c.CombinedOutput(); err != nil {
 				t.Fatalf("golangci-lint failed on generated %s project: %v\n%s", typ, err, out)
+			}
+
+			if typ == "go-web" {
+				checkGoWebServer(t, goBin, proj)
 			}
 		})
 	}

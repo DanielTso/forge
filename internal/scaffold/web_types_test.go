@@ -1,7 +1,9 @@
 package scaffold
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -402,5 +404,38 @@ func TestDoctorIgnoresOwnClaudeMD(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"AGENTS.md": "# agents\n"})
 	if r, _ := Diagnose(dir, ""); slices.Contains(r.Missing, "agents") {
 		t.Error("agents reported missing although AGENTS.md exists")
+	}
+}
+
+func TestGoWebTemplate(t *testing.T) {
+	files, err := Render(newOpts(t, "go-web"))
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	m := paths(files)
+	for _, p := range []string{
+		"go.mod", "Makefile", ".github/workflows/ci.yml", ".golangci.yml", "Dockerfile", ".dockerignore", "docs/architecture.md",
+		"cmd/my-proj/main.go", "internal/web/web.go", "internal/web/web_test.go", "internal/web/templates/index.html",
+		"internal/web/templates/greeting.html", "internal/web/static/style.css", "internal/web/static/favicon.svg",
+		"internal/greeting/greeting.go", "internal/greeting/greeting_test.go",
+	} {
+		if _, ok := m[p]; !ok {
+			t.Errorf("missing %s", p)
+		}
+	}
+	if df := string(m["Dockerfile"].Content); !strings.Contains(df, "EXPOSE 8080") || !strings.Contains(df, "distroless") {
+		t.Errorf("Dockerfile does not serve on 8080 from distroless:\n%s", df)
+	}
+	// The bundled htmx is the unmodified htmx.org 2.0.11 dist/htmx.min.js (npm tarball verified by its
+	// sha512 integrity). Update this hash only together with a new, verified htmx file.
+	htmx, ok := m["internal/web/static/htmx-2.0.11.min.js"]
+	if !ok {
+		t.Fatal("missing internal/web/static/htmx-2.0.11.min.js")
+	}
+	if got := fmt.Sprintf("%x", sha256.Sum256(htmx.Content)); got != "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717" {
+		t.Errorf("htmx-2.0.11.min.js sha256 = %s, changed from the verified upstream file", got)
+	}
+	if !strings.Contains(string(m["internal/web/templates/index.html"].Content), `src="/static/htmx-2.0.11.min.js"`) {
+		t.Error("index.html does not load the bundled htmx")
 	}
 }

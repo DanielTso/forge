@@ -1,0 +1,46 @@
+# Architecture
+
+<% .Name %> is a web app written in Go with only the standard library: the server renders HTML pages with
+`html/template`, and [htmx](https://htmx.org) makes them interactive by fetching small HTML fragments from the
+server and swapping them into the page, with no JavaScript build step. Templates, CSS and htmx are embedded in
+the binary, so one file (or one small container image) is the whole app.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `cmd/<% .Name %>/` | `main` package: configuration, logging, graceful shutdown |
+| `internal/web/web.go` | Routes and handlers: `/` (whole page), `/greeting` (fragment for htmx), `/healthz`, `/static/` |
+| `internal/web/templates/` | HTML templates (`html/template` escapes everything it inserts) |
+| `internal/web/static/` | CSS and htmx, served from the binary |
+| `internal/greeting/` | Logic with no HTTP in it, so it is easy to test and reuse |
+| `Dockerfile` | Multi-stage build producing a small non-root image (distroless), listening on 8080 |
+| `docs/` | Documentation and ADRs |
+
+## How a page becomes interactive
+
+The form works without JavaScript: it submits to `/?name=...` and the server renders the whole page. With htmx
+loaded, the form's `hx-get="/greeting"` and `hx-target="#greeting"` attributes make the browser fetch only the
+greeting fragment and put it into `<div id="greeting">`, without reloading the page. To add an interactive part,
+add a handler that renders a fragment (a `{{define "..."}}` block in a template), and point an element at it with
+`hx-get` or `hx-post` and `hx-target`. Keep the whole-page route working where you can.
+
+The Content-Security-Policy allows scripts and styles only from this server, so put JavaScript and CSS in
+`static/` rather than inline in the HTML.
+
+## Updating htmx
+
+`internal/web/static/htmx-<version>.min.js` is the unmodified file from the `htmx.org` npm package (0BSD
+license). To update, download `dist/htmx.min.js` of the new version, save it under the new version's name, and
+change the `<script>` tag in `templates/index.html` and the test that checks it. The version in the file name
+also makes browsers fetch the new file instead of a cached old one.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ADDR` | `:8080` | Listen address |
+
+## Decisions
+
+Record significant decisions as short ADRs in `docs/adr/` (one file per decision).

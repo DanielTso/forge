@@ -23,12 +23,12 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict.
 - **Useful metadata flags**: `-m <module>` (Go module path, or `github.com/<user>/<repo>` for Java, Kotlin and PHP), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
 
-## Project Types (26)
+## Project Types (27)
 
 | Category | Types |
 | --- | --- |
 | Go | `go-cli` (default), `go-lib` |
-| Web apps & APIs | `nextjs` (Next.js App Router, React, TypeScript), `node-web` (`public/` frontend + `node:http` backend), `fastapi` (Python web API), `django` (Django web app with admin), `go-service` |
+| Web apps & APIs | `nextjs` (Next.js App Router, React, TypeScript), `node-web` (`public/` frontend + `node:http` backend), `fastapi` (Python web API), `django` (Django web app with admin), `go-web` (Go pages + htmx, one binary), `go-service` |
 | JS / TS | `node`, `typescript`, `deno`, `bun` |
 | Systems & Native | `rust`, `zig`, `cpp`, `csharp`, `swift` |
 | JVM & BEAM | `java`, `kotlin`, `elixir`, `gleam` |
@@ -51,7 +51,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 
 When `forge` is configured as an MCP server (`forge mcp`), prefer its native JSON tools over shelling out:
 
-1. `list_types` — list all 26 project types, 13 components, and bundled licenses.
+1. `list_types` — list all 27 project types, 13 components, and bundled licenses.
 2. `doctor` — read-only audit of `dir` (optional `type` override).
 3. `new_project` — scaffold into `dir` (`dir`, `name`, `type`; optional `module`, `description`, `author`, `license`, `dry_run`, `force`).
 4. `add_components` — add `components[]` to `dir` (optional `type`, `name`, `module`, `author`, `license`, `dry_run`, `force`).

@@ -142,7 +142,7 @@ func TestList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"go-cli", "go-service", "go-lib", "python", "node", "rust", "typescript", "deno", "gleam", "zig", "bun", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "opentofu", "node-web", "nextjs", "fastapi", "django", "generic", "MIT"} {
+	for _, want := range []string{"go-cli", "go-service", "go-lib", "python", "node", "rust", "typescript", "deno", "gleam", "zig", "bun", "java", "shell", "elixir", "csharp", "cpp", "ruby", "php", "kotlin", "swift", "opentofu", "node-web", "nextjs", "fastapi", "django", "go-web", "generic", "MIT"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list output missing %q", want)
 		}
@@ -173,6 +173,7 @@ func TestNewAllLanguageTypes(t *testing.T) {
 		"nextjs":     "next.config.ts",
 		"fastapi":    "src/demo_app/main.py",
 		"django":     "demo_app/settings.py",
+		"go-web":     "internal/web/web.go",
 	}
 	for typ, manifest := range want {
 		dir := t.TempDir()

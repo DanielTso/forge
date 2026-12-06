@@ -1,0 +1,105 @@
+package web
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// get serves one GET request and returns the response and its body.
+func get(t *testing.T, target string) (*http.Response, string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	New(slog.New(slog.NewTextHandler(io.Discard, nil))).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	res := rec.Result()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res, string(body)
+}
+
+func TestHomePage(t *testing.T) {
+	res, body := get(t, "/")
+	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("GET / = %d %q", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	for _, want := range []string{"<h1><% .Name %></h1>", `hx-get="/greeting"`, `src="/static/htmx-2.0.11.min.js"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home page lacks %q", want)
+		}
+	}
+	if strings.Contains(body, `role="status"`) {
+		t.Error("home page shows a greeting before the form is sent")
+	}
+}
+
+func TestHomePageWithoutJavaScript(t *testing.T) {
+	// The form's plain GET (no htmx) renders the whole page with the greeting, escaped.
+	_, body := get(t, "/?name=%3CAda%3E")
+	if !strings.Contains(body, "Hello, &lt;Ada&gt;!") || strings.Contains(body, "<Ada>") {
+		t.Errorf("greeting missing or not escaped:\n%s", body)
+	}
+}
+
+func TestGreetingFragment(t *testing.T) {
+	res, body := get(t, "/greeting?name=Ada")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", res.StatusCode)
+	}
+	if body != `<p role="status">Hello, Ada!</p>` {
+		t.Errorf("fragment = %q", body)
+	}
+}
+
+func TestHealth(t *testing.T) {
+	res, body := get(t, "/healthz")
+	if res.StatusCode != http.StatusOK || !strings.Contains(body, `"status":"ok"`) {
+		t.Errorf("GET /healthz = %d %q", res.StatusCode, body)
+	}
+}
+
+func TestStaticFiles(t *testing.T) {
+	// The types come from Go's MIME table, which a host's mime.types can override, so .js may be either.
+	for path, wantTypes := range map[string][]string{
+		"/static/htmx-2.0.11.min.js": {"text/javascript", "application/javascript"},
+		"/static/style.css":          {"text/css"},
+		"/static/favicon.svg":        {"image/svg+xml"},
+	} {
+		res, _ := get(t, path)
+		got := res.Header.Get("Content-Type")
+		ok := false
+		for _, want := range wantTypes {
+			ok = ok || strings.HasPrefix(got, want)
+		}
+		if res.StatusCode != http.StatusOK || !ok {
+			t.Errorf("GET %s = %d %q, want 200 %v", path, res.StatusCode, got, wantTypes)
+		}
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	res, _ := get(t, "/")
+	if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") {
+		t.Errorf("Content-Security-Policy = %q", csp)
+	}
+	if res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Error("missing X-Content-Type-Options: nosniff")
+	}
+}
+
+func TestUnknownPathsAndMethods(t *testing.T) {
+	for _, path := range []string{"/nope", "/static/", "/static/missing.js"} {
+		if res, _ := get(t, path); res.StatusCode != http.StatusNotFound {
+			t.Errorf("GET %s = %d, want 404 (no directory listings)", path, res.StatusCode)
+		}
+	}
+	rec := httptest.NewRecorder()
+	New(slog.New(slog.NewTextHandler(io.Discard, nil))).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST / = %d, want 405", rec.Code)
+	}
+}

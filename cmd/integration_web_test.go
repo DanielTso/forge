@@ -161,6 +161,61 @@ func testDjangoProject(t *testing.T) {
 	}
 }
 
+// checkGoWebServer builds a generated go-web project, serves it (ADDR picks the port), and checks the
+// htmx fragment and the embedded htmx file. Then it breaks the greeting and expects go test to fail.
+func checkGoWebServer(t *testing.T, goBin, proj string) {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "server")
+	runIn(t, proj, goBin, "build", "-o", bin, "./cmd/sample-app")
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	_ = l.Close()
+	var log strings.Builder
+	c := exec.Command(bin)
+	c.Env, c.Stdout, c.Stderr = append(os.Environ(), "ADDR="+addr), &log, &log
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = c.Process.Kill()
+		_ = c.Wait()
+	})
+	client := &http.Client{Timeout: 2 * time.Second}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		res, err := client.Get("http://" + addr + "/healthz")
+		if err == nil {
+			_ = res.Body.Close()
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("go-web server did not start: %v\n%s", err, log.String())
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	for path, want := range map[string]string{
+		"/greeting?name=Ada":         `<p role="status">Hello, Ada!</p>`,
+		"/static/htmx-2.0.11.min.js": "var htmx=function()",
+	} {
+		res, err := client.Get("http://" + addr + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusOK || !strings.Contains(string(body), want) {
+			t.Errorf("GET %s = %d, want 200 containing %q", path, res.StatusCode, want)
+		}
+	}
+
+	// The tests must really check something: break the greeting and expect go test to fail.
+	replaceInFile(t, filepath.Join(proj, "internal", "greeting", "greeting.go"), `"Hello, "`, `"Howdy, "`)
+	mustFail(t, proj, goBin, "test", "./...")
+}
+
 // djangoEnv is forge's environment without any DJANGO_* variable the developer exported, plus extra.
 func djangoEnv(extra ...string) []string {
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "DJANGO_") })
