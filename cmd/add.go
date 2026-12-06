@@ -35,7 +35,8 @@ bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.c
 CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.tf, *.tofu;
 package.json with src/server.js and public/index.html is node-web, with next.config.*
 or a next dependency nextjs; pyproject.toml with [tool.fastapi] or a fastapi
-dependency is fastapi) unless --type is given, so each component is tailored to it.
+dependency is fastapi; a Django manage.py is django) unless --type is given, so each
+component is tailored to it.
 
 Existing files are never overwritten unless --force is passed; if any would be,
 nothing is written. "agents" writes AGENTS.md and a CLAUDE.md that imports it; an
@@ -110,6 +111,7 @@ components.`,
 				DotnetWorkspace: det.DotnetWorkspace,
 				RubyVersion:     det.RubyVersion,
 				JavaVersion:     det.JavaVersion,
+				DjangoWSGI:      det.DjangoWSGI,
 				Author:          firstNonEmpty(author, gitConfig("user.name")),
 				License:         license,
 			}

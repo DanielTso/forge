@@ -14,7 +14,7 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 <%- if eq .Type "go-lib" %>
 - **Package:** `<% .Pkg %>`
 <%- end %>
-<%- else if or (eq .Type "python") (eq .Type "fastapi") %>
+<%- else if or (eq .Type "python") (eq .Type "fastapi") (eq .Type "django") %>
 - **Package:** `<% .Snake %>`
 <%- else if or (eq .Type "node") (eq .Type "node-web") (eq .Type "nextjs") (eq .Type "typescript") (eq .Type "bun") %>
 - **Package:** `<% .NpmName %>`
@@ -86,6 +86,23 @@ make check      # lint, typecheck, and test
 
 Give every route typed parameters and a pydantic model as its return type, so FastAPI validates input and documents
 the API. Keep logic out of `main.py` in plain modules, and test routes through `TestClient`.
+<%- else if eq .Type "django" %>
+
+```sh
+make install     # create .venv, pip install -e ".[dev]"
+make dev         # migrate, then runserver with DEBUG on http://localhost:8000
+make migrations  # manage.py makemigrations (after changing models)
+make migrate     # manage.py migrate
+make test        # pytest with pytest-django
+make lint        # ruff check + ruff format --check
+make typecheck   # mypy (strict, django-stubs)
+make check       # lint, typecheck, test, manage.py check, and a missing-migrations check
+```
+
+Views stay thin: logic goes in plain modules (like `<% .Snake %>/greeting.py`). New features with models get their own
+app (`manage.py startapp`, added to `INSTALLED_APPS`); commit the migrations `make migrations` writes. Configuration
+that differs per environment comes from `DJANGO_*` environment variables in `settings.py`; never hard-code secrets.
+Test through pytest-django's `client` fixture; mark tests that touch the database with `@pytest.mark.django_db`.
 <%- else if eq .Type "nextjs" %>
 
 ```sh

@@ -6,6 +6,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `django` project type (26 types): a Django 6.1 web app with a server-rendered page (`/`), the admin site
+  (`/admin/`), a JSON API (`/api/greeting`) and `/healthz` (answered before the host check, so Docker and
+  Kubernetes health checks by IP address work with any `DJANGO_ALLOWED_HOSTS`). Settings come from `DJANGO_*` environment variables
+  (secret key, debug, allowed hosts, CSRF origins, database path); `wsgi.py` and `asgi.py` refuse to serve with
+  the development secret key unless `DJANGO_DEBUG=1`. SQLite, WhiteNoise for static files (hashed names, long
+  cache), pytest-django (8 tests), ruff with the flake8-django rules, strict mypy with django-stubs. The Makefile
+  has `dev` (migrate + runserver), `migrate`, `migrations`, `superuser`; `make check` and CI also run
+  `manage.py check` and fail on missing migrations (CI on Python 3.12 and 3.13). The Dockerfile collects static
+  files at build time, then migrates and serves with gunicorn as `nobody` on port 8000.
+- Detection: a `manage.py` that sets `DJANGO_SETTINGS_MODULE` (with `os.environ.setdefault` or an assignment;
+  comments do not count) is a `django` project, also without a `pyproject.toml` (`startproject` +
+  `requirements.txt`). forge reads where the settings live (such as `config/` for `config.settings.production`),
+  so `forge add dockerfile` serves the right `wsgi` module (`forge doctor --json` reports it as `djangoWsgi`).
+  The Dockerfile installs `requirements.txt` or the project, plus gunicorn either way, explains what to add when
+  `STATIC_ROOT` is missing, and counts the container healthy while the server answers without a server error,
+  so projects without forge's `/healthz` are not reported unhealthy. Existing projects must keep SQLite
+  somewhere writable (forge's settings read `DJANGO_DB_PATH`, which the image sets to `/data/db.sqlite3`).
+- On create, `django` refuses names of the packages it installs (`django`, `whitenoise`, `gunicorn`,
+  `pytest-django`, ...), of Django's built-in apps (`admin`, `auth`, `sessions`, `staticfiles`, ...), and
+  `manage`, `tests`, `docs`, `media` and `venv` (folders the project or its Docker image uses), besides the
+  Python checks.
+- `forge new --guide`: "Website or web app" offers `django`, with a file tour.
+
+### Fixed
+
+- Every generated `.dockerignore` leaves out `.env`, `.env.*` and `.envrc` at any depth (keeping `.env.example`), so secrets in local
+  environment files never end up in an image built with `COPY . .`.
+
 ## [0.13.0] - 2026-12-05
 
 ### Added

@@ -1,0 +1,27 @@
+"""Views: they read the request and pick a response; logic lives in the other modules."""
+
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET
+
+from <% .Snake %>.greeting import MAX_NAME_LENGTH, greet
+
+
+@require_GET
+def home(request: HttpRequest) -> HttpResponse:
+    """The home page: a form that greets the name it is sent (?name=...)."""
+    name = request.GET.get("name", "")[:MAX_NAME_LENGTH]
+    message = greet(name) if "name" in request.GET else ""
+    context = {"name": name, "message": message}
+    return render(request, "<% .Snake %>/index.html", context)
+
+
+@require_GET
+def greeting(request: HttpRequest) -> JsonResponse:
+    """JSON API: greet ``name`` (or the world)."""
+    name = request.GET.get("name", "")
+    if len(name) > MAX_NAME_LENGTH:
+        return JsonResponse(
+            {"error": f"name must be at most {MAX_NAME_LENGTH} characters"}, status=400
+        )
+    return JsonResponse({"message": greet(name)})

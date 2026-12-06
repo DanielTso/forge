@@ -4,3 +4,7 @@
 tests/
 docs/
 *.md
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example

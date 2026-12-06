@@ -1,0 +1,67 @@
+VENV := .venv
+PY   := $(VENV)/bin/python
+PORT ?= 8000
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+$(PY):
+	python3 -m venv $(VENV)
+
+.PHONY: install
+install: $(PY) ## Create .venv and install the app with dev tools
+	$(PY) -m pip install -e ".[dev]"
+
+.PHONY: migrate
+migrate: ## Apply database migrations (creates db.sqlite3)
+	$(PY) manage.py migrate
+
+.PHONY: migrations
+migrations: ## Create migrations for changed models
+	$(PY) manage.py makemigrations
+
+.PHONY: superuser
+superuser: ## Create an admin user for http://localhost:8000/admin/
+	$(PY) manage.py createsuperuser
+
+.PHONY: dev
+dev: migrate ## Serve with auto-reload on http://localhost:8000 (DEBUG on; PORT=... to change)
+	DJANGO_DEBUG=1 $(PY) manage.py runserver $(PORT)
+
+.PHONY: run
+run: dev ## Same as dev
+
+.PHONY: test
+test: ## Run tests
+	$(PY) -m pytest
+
+.PHONY: fmt
+fmt: ## Format and auto-fix lint issues
+	$(PY) -m ruff format .
+	$(PY) -m ruff check --fix .
+
+.PHONY: lint
+lint: ## Lint and check formatting
+	$(PY) -m ruff check .
+	$(PY) -m ruff format --check .
+
+.PHONY: typecheck
+typecheck: ## Type-check with mypy (django-stubs)
+	$(PY) -m mypy
+
+.PHONY: check
+check: lint typecheck test ## Lint, type-check, test, and check Django's configuration and migrations
+	$(PY) manage.py check
+	$(PY) manage.py makemigrations --check --dry-run
+
+.PHONY: docker
+docker: ## Build the Docker image and run it on port 8000 (with a throwaway secret key)
+	docker build -t <% .DockerName %> .
+	docker run --rm -p 8000:8000 -e DJANGO_SECRET_KEY="$$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')" <% .DockerName %>
+
+.PHONY: clean
+clean: ## Remove build artifacts and caches
+	rm -rf build dist *.egg-info staticfiles .pytest_cache .mypy_cache .ruff_cache

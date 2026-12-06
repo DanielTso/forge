@@ -1,0 +1,47 @@
+# Architecture
+
+<% .Name %> is a web app built with [Django](https://www.djangoproject.com): the server renders HTML pages from
+templates, and the same app serves a small JSON API, the admin site and its static files.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `manage.py` | Django's command-line tool: `runserver`, `migrate`, `createsuperuser`, `startapp`, ... |
+| `<% .Snake %>/settings.py` | Configuration; values that differ per environment come from environment variables |
+| `<% .Snake %>/urls.py` | URL routes: `/`, `/api/greeting` and `/admin/` |
+| `<% .Snake %>/middleware.py` | Answers `/healthz` before Django checks the host name, so health checks by IP address work |
+| `<% .Snake %>/views.py` | Views: read the request, call the logic, return HTML or JSON |
+| `<% .Snake %>/greeting.py` | Logic with no HTTP in it, so it is easy to test and reuse |
+| `<% .Snake %>/templates/<% .Snake %>/` | HTML templates (Django template language; output is escaped by default) |
+| `<% .Snake %>/static/<% .Snake %>/` | CSS, JavaScript and images, served by [WhiteNoise](https://whitenoise.readthedocs.io) |
+| `<% .Snake %>/wsgi.py`, `asgi.py` | Entry points for production servers (gunicorn uses `wsgi.py`) |
+| `tests/` | pytest with [pytest-django](https://pytest-django.readthedocs.io); the `client` fixture calls the app in-process |
+| `Dockerfile` | Production image on `python:3.13-slim`: collectstatic at build, migrate + gunicorn at start, runs as `nobody` |
+
+## Adding a page or a feature
+
+For a page, add a view in `views.py`, a route in `urls.py`, a template under `templates/<% .Snake %>/`, and a test.
+When a feature needs its own models, create an app for it with `.venv/bin/python manage.py startapp <name>`, add
+it to `INSTALLED_APPS`, then `make migrations` and `make migrate` after each model change. Register models in the
+app's `admin.py` to manage them at `/admin/` (create a login with `make superuser`).
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DJANGO_SECRET_KEY` | a development-only key | **Required in production**: a long random value, kept secret. The app refuses to serve with the development key unless `DJANGO_DEBUG=1` |
+| `DJANGO_DEBUG` | off | `1` shows detailed error pages (`make dev` sets it). Never in production |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Comma-separated host names the app answers to, e.g. `example.com` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | none | Comma-separated origins for forms posted over HTTPS through a proxy, e.g. `https://example.com` |
+| `DJANGO_DB_PATH` | `db.sqlite3` (`/data/db.sqlite3` in Docker) | SQLite database file |
+| `PORT` | `8000` | Port the Docker image listens on (`make dev PORT=...` locally) |
+| `WEB_CONCURRENCY` | `1` | Number of gunicorn worker processes in the Docker image |
+
+SQLite suits small sites and development. For PostgreSQL, install `psycopg[binary]` and change `DATABASES` in
+`settings.py`. Before going live, run `.venv/bin/python manage.py check --deploy` with your production settings
+and follow its advice (HTTPS, secure cookies).
+
+## Decisions
+
+Record significant decisions as short ADRs in `docs/adr/` (one file per decision).

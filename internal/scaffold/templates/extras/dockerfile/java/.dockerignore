@@ -1,3 +1,7 @@
 .git
 target
 docs
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example

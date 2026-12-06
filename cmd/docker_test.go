@@ -180,15 +180,25 @@ func TestGeneratedDockerfilesBuildAndRun(t *testing.T) {
 			{"/docs", "text/html", "swagger-ui"},
 		})
 	})
+
+	t.Run("django", func(t *testing.T) {
+		checkWebImage(t, "django", 8000, []webCheck{
+			{"/healthz", "application/json", `{"status": "ok"}`},
+			{"/api/greeting?name=Ada", "application/json", `{"message": "Hello, Ada!"}`},
+			{"/?name=Ada", "text/html", "Hello, Ada!"},
+			{"/admin/login/", "text/html", "Django administration"}, // needs the migrated database
+			{"/static/dkr_django/style.css", "text/css", "color-scheme"},
+		}, "DJANGO_SECRET_KEY=docker-test-"+strings.Repeat("k", 40))
+	})
 }
 
 // webCheck is one request checkWebImage makes against a running web app image.
 type webCheck struct{ path, wantType, wantBody string }
 
 // checkWebImage generates a project of a web type (which includes its Dockerfile by default), builds and
-// runs the image, waits for /healthz on containerPort, then makes each check and asserts the image runs
-// as a non-root user.
-func checkWebImage(t *testing.T, typ string, containerPort int, checks []webCheck) {
+// runs the image with the environment variables env, waits for /healthz on containerPort, then makes
+// each check and asserts the image runs as a non-root user.
+func checkWebImage(t *testing.T, typ string, containerPort int, checks []webCheck, env ...string) {
 	t.Helper()
 	name := "dkr-" + typ
 	parent := t.TempDir()
@@ -201,7 +211,11 @@ func checkWebImage(t *testing.T, typ string, containerPort int, checks []webChec
 	buildDockerImage(t, dir, image)
 
 	cport := strconv.Itoa(containerPort)
-	out, err := exec.Command("docker", "run", "-d", "-p", "127.0.0.1::"+cport, image).CombinedOutput()
+	runArgs := []string{"run", "-d", "-p", "127.0.0.1::" + cport}
+	for _, e := range env {
+		runArgs = append(runArgs, "-e", e)
+	}
+	out, err := exec.Command("docker", append(runArgs, image)...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("docker run: %v\n%s", err, out)
 	}

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -118,9 +119,63 @@ func testFastAPIProject(t *testing.T) {
 	}
 }
 
+func testDjangoProject(t *testing.T) {
+	for _, tool := range []string{"python3", "make"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			missingTool(t, tool+" not installed")
+		}
+	}
+	dir := genType(t, "django", "sample-site")
+	runIn(t, dir, "make", "install")
+	makeCheck(t, dir) // also runs manage.py check and the missing-migrations check
+	py := filepath.Join(dir, ".venv", "bin", "python")
+	out := runIn(t, dir, py, "-m", "pytest", "-q")
+	if m := pytestPassedRe.FindStringSubmatch(ansiRe.ReplaceAllString(out, "")); m == nil || m[1] != "8" {
+		t.Errorf("pytest did not pass the 8 generated tests:\n%s", out)
+	}
+	// Prepare as the Dockerfile does: static files with hashed names, and the database.
+	runIn(t, dir, py, "manage.py", "collectstatic", "--noinput")
+	runIn(t, dir, py, "manage.py", "migrate", "--noinput")
+
+	// gunicorn, as in the Dockerfile, must refuse the development secret key and serve with a real one.
+	gunicorn := filepath.Join(dir, ".venv", "bin", "gunicorn")
+	check := exec.Command(gunicorn, "--check-config", "sample_site.wsgi")
+	check.Dir, check.Env = dir, djangoEnv("DJANGO_DEBUG=0")
+	if out, err := check.CombinedOutput(); err == nil || !strings.Contains(string(out), "DJANGO_SECRET_KEY is not set") {
+		t.Errorf("gunicorn did not refuse the development secret key (%v):\n%s", err, out)
+	}
+	serveAndGetEnv(t, dir, djangoEnv("DJANGO_DEBUG=0", "DJANGO_SECRET_KEY=integration-test-"+strings.Repeat("k", 40)),
+		gunicorn, "/?name=Ada", "Hello, Ada!", "sample_site.wsgi", "--bind")
+
+	// The tests must really check something: break the greeting and expect pytest to fail.
+	replaceInFile(t, filepath.Join(dir, "sample_site", "greeting.py"), "Hello, ", "Howdy, ")
+	mustFail(t, dir, py, "-m", "pytest", "-q")
+
+	// Names that look like the app's modules, or need converting, must still work.
+	for _, name := range []string{"app", "views", "my.site", "my-very-long-django-project-nm"} {
+		t.Run(name, func(t *testing.T) {
+			d := genType(t, "django", name)
+			runIn(t, d, "make", "install")
+			makeCheck(t, d)
+		})
+	}
+}
+
+// djangoEnv is forge's environment without any DJANGO_* variable the developer exported, plus extra.
+func djangoEnv(extra ...string) []string {
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "DJANGO_") })
+	return append(env, extra...)
+}
+
 // serveAndGet starts a server (cmdName args... <free port>) in dir, waits until path answers, and checks the
 // body contains want. The server is stopped at the end of the test.
 func serveAndGet(t *testing.T, dir, cmdName, path, want string, args ...string) {
+	t.Helper()
+	serveAndGetEnv(t, dir, nil, cmdName, path, want, args...)
+}
+
+// serveAndGetEnv is serveAndGet with the server's environment (nil: forge's own).
+func serveAndGetEnv(t *testing.T, dir string, env []string, cmdName, path, want string, args ...string) {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -130,8 +185,12 @@ func serveAndGet(t *testing.T, dir, cmdName, path, want string, args ...string) 
 	_ = l.Close()
 
 	var log strings.Builder
-	c := exec.Command(cmdName, append(args, strconv.Itoa(port))...)
-	c.Dir, c.Stdout, c.Stderr = dir, &log, &log
+	portArg := strconv.Itoa(port)
+	if args[len(args)-1] == "--bind" {
+		portArg = "127.0.0.1:" + portArg // gunicorn takes host:port
+	}
+	c := exec.Command(cmdName, append(args, portArg)...)
+	c.Dir, c.Stdout, c.Stderr, c.Env = dir, &log, &log, env
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}

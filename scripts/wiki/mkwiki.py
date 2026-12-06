@@ -25,7 +25,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between 25 project types (Go, Python, FastAPI, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
+| Choose between 26 project types (Go, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
 | Build with Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Copilot or Cursor (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates all 25 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 26 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -187,6 +187,7 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 | `go-cli`, `go-service`, `go-lib` | Go; optionally [golangci-lint](https://golangci-lint.run) for `make lint` |
 | `python` | Python 3.10+ (the Makefile creates a private `.venv`) |
 | `fastapi` | Python 3.11+ (the Makefile creates a private `.venv`) |
+| `django` | Python 3.12+ (the Makefile creates a private `.venv`) |
 | `node`, `node-web` | Node.js 22+ |
 | `typescript`, `nextjs` | Node.js 22+ |
 | `deno` | [Deno](https://deno.com) 2.x |
@@ -309,6 +310,7 @@ notes = {
  "go-lib": ("A reusable Go package for other programs to import.", "The package lives at the project root; `example_test.go` doubles as documentation on pkg.go.dev, and `examples/basic` is a runnable demo.", "make test · make lint · make check"),
  "python": ("A Python package with a command-line entry point.", "Code lives in `src/<name>/` (the *src layout*, which makes tests run against the installed package). Tests use pytest, style uses ruff, types use mypy (strict). Run `make install` first; it creates a private `.venv`.", "make install · make test · make run · make check"),
  "fastapi": ("A Python web API with FastAPI.", "`src/<name>/main.py` holds the FastAPI `app`: each route has typed parameters and returns a pydantic model, so FastAPI validates requests and publishes interactive docs at `/docs`. Logic without HTTP lives in `greeting.py`. `tests/test_api.py` calls the app through `TestClient` (no server needed). `[tool.fastapi]` in `pyproject.toml` tells `fastapi dev` and `fastapi run` where the app is. ruff and strict mypy (with the pydantic plugin) check the code. The Dockerfile serves it on port 8000 as `nobody`. Run `make install`, then `make dev` and open http://localhost:8000/docs.", "make install · make dev · make test · make check · make run · make docker"),
+ "django": ("A Django web app: server-rendered pages, the admin site and a JSON API.", "`manage.py` is Django's command-line tool. `<name>/settings.py` reads what differs in production from `DJANGO_*` environment variables (secret key, debug, allowed hosts); `urls.py` maps `/`, `/api/greeting`, `/healthz` and `/admin/` to the views in `views.py`, and the page is a template in `<name>/templates/`. Logic without HTTP lives in `greeting.py`. WhiteNoise serves the CSS in `<name>/static/`. `tests/test_app.py` uses pytest-django's test client; ruff and strict mypy (django-stubs) check the code, and `make check` also runs Django's system check and fails on missing migrations. The Dockerfile collects static files, migrates the SQLite database and serves with gunicorn on port 8000 as `nobody`; it needs `DJANGO_SECRET_KEY`. Run `make install`, then `make dev` and open http://localhost:8000 (`make superuser` creates an admin login).", "make install · make dev · make test · make check · make migrations · make migrate · make superuser · make docker"),
  "node-web": ("A web app: HTML/CSS/JS frontend plus a Node.js backend.", "`public/` holds the page the browser loads (`index.html`, `css/styles.css`, `js/app.js`, no build step). `src/server.js` is a zero-dependency `node:http` server that serves `public/`, answers `/healthz` and a JSON API under `/api/`, refuses paths that leave `public/`, and shuts down cleanly. Logic without HTTP lives in `src/lib/`. `test/server.test.js` starts the real server and checks the page, the API and the path-traversal guard. A Dockerfile (port 3000, non-root) is included. `make run`, then open http://localhost:3000.", "make install · make run · make dev · make test · make check · make docker"),
  "nextjs": ("A Next.js web app: React pages plus API routes, in TypeScript.", "`app/` is the App Router: `layout.tsx` and `page.tsx` are React Server Components rendered on the server, `greeter.tsx` is a Client Component (`\"use client\"`) with the interactive form, and `app/api/greeting/route.ts` and `app/healthz/route.ts` are route handlers that answer JSON. Logic without React lives in `lib/`. `tests/` runs Vitest with jsdom and Testing Library. ESLint uses Next.js's rules, `make typecheck` runs `next typegen` then `tsc`, and TypeScript is pinned to 6.x for language-server support. The Dockerfile builds Next's standalone server (port 3000, non-root). Run `make install`, then `make dev` and open http://localhost:3000.", "make install · make dev · make check · make build · make run · make docker"),
  "node": ("A Node.js command-line tool or library (ES modules).", "`src/index.js` is the library, `bin/<name>.js` the command. Tests use Node's built-in runner, so `npm test` works with no downloads; ESLint checks style after `npm install`.", "make install · make test · make lint · make run"),
@@ -330,7 +332,7 @@ notes = {
  "opentofu": ("An OpenTofu/Terraform module with tofu test.", "`variables.tf` declares the inputs (with validation), `main.tf` holds the logic, `outputs.tf` the outputs and `versions.tf` the required OpenTofu version. `tests/greeting.tftest.hcl` runs plan-only `tofu test` checks, so no providers or cloud account are needed. `make check` runs `tofu fmt -check`, `tofu validate` and the tests. With Terraform instead of OpenTofu, run `make check TOFU=terraform`. Careful: `tofu test` applies (creates real resources for) any run without `command = plan`, so keep test runs plan-only unless you mean it. There is no Dockerfile for this type.", "make init · make fmt · make lint · make test · make check"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.13.0 supports 25 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.14.0 supports 26 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -351,7 +353,7 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service`, `node-web`, `nextjs` and `fastapi` already include one). See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
@@ -371,6 +373,7 @@ forge looks at the folder to work out the language:
 |---|---|
 | `go.mod` and a `cmd/` folder (or root `main.go`) | `go-cli` (the project name comes from `cmd/<name>` if there's one, or module base) |
 | `go.mod`, no `cmd/` or root `main.go` | `go-lib` |
+| `manage.py` that sets `DJANGO_SETTINGS_MODULE` | `django` (name from `[project]` in `pyproject.toml`, else the settings package; forge also reads the settings package, such as `config`, for the Dockerfile) |
 | `pyproject.toml` with `[tool.fastapi]` or a `fastapi` dependency | `fastapi` (name read from `[project]`) |
 | `pyproject.toml` | `python` (name read from `[project]`) |
 | `deno.json` or `deno.jsonc` | `deno` (name read from `"name"`) |
@@ -578,11 +581,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.13.0 (25 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.14.0 (26 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints all 25 project types and supported licenses. No flags.
+Prints all 26 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -615,7 +618,7 @@ Run `forge add agents` inside any project to write a project-tailored `AGENTS.md
 
 | Tool | What it does |
 |---|---|
-| `list_types` | Lists all 25 project types, descriptions, and supported licenses |
+| `list_types` | Lists all 26 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
 | `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
@@ -761,7 +764,7 @@ internal/scaffold/
 │   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of all 25 project types
+├── types.go               # registry of all 26 project types
 ├── components.go          # registry of all 13 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics

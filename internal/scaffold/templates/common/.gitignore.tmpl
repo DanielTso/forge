@@ -37,6 +37,13 @@ dist/
 .coverage
 htmlcov/
 <% end -%>
+<% if .IsDjango %>
+# Django
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+<% end -%>
 <% if .UsesNodeModules %>
 # Node / Bun
 node_modules/

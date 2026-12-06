@@ -1,0 +1,17 @@
+"""WSGI entry point: gunicorn serves ``application`` from here (see the Dockerfile)."""
+
+import os
+
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.core.wsgi import get_wsgi_application
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "<% .Snake %>.settings")
+
+if not settings.DEBUG and settings.SECRET_KEY == settings.DEV_SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is not set: set it to a long random value to serve in production, "
+        "or set DJANGO_DEBUG=1 for local development."
+    )
+
+application = get_wsgi_application()

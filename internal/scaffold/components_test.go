@@ -241,6 +241,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"node-web":   "src/server.js",
 		"nextjs":     "app/api/greeting/route.ts",
 		"fastapi":    "fastapi run",
+		"django":     "pytest-django",
 		"generic":    "my-proj",
 	}
 

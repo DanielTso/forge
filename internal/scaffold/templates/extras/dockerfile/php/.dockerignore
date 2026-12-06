@@ -4,3 +4,7 @@ vendor
 .phpstan.cache
 docs
 tests
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example
