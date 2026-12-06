@@ -254,3 +254,47 @@ func TestSwiftCIContainerMatchesImagePin(t *testing.T) {
 		}
 	}
 }
+
+// TestOdinVersionsAgree: Odin has no semantic versions, so the pin is a release tag (dev-YYYY-MM) written
+// in forge's CI, the template's CI and the template's Dockerfile, and the odinfmt pin (the ols release
+// and the sha256 of its archive) in forge's CI and the template's lint job. They move together.
+func TestOdinVersionsAgree(t *testing.T) {
+	forgeCI, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := renderOdin(t, Options{Name: "tool"})
+	templateCI := string(m[".github/workflows/ci.yml"].Content)
+	df, err := templateFS.ReadFile("templates/extras/dockerfile/odin/Dockerfile.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	releaseRe := regexp.MustCompile(`release: (dev-\d{4}-\d{2})\b`)
+	sources := map[string][]string{
+		"forge's ci.yml":        releaseRe.FindAllString(string(forgeCI), -1),
+		"the template's ci.yml": releaseRe.FindAllString(templateCI, -1),
+		"the Dockerfile":        regexp.MustCompile(`ARG ODIN_VERSION=(dev-\d{4}-\d{2})\b`).FindAllString(string(df), -1),
+	}
+	pins := map[string]string{}
+	for src, found := range sources {
+		if len(found) == 0 {
+			t.Fatalf("%s pins no Odin release", src)
+		}
+		for _, f := range found {
+			pins[f[strings.Index(f, "dev-"):]] = src
+		}
+	}
+	if len(pins) != 1 {
+		t.Errorf("the Odin release pins differ: %v", pins)
+	}
+
+	olsRe := regexp.MustCompile(`OLS_VERSION: (\S+)\n(?:\s*#.*\n)?\s*OLS_SHA256: ([0-9a-f]{64})\n`)
+	forgeOLS, tmplOLS := olsRe.FindStringSubmatch(string(forgeCI)), olsRe.FindStringSubmatch(templateCI)
+	if forgeOLS == nil || tmplOLS == nil {
+		t.Fatalf("OLS_VERSION and OLS_SHA256 not found in both ci.yml files (forge: %v, template: %v)", forgeOLS != nil, tmplOLS != nil)
+	}
+	if forgeOLS[1] != tmplOLS[1] || forgeOLS[2] != tmplOLS[2] {
+		t.Errorf("forge's CI installs odinfmt from ols %s (%s...), the template's lint job from %s (%s...)",
+			forgeOLS[1], forgeOLS[2][:8], tmplOLS[1], tmplOLS[2][:8])
+	}
+}
