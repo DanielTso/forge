@@ -203,6 +203,8 @@ func TestOdinDetect(t *testing.T) {
 			Detected{Type: "odin", OdinSrc: "src", OdinNoTests: true, OdinNoMain: true}},
 		{"main in any file of the package counts", map[string]string{"src/a.odin": "package x\n", "src/b.odin": odinSrc},
 			Detected{Type: "odin", OdinSrc: "src", OdinNoTests: true}},
+		{"main split over two lines counts", map[string]string{"src/m.odin": "package x\n\nmain ::\n\tproc() {}\n"},
+			Detected{Type: "odin", OdinSrc: "src", OdinNoTests: true}},
 		{"a *.tf file keeps the folder opentofu", map[string]string{"main.tf": "", "src/main.odin": odinSrc},
 			Detected{Type: "opentofu"}},
 		{"go.mod beats odin", map[string]string{"go.mod": "module example.com/x\n\ngo 1.26\n", "src/main.odin": odinSrc},

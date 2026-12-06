@@ -1558,8 +1558,9 @@ func odinFolder(dir, rel string) bool {
 	return false
 }
 
-// odinMainRe matches the declaration of an Odin package's entry point at the start of a line.
-var odinMainRe = regexp.MustCompile(`(?m)^[ \t]*main[ \t]*::[ \t]*proc\b`)
+// odinMainRe matches the declaration of an Odin package's entry point at the start of a line; Odin
+// allows a newline between `::` and `proc`.
+var odinMainRe = regexp.MustCompile(`(?m)^[ \t]*main[ \t]*::\s*proc\b`)
 
 // odinHasMain reports whether a regular .odin file in the folder rel of dir declares `main :: proc`.
 func odinHasMain(dir, rel string) bool {
