@@ -32,6 +32,7 @@ test: ## Run the unittest tests
 .PHONY: lint
 lint: ## Check the package, compile-check every module (style errors fail), and check formatting with nimpretty
 	$(NIMBLE) check
+	$(NIMBLE) setup -y
 	@$(FIND_NIM) -name '*.nim' -exec sh -c 'status=0; for f; do $(NIM) check --hints:off --styleCheck:error "$$f" || status=1; done; exit $$status' sh {} +
 	@$(FIND_NIM) -exec sh -c 'status=0; tmp=$$(mktemp); for f; do $(NIMPRETTY) --out:"$$tmp" "$$f" && cmp -s "$$f" "$$tmp" || { echo "$$f is not formatted: run make fmt"; status=1; }; done; rm -f "$$tmp"; exit $$status' sh {} +
 
@@ -42,9 +43,8 @@ fmt: ## Format the code with nimpretty
 .PHONY: check
 check: lint test ## Lint and test (same as CI)
 
+<% if not .NimNoBin -%>
 .PHONY: clean
-clean: ## Remove build output
-	rm -rf nimcache
-<%- if not .NimNoBin %>
+clean: ## Remove the built command
 	rm -f <% .NimBinPath %>
-<%- end %>
+<% end -%>

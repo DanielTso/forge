@@ -81,6 +81,7 @@ func TestNimTemplate(t *testing.T) {
 		"repo-token: ${{ secrets.GITHUB_TOKEN }}", "nimble build -y", "nimble test -y",
 		"nimble run -y --silent my_cool_app CI", `nim-version: "2.4.x"`, "nimble check",
 		`nim check --hints:off --styleCheck:error "$f" || status=1`, "nimpretty --out:",
+		"parent-nim-install-directory: ${{ runner.temp }}", "nimble install --depsOnly -y && nimble setup -y",
 	} {
 		if !strings.Contains(ci, want) {
 			t.Errorf("ci.yml lacks %q", want)
@@ -90,7 +91,7 @@ func TestNimTemplate(t *testing.T) {
 	for _, want := range []string{
 		"$(NIMBLE) install --depsOnly -y", "$(NIMBLE) build -y", "$(NIMBLE) run -y --silent my_cool_app",
 		"$(NIMBLE) test -y", "$(NIMBLE) check", `$(NIM) check --hints:off --styleCheck:error "$$f" || status=1`,
-		"$(NIMPRETTY) --out:", "$(FIND_NIM) -exec $(NIMPRETTY) {} +", "\trm -rf nimcache\n", "\trm -f my_cool_app\n",
+		"$(NIMPRETTY) --out:", "$(FIND_NIM) -exec $(NIMPRETTY) {} +", "$(NIMBLE) setup -y", "\trm -f my_cool_app\n",
 	} {
 		if !strings.Contains(mk, want) {
 			t.Errorf("Makefile lacks %q", want)
@@ -214,6 +215,7 @@ func TestNimDetect(t *testing.T) {
 		{"multi-line bin", map[string]string{"t.nimble": "bin = @[\n  \"multi\",\n  \"other\"\n]\n"}, "t", "multi", ""},
 		{"multi-line namedBin", map[string]string{"t.nimble": "namedBin = {\n  \"main\": \"named-multi\"\n}.toTable\n"}, "t", "named-multi", ""},
 		{"block comments are skipped", map[string]string{"t.nimble": "#[ bin = @[\"old\"]\n #[ nested ]#\nbin = @[\"still-comment\"] ]#\nbin = @[\"live\"]\n"}, "t", "live", ""},
+		{"triple-quoted strings", map[string]string{"t.nimble": "description = \"\"\"spans\n#[ not a comment\nlines\"\"\"\nbin = @[\"after-triple\"]\n"}, "t", "after-triple", ""},
 		{"a # in a string is not a comment", map[string]string{"t.nimble": "description = \"a # b\"\nbin = @[\"after\"]\n"}, "t", "after", ""},
 		{"unsafe names are skipped", map[string]string{"t.nimble": "bin = @[\"a b\"]\n"}, "t", "", ""},
 	} {
@@ -257,7 +259,7 @@ func TestNimLibraryFiles(t *testing.T) {
 	}
 	for _, f := range append(files, extra...) {
 		c := string(f.Content)
-		for _, bad := range []string{"nimble build", "nimble run", "make run", "make build", "~/.nimble/bin", "rm -f core"} {
+		for _, bad := range []string{"nimble build", "nimble run", "make run", "make build", "~/.nimble/bin", "rm -f core", "rm -rf nimcache"} {
 			if strings.Contains(c, bad) {
 				t.Errorf("%s for a library contains %q", f.Path, bad)
 			}

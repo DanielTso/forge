@@ -21,6 +21,8 @@ jobs:
         with:
           nim-version: ${{ matrix.nim }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+          # Outside the checkout, so the lint scans never reach the compiler's own sources.
+          parent-nim-install-directory: ${{ runner.temp }}
 <%- if not .NimNoBin %>
       - run: nimble build -y
 <%- end %>
@@ -37,7 +39,11 @@ jobs:
         with:
           nim-version: "2.4.x"
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+          # Outside the checkout, so the lint scans never reach the compiler's own sources.
+          parent-nim-install-directory: ${{ runner.temp }}
       - run: nimble check
+      # The dependencies, and nimble.paths pointing at them, so nim check resolves their imports.
+      - run: nimble install --depsOnly -y && nimble setup -y
       # Compile-check every module; inconsistent identifier spelling is an error.
       - run: find . -name '*.nim' -not -path '*/nimcache/*' -not -path './nimbledeps/*' -exec sh -c 'status=0; for f; do nim check --hints:off --styleCheck:error "$f" || status=1; done; exit $status' sh {} +
       - name: Check formatting (nimpretty)
