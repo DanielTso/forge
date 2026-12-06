@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-06
+
+### Added
+
+- `odin` project type (32 types): an Odin command and its library code in one package (`src/greeting.odin`,
+  `src/main.odin`; the package takes the snake_case name, the command is built to `bin/<name>`), `core:testing`
+  tests in their own `tests/` package (importing `src` as `lib`), and a Makefile (`build`, `run`, `test`, `lint`,
+  `fmt`, `check`, `clean`). `make lint` runs `odin check -vet -strict-style` on both packages and compares every file
+  with odinfmt's output (odinfmt has no check mode and exits 0 on a parse error). CI installs the pinned Odin
+  release (`dev-2026-12`) with `laytan/setup-odin` and a checksum-verified odinfmt from ols. `forge add dockerfile`
+  downloads the same release (checksum-verified, amd64 and arm64), builds with clang on `debian:13-slim` and runs
+  the binary as a non-root user.
+- On create, forge refuses Odin names that are keywords (`proc`, `context`, ...) or packages the project loads
+  (`fmt`, `os`, `mem`, `testing`, `runtime`, ...): the compiler refuses two packages of one name.
+- Detection: `.odin` files in `src/` (or the project folder) make an Odin project (also beside a lone `Gemfile`);
+  a `tests/` folder with `.odin` files is the test package, otherwise the tests run from the main package.
+- `forge new --guide` offers `odin` for command-line tools and libraries, with a file tour.
+
 ## [0.19.0] - 2026-12-06
 
 ### Added
@@ -424,7 +442,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/DanielTso/forge/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/DanielTso/forge/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/DanielTso/forge/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/DanielTso/forge/compare/v0.16.0...v0.17.0
