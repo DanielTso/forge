@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1
+FROM ocaml/opam:debian-13-ocaml-5.5 AS build
+WORKDIR /home/opam/src
+# The opam files first, so the dependencies stay cached while only the code changes.
+COPY --chown=opam *.opam dune-project ./
+RUN opam install . --deps-only --yes
+COPY --chown=opam . .
+RUN opam exec -- dune build --profile release @install \
+ && cp -L _build/install/default/bin/<% .OCamlExe %> /tmp/app
+
+FROM debian:13-slim
+COPY --from=build /tmp/app /usr/local/bin/<% .OCamlExe %>
+USER nobody
+ENTRYPOINT ["/usr/local/bin/<% .OCamlExe %>"]

@@ -1,0 +1,27 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `lib/<% .Snake %>.ml` | Library code (module `<% .OCamlModule %>`) |
+| `lib/<% .Snake %>.mli` | The library's interface: only what it lists is public |
+| `bin/main.ml` | Command-line entry point (installed as `<% .OCamlExe %>`) |
+| `test/test_<% .Snake %>.ml` | alcotest tests |
+| `<% .OCamlPackage %>.opam` | Package description: dependencies, license, links |
+| `dune-project` | dune version and formatting settings |
+| `.ocamlformat` | ocamlformat version and profile |
+| `Makefile` | Common tasks (`make help`) |
+
+## OCaml versions
+
+CI builds and tests the code with OCaml 4.14, 5.4 and 5.5, so it uses only what all three have. To add a
+module, put `lib/util.ml` (and `lib/util.mli`) next to the library: dune wraps it as
+`<% .OCamlModule %>.Util`. Add a dependency to `depends` in the opam file and to the `libraries` of the
+`dune` file whose code uses it, then run `make install`.
+
+## Releasing
+
+Bump `version` in `lib/<% .Snake %>.ml` (the tests check its shape, not its value), tag the release in
+git (`v0.1.0`), then `opam publish` opens a pull request to opam-repository with the opam file and the
+release archive.

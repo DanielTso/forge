@@ -42,6 +42,8 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 - **Module:** `<% .Name %>` (OpenTofu/Terraform module; the directory is the module)
 <%- else if eq .Type "haskell" %>
 - **Package:** `<% .HaskellPackage %>` (library module `<% .Pascal %>`<% if not .HaskellNoExe %>, executable `<% .HaskellExe %>`<% end %>)
+<%- else if eq .Type "ocaml" %>
+- **Package:** `<% .OCamlPackage %>` (library `<% .Snake %>`, module `<% .OCamlModule %>`<% if not .OCamlNoExe %>, command `<% .OCamlExe %>`<% end %>)
 <%- else if eq .Type "lua" %>
 - **Rock:** `<% .LuaRock %>` (module `<% .Snake %>`, command `<% .Name %>`)
 <%- end %>
@@ -319,6 +321,23 @@ make check    # lint and test
 The cabal file enables `-Wall` and `-Wunused-packages`: keep builds warning-free. CI builds and tests with
 GHC 9.10, 9.12 and 9.14 and fails on any HLint hint. A new module goes in `src/` and must be listed under
 `exposed-modules` (or `other-modules`) in the cabal file.
+<%- else if eq .Type "ocaml" %>
+
+```sh
+make install  # opam install the dependencies (alcotest) and ocamlformat
+make build    # dune build
+<%- if not .OCamlNoExe %>
+make run      # dune exec <% .OCamlExe %>
+<%- end %>
+make test     # dune test (alcotest)
+make fmt      # dune fmt (ocamlformat)
+make lint     # dune build @check, dune build @fmt and opam lint
+make check    # lint and test
+```
+
+dune's default (dev) profile turns warnings into errors: keep builds warning-free. CI builds and tests with
+OCaml 4.14, 5.4 and 5.5, so use only what all three have. A new module is a file in `lib/` (with its `.mli`);
+dune finds it on its own. A new dependency goes in the opam file's `depends` and the `libraries` of the dune file.
 <%- else if eq .Type "lua" %>
 
 ```sh
@@ -508,6 +527,13 @@ without JavaScript where possible. The Content-Security-Policy forbids inline sc
 - `test/Main.hs` — hspec test suite
 - `<% .HaskellPackage %>.cabal`, `cabal.project` — package description and build settings
 - `.hlint.yaml` — HLint config (Ormolu needs none)
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "ocaml" %>
+
+- `lib/<% .Snake %>.ml`, `lib/<% .Snake %>.mli` — library and its interface; `bin/main.ml` — command-line entry point
+- `test/test_<% .Snake %>.ml` — alcotest tests
+- `<% .OCamlPackage %>.opam`, `dune-project`, `*/dune` — package description and build settings
+- `.ocamlformat` — ocamlformat version and profile
 - `docs/` — documentation and architecture decision records
 <%- else if eq .Type "lua" %>
 

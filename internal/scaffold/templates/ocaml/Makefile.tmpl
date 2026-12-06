@@ -1,0 +1,46 @@
+.DEFAULT_GOAL := help
+
+OPAM ?= opam
+DUNE ?= dune
+# The ocamlformat version .ocamlformat asks for (dune refuses any other).
+OCAMLFORMAT_VERSION = $(shell sed -n 's/^version *= *//p' .ocamlformat)
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install the dependencies (alcotest included) and ocamlformat into the current opam switch
+	$(OPAM) install . --deps-only --with-test --yes
+	$(OPAM) install ocamlformat.$(OCAMLFORMAT_VERSION) --yes
+
+.PHONY: build
+build: ## Build the library, the command and the tests
+	$(DUNE) build
+
+<% if not .OCamlNoExe -%>
+.PHONY: run
+run: ## Run the command
+	$(DUNE) exec --display=quiet -- <% .OCamlExe %>
+
+<% end -%>
+.PHONY: test
+test: ## Run the alcotest tests
+	$(DUNE) test
+
+.PHONY: lint
+lint: ## Build with warnings as errors, check formatting with ocamlformat, and lint the opam file
+	$(DUNE) build @check
+	$(DUNE) build @fmt
+	$(OPAM) lint
+
+.PHONY: fmt
+fmt: ## Format the code with ocamlformat
+	$(DUNE) fmt
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: clean
+clean: ## Remove build output
+	$(DUNE) clean

@@ -246,6 +246,7 @@ func TestAgentsComponentRendersForAllTypes(t *testing.T) {
 		"go-web":     "hx-get",
 		"lua":        "busted",
 		"haskell":    "hspec",
+		"ocaml":      "alcotest",
 		"generic":    "my-proj",
 	}
 

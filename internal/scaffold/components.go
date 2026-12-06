@@ -32,7 +32,7 @@ var components = []Component{
 	{Name: "github", Description: "GitHub issue and pull request templates", Patterns: []string{".github/ISSUE_TEMPLATE/*", ".github/pull_request_template.md"}},
 	{Name: "docs", Description: "docs/ index and architecture page", Patterns: []string{"docs/*"}},
 	{Name: "makefile", Description: "Makefile with standard developer tasks", Patterns: []string{"Makefile"}},
-	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", "eslint.config.mjs", ".shellcheckrc", ".clang-format", ".rubocop.yml", "phpstan.dist.neon", ".swift-format", ".luacheckrc", ".stylua.toml", ".hlint.yaml"}},
+	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", "eslint.config.mjs", ".shellcheckrc", ".clang-format", ".rubocop.yml", "phpstan.dist.neon", ".swift-format", ".luacheckrc", ".stylua.toml", ".hlint.yaml", ".ocamlformat"}},
 	{Name: "agents", Description: "AGENTS.md guide for AI coding agents (+ CLAUDE.md importing it)", Extra: "agents"},
 }
 
@@ -73,6 +73,9 @@ func RenderComponent(opts Options, c Component) ([]File, error) {
 
 	if c.Name == "dockerfile" && opts.IsHaskell() && opts.HaskellNoExe {
 		return nil, fmt.Errorf("component %q needs an executable, and this Haskell project's cabal files declare none", c.Name)
+	}
+	if c.Name == "dockerfile" && opts.IsOCaml() && opts.OCamlNoExe {
+		return nil, fmt.Errorf("component %q needs an executable, and this OCaml project's dune files declare no public one", c.Name)
 	}
 
 	var files []File

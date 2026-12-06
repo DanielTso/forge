@@ -43,6 +43,8 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		HaskellExe         string   `json:"haskellExe,omitempty"`
 		HaskellNoExe       bool     `json:"haskellNoExe,omitempty"`
 		HaskellPackageDirs []string `json:"haskellPackageDirs,omitempty"`
+		OCamlExe           string   `json:"ocamlExe,omitempty"`
+		OCamlNoExe         bool     `json:"ocamlNoExe,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -137,6 +139,8 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		HaskellExe:         det.HaskellExe,
 		HaskellNoExe:       det.HaskellNoExe,
 		HaskellPackageDirs: det.HaskellPackageDirs,
+		OCamlExe:           det.OCamlExe,
+		OCamlNoExe:         det.OCamlNoExe,
 		License:            "MIT",
 	}
 	opts := base
@@ -175,8 +179,8 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		if slices.Contains(c.ExcludeTypes, projectType) {
 			continue
 		}
-		// A Haskell library has nothing for a Dockerfile to run.
-		if c.Name == "dockerfile" && opts.IsHaskell() && opts.HaskellNoExe {
+		// A Haskell or OCaml library has nothing for a Dockerfile to run.
+		if c.Name == "dockerfile" && ((opts.IsHaskell() && opts.HaskellNoExe) || (opts.IsOCaml() && opts.OCamlNoExe)) {
 			continue
 		}
 

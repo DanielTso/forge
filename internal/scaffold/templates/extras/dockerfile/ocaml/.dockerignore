@@ -1,0 +1,7 @@
+.git
+_build
+_opam
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example

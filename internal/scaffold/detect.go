@@ -43,6 +43,10 @@ type Detected struct {
 	HaskellNoExe bool
 	// HaskellPackageDirs are the directories of a Haskell project's packages ("." for the top level).
 	HaskellPackageDirs []string
+	// OCamlExe is the first public executable an OCaml project's dune files declare; OCamlNoExe is set
+	// when they declare none (a library).
+	OCamlExe   string
+	OCamlNoExe bool
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -166,6 +170,12 @@ func Detect(dir string) (Detected, error) {
 		d.Type = "haskell"
 		h := detectHaskell(dir)
 		d.Name, d.HaskellExe, d.HaskellNoExe, d.HaskellPackageDirs = h.name, h.exe, h.noExe, h.dirs
+	// A dune-project file is an OCaml project built with dune.
+	case fileExists(dir, "dune-project"):
+		d.Type = "ocaml"
+		d.Name = duneProjectName(dir)
+		d.OCamlExe = duneExecutable(dir)
+		d.OCamlNoExe = d.OCamlExe == ""
 	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
 	// C module can carry a CMakeLists.txt too. Haskell and Lua come before a lone Gemfile, which many
 	// repositories carry for tooling.
@@ -1282,6 +1292,84 @@ func detectHaskell(dir string) haskellProject {
 	}
 	h.noExe = h.exe == "" && len(files) > 0
 	return h
+}
+
+// duneProjectNameRe matches dune-project's top-level (name ...) field; the package stanzas' names are
+// indented.
+var duneProjectNameRe = regexp.MustCompile(`(?m)^\(name[ \t]+"?([^\s()"]+)"?[ \t]*\)`)
+
+// duneProjectName is an OCaml project's name: dune-project's (name ...), else the first top-level
+// *.opam file's name ("" when neither is a valid project name).
+func duneProjectName(dir string) string {
+	if b, ok := readSmallRegularFile(dir, "dune-project"); ok {
+		if m := duneProjectNameRe.FindSubmatch(b); m != nil && ValidateName(string(m[1])) == nil {
+			return string(m[1])
+		}
+	}
+	files := projectGlob(dir, "*.opam")
+	sort.Strings(files)
+	for _, f := range files {
+		if n := strings.TrimSuffix(f, ".opam"); ValidateName(n) == nil && projectIsFile(dir, f) {
+			return n
+		}
+	}
+	return ""
+}
+
+// duneStanzaRe splits a dune file into its top-level stanzas, which start a line with '('.
+var duneStanzaRe = regexp.MustCompile(`(?m)^\(`)
+
+// dunePublicNameRe finds the (public_name x) of an executable stanza, or the first of an
+// executables stanza's (public_names x y).
+var dunePublicNameRe = regexp.MustCompile(`\(public_names?[ \t\r\n]+([^\s()]+)`)
+
+// ocamlExeRe is an executable name forge can write into a Makefile, a workflow and a Dockerfile.
+var ocamlExeRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
+
+// maxDuneDirs bounds how many folders duneExecutable reads a dune file from.
+const maxDuneDirs = 64
+
+// duneExecutable is the first public executable the project's dune files declare, reading the
+// top-level dune file and then those one folder down (in name order), or "" when there is none.
+func duneExecutable(dir string) string {
+	files := []string{"dune"}
+	subdirs := projectGlob(dir, "*/dune")
+	sort.Strings(subdirs)
+	if len(subdirs) > maxDuneDirs {
+		subdirs = subdirs[:maxDuneDirs]
+	}
+	files = append(files, subdirs...)
+	for _, f := range files {
+		b, ok := readSmallRegularFile(dir, f)
+		if !ok {
+			continue
+		}
+		// Drop ; comments (a ';' inside a string is rare in a dune file and only cuts that line short).
+		var lines []string
+		for _, line := range strings.Split(string(b), "\n") {
+			if i := strings.IndexByte(line, ';'); i >= 0 {
+				line = line[:i]
+			}
+			lines = append(lines, line)
+		}
+		text := strings.Join(lines, "\n")
+		locs := duneStanzaRe.FindAllStringIndex(text, -1)
+		for i, loc := range locs {
+			end := len(text)
+			if i+1 < len(locs) {
+				end = locs[i+1][0]
+			}
+			stanza := text[loc[0]:end]
+			if !strings.HasPrefix(stanza, "(executable ") && !strings.HasPrefix(stanza, "(executable\n") &&
+				!strings.HasPrefix(stanza, "(executables ") && !strings.HasPrefix(stanza, "(executables\n") {
+				continue
+			}
+			if m := dunePublicNameRe.FindStringSubmatch(stanza); m != nil && ocamlExeRe.MatchString(m[1]) {
+				return m[1]
+			}
+		}
+	}
+	return ""
 }
 
 // cabalPackageDirRe is the characters of a package directory forge writes into a Makefile and workflow.

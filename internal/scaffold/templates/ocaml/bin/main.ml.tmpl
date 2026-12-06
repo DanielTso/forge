@@ -1,0 +1,5 @@
+module Lib = <% .OCamlModule %>
+
+let () =
+  let name = if Array.length Sys.argv > 1 then Sys.argv.(1) else "" in
+  print_endline (Lib.greet name)

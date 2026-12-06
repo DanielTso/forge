@@ -33,7 +33,7 @@ func newAddCmd() *cobra.Command {
 type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
 bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.csproj,
 CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.cabal,
-cabal.project, *.rockspec, .luacheckrc, *.tf, *.tofu;
+cabal.project, dune-project, *.rockspec, .luacheckrc, *.tf, *.tofu;
 package.json with src/server.js and public/index.html is node-web, with next.config.*
 or a next dependency nextjs; pyproject.toml with [tool.fastapi] or a fastapi
 dependency is fastapi; a Django manage.py is django) unless --type is given, so each
@@ -117,6 +117,8 @@ components.`,
 				HaskellExe:         det.HaskellExe,
 				HaskellNoExe:       det.HaskellNoExe,
 				HaskellPackageDirs: det.HaskellPackageDirs,
+				OCamlExe:           det.OCamlExe,
+				OCamlNoExe:         det.OCamlNoExe,
 				Author:             firstNonEmpty(author, gitConfig("user.name")),
 				License:            license,
 			}

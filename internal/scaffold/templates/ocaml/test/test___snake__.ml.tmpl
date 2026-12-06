@@ -1,0 +1,22 @@
+module Lib = <% .OCamlModule %>
+
+let check = Alcotest.(check string)
+let test_name () = check "greets the name" "Hello, Ada!" (Lib.greet "Ada")
+let test_empty () = check "greets the world" "Hello, world!" (Lib.greet "")
+let test_blank () = check "blank is empty" "Hello, world!" (Lib.greet "  ")
+
+let test_version () =
+  let parts = String.split_on_char '.' Lib.version in
+  Alcotest.(check int) "major.minor.patch" 3 (List.length parts)
+
+let () =
+  Alcotest.run "greeting"
+    [
+      ( "greet",
+        [
+          Alcotest.test_case "name" `Quick test_name;
+          Alcotest.test_case "empty" `Quick test_empty;
+          Alcotest.test_case "blank" `Quick test_blank;
+        ] );
+      ("version", [ Alcotest.test_case "shape" `Quick test_version ]);
+    ]

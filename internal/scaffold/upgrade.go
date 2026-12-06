@@ -178,6 +178,8 @@ var toolKeys = map[string]map[string]toolPolicy{
 	// A new HLint can add hints and a new Ormolu can format differently, failing CI: report, never rewrite.
 	"haskell-actions/hlint-setup": {"version": toolAdvise},
 	"haskell-actions/run-ormolu":  {"version": toolAdvise},
+	// A new OCaml can need code changes: report, never rewrite.
+	"ocaml/setup-ocaml": {"ocaml-compiler": toolAdvise},
 }
 
 var (
@@ -210,6 +212,9 @@ type imagePolicy struct {
 	gradle bool
 	// optionalSuffix is a variant suffix (e.g. swift's "-slim") that a tag may carry; it is kept.
 	optionalSuffix string
+	// prefixed tags carry a variant before the version, which is kept: group 1 is that prefix, group 2
+	// the tracked version (ocaml/opam:debian-13-ocaml-5.5).
+	prefixed *regexp.Regexp
 	// aliases maps codename tags (after the suffix is removed) to their version, e.g. "bookworm" -> "12".
 	aliases map[string]string
 }
@@ -234,6 +239,8 @@ var imagePolicies = map[string]imagePolicy{
 	"gradle":                           {policy: toolAdvise, gradle: true},
 	// A new GHC can need code changes (and the tag names its Debian release).
 	"haskell": {policy: toolAdvise, suffix: "-slim-bookworm"},
+	// A new OCaml can need code changes; the tag's distro part (debian-13-ocaml-) is kept.
+	"ocaml/opam": {policy: toolAdvise, prefixed: regexp.MustCompile(`^(.+-ocaml-)(\d+(?:\.\d+)*)$`)},
 	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag;
 	// rust:1 and composer:2 are floating major tags.
 }
@@ -247,6 +254,13 @@ func parseImageTag(pol imagePolicy, tag string) (ver, keep string, ok bool) {
 			return "", "", false
 		}
 		return m[1], m[2], true
+	}
+	if pol.prefixed != nil {
+		m := pol.prefixed.FindStringSubmatch(tag)
+		if m == nil {
+			return "", "", false
+		}
+		return m[2], m[1], true
 	}
 	if pol.maven {
 		m := mavenTagRe.FindStringSubmatch(tag)
@@ -646,7 +660,7 @@ func upgradeDockerfile(rel string, src []byte, pins []ImagePin) ([]byte, []Actio
 		}
 		wantTag := pin.Version + pin.Suffix
 		switch {
-		case pol.maven:
+		case pol.maven, pol.prefixed != nil:
 			wantTag = keep + pin.Version
 		case pol.gradle, pol.optionalSuffix != "":
 			wantTag = pin.Version + keep

@@ -6,7 +6,7 @@
 
 `forge` scaffolds new projects using industry-standard structure — README, LICENSE, `.gitignore`,
 `.editorconfig`, CHANGELOG, CONTRIBUTING, `docs/`, CI workflows, a Makefile and starter code with tests —
-so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, Haskell, Lua and OpenTofu, plus web apps (Next.js, Django, FastAPI, Go with htmx, Node.js).
+so every project starts from the same solid baseline. Go, Python, Node, TypeScript, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, Haskell, OCaml, Lua and OpenTofu, plus web apps (Next.js, Django, FastAPI, Go with htmx, Node.js).
 
 **📖 [Read the wiki](https://github.com/DanielTso/forge/wiki)**: [Quick Start](https://github.com/DanielTso/forge/wiki/Quick-Start) · [Project Types](https://github.com/DanielTso/forge/wiki/Project-Types) · [Using forge with AI](https://github.com/DanielTso/forge/wiki/Using-forge-with-AI) · [Troubleshooting](https://github.com/DanielTso/forge/wiki/Troubleshooting-and-FAQ)
 
@@ -43,7 +43,7 @@ Added dockerfile to this go-cli project:
 ```
 
 Every generated project is tested in CI with its own toolchain via `make test` (golangci-lint; ruff, mypy, pytest;
-eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam, Zig, Shell, Elixir, C#, C++, plus Ruby (`bundle exec rake test`, RuboCop), PHP (PHPUnit, PHPStan), Kotlin (`gradle check`, ktlint), Swift (`swift test`, `swift format`), Haskell (cabal, hspec, HLint, Ormolu), Lua (busted, luacheck, StyLua, `luarocks make`) and OpenTofu (`tofu test`, `tofu validate`)), and
+eslint and `node --test`; cargo fmt, clippy, test; plus TypeScript, Deno, Bun, Java, Gleam, Zig, Shell, Elixir, C#, C++, plus Ruby (`bundle exec rake test`, RuboCop), PHP (PHPUnit, PHPStan), Kotlin (`gradle check`, ktlint), Swift (`swift test`, `swift format`), Haskell (cabal, hspec, HLint, Ormolu), OCaml (dune, alcotest, ocamlformat, `opam lint`), Lua (busted, luacheck, StyLua, `luarocks make`) and OpenTofu (`tofu test`, `tofu validate`)), and
 `make test-docker` builds and runs every generated Dockerfile locally.
 
 ## Install
@@ -178,7 +178,7 @@ forge new my-shop -t nextjs                  # Next.js app (React, TypeScript, A
 forge new my-api -t fastapi                  # FastAPI web API with interactive docs at /docs
 forge new my-site -t django                  # Django web app (pages, admin, JSON API)
 forge new my-site -t go-web                  # Go web app: server-rendered pages + htmx, one binary
-forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, haskell, lua, opentofu, go-lib, generic
+forge new my-app -t python                   # also: typescript, deno, bun, java, node, rust, gleam, zig, shell, elixir, csharp, cpp, ruby, php, kotlin, swift, haskell, ocaml, lua, opentofu, go-lib, generic
 forge new my-lib -t go-lib -l Apache-2.0 --dry-run   # preview only
 mkdir notes && cd notes && forge init -t generic     # scaffold in the current directory
 forge add                                    # list components
@@ -201,7 +201,7 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 
 | Flag | Meaning |
 | --- | --- |
-| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `nextjs`, `fastapi`, `django`, `go-web`, `lua`, `haskell`, `generic` |
+| `-t, --type` | `go-cli` (default), `go-service`, `go-lib`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `gleam`, `zig`, `shell`, `elixir`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift`, `opentofu`, `node-web`, `nextjs`, `fastapi`, `django`, `go-web`, `lua`, `haskell`, `ocaml`, `generic` |
 | `-m, --module` | Go, Java, Kotlin or PHP module path (default: project name); Java and Kotlin derive their package from it (`io.github.<user>`), PHP its namespace |
 | `-d, --description` | one-line description |
 | `-a, --author` | copyright holder (default: `git config user.name`) |
@@ -216,7 +216,7 @@ Go, Java, Kotlin or PHP module (Go, Java, Kotlin and PHP types), author and lice
 | `--dry-run` | print the plan, write nothing |
 
 Existing files are **never** overwritten unless `--force` is given; on any conflict nothing is written.
-When creating a project, forge refuses names that would clash with the language or its tooling: `ruby` (names whose module or gem is a Ruby core constant or a gem the project uses, such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (a package segment that is a Kotlin keyword, such as `fun` or `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`), `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `python`, `fastapi` and `django` (Python keywords such as `class`, standard-library modules such as `json`, `http`, `test`, and names ending in `-`, `.` or `_`), `fastapi` and `django` also any package the app installs (`fastapi`, `pydantic`, `rich`, `django`, `whitenoise`, `gunicorn`, `pytest`, ...), `django` also the built-in apps and project folders (`admin`, `auth`, `sessions`, `staticfiles`, `manage`, `tests`, `docs`, `media`, `venv`), `nextjs` (`next`, `react`, `react-dom` and its other npm dependencies), and `lua` (standard library modules such as `string` or `os`, which `require` would return instead of the project's module, and the rocks busted and luacheck use, such as `busted`, `say`, `penlight`), and `haskell` (a name with a part that has no letter, such as `tool-2`, which Cabal refuses; `Prelude`, `Main`, `Foreign` and `Numeric`; packages GHC ships or hspec uses, such as `base`, `text`, `hspec`, `QuickCheck`). `forge add` and `forge doctor` never apply this check.
+When creating a project, forge refuses names that would clash with the language or its tooling: `ruby` (names whose module or gem is a Ruby core constant or a gem the project uses, such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (a package segment that is a Kotlin keyword, such as `fun` or `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`), `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `python`, `fastapi` and `django` (Python keywords such as `class`, standard-library modules such as `json`, `http`, `test`, and names ending in `-`, `.` or `_`), `fastapi` and `django` also any package the app installs (`fastapi`, `pydantic`, `rich`, `django`, `whitenoise`, `gunicorn`, `pytest`, ...), `django` also the built-in apps and project folders (`admin`, `auth`, `sessions`, `staticfiles`, `manage`, `tests`, `docs`, `media`, `venv`), `nextjs` (`next`, `react`, `react-dom` and its other npm dependencies), and `lua` (standard library modules such as `string` or `os`, which `require` would return instead of the project's module, and the rocks busted and luacheck use, such as `busted`, `say`, `penlight`), and `haskell` (a name with a part that has no letter, such as `tool-2`, which Cabal refuses; `Prelude`, `Main`, `Foreign` and `Numeric`; packages GHC ships or hspec uses, such as `base`, `text`, `hspec`, `QuickCheck`), and `ocaml` (standard library modules such as `list` or `string` and `main`, which the library's module would hide; opam packages the project's switch has, such as `dune`, `alcotest`, `fmt`, `ocamlformat`). `forge add` and `forge doctor` never apply this check.
 `git init` is skipped when the target is already inside a repository.
 
 ### `forge add`
@@ -224,7 +224,7 @@ When creating a project, forge refuses names that would clash with the language 
 Adds individual components to the project in the current directory. The language is detected from
 `go.mod` (a `cmd/` directory makes it a CLI, otherwise a library), a Django `manage.py` (django, also without a `pyproject.toml`; forge reads which package holds the settings, such as `config/`, so a new Dockerfile serves the right `wsgi` module), `pyproject.toml` (FastAPI when it has `[tool.fastapi]` or a `fastapi` dependency), `deno.json` / `deno.jsonc`,
 `bun.lock` / `bunfig.toml`, `pom.xml`, `gleam.toml`, `build.zig`, `package.json` (with `tsconfig.json` for
-TypeScript, with `src/server.js` and `public/index.html` for node-web, or with a `next.config.*` or a `next` dependency for nextjs), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, a `*.cabal` or `cabal.project` (the name comes from the `name:` field, the command from the first `executable` section), a `*.rockspec` (or `.luacheckrc` / `.busted`), `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
+TypeScript, with `src/server.js` and `public/index.html` for node-web, or with a `next.config.*` or a `next` dependency for nextjs), `Cargo.toml`, `mix.exs`, `*.csproj` / `*.sln` / `*.slnx`, `CMakeLists.txt`, `*.gemspec` (or a `Gemfile` with a `Rakefile`/`config.ru`), `composer.json`, `build.gradle.kts` / `build.gradle` applying the Kotlin plugin, `Package.swift`, a `*.cabal` or `cabal.project` (the name comes from the `name:` field, the command from the first `executable` section), a `dune-project` (the name comes from its `(name ...)` or the `*.opam` file, the command from the first public executable in the top-level or a first-level `dune` file), a `*.rockspec` (or `.luacheckrc` / `.busted`), `.shellcheckrc` or a top-level `*.tf` / `*.tofu` file, so content is tailored (override with `--type`). The project name is read from the
 manifest (or `cmd/<name>`), then falls back to the directory name (`--name` overrides).
 A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` beats `package.json` (Laravel and Rails apps ship one for frontend tooling), `pom.xml` still wins over Gradle, and a `Gemfile` alone counts as Ruby only when no other manifest matches.
 
@@ -239,7 +239,7 @@ A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` be
 | `dependabot` | weekly dependency + GitHub Actions updates |
 | `docs` | `docs/` index and architecture page |
 | `makefile` | Makefile with `help/test/check/...` targets |
-| `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`/`.mjs`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`, `.luacheckrc`, `.stylua.toml` or `.hlint.yaml` |
+| `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`/`.mjs`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`, `.luacheckrc`, `.stylua.toml` or `.hlint.yaml`, `.ocamlformat` |
 | `agents` | `AGENTS.md` guide tailored to the project for AI coding agents, plus a `CLAUDE.md` that imports it (an existing `CLAUDE.md` is kept, also with `--force`) |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
@@ -253,8 +253,8 @@ Works on any project, not only ones forge made.
 - Only the version on each matched `uses:`, `with:`, or `FROM` line changes; comments, quotes, `--platform`, `AS` stages and everything else stay as written.
 - Never downgrades; pins to a commit SHA, `@sha256:` digest, `:latest`, a branch, or mismatched image suffixes are left alone; unknown actions and images are left alone.
 - `--dry-run` lists every change with its file and line. Running it twice changes nothing the second time.
-- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, Elixir (`erlef/setup-beam` `elixir-version`), .NET (`actions/setup-dotnet` `dotnet-version`, wildcards like `10.0.x` keep their `.x`), Ruby (`ruby/setup-ruby` `ruby-version`), PHP (`shivammathur/setup-php` `php-version`), Gradle (`gradle/actions/setup-gradle` `gradle-version`), OpenTofu (`opentofu/setup-opentofu` `tofu_version`), Lua (`leafo/gh-actions-lua` `luaVersion`), StyLua (`JohnnyMorganz/stylua-action` `version`), HLint (`haskell-actions/hlint-setup` `version`), Ormolu (`haskell-actions/run-ormolu` `version`), and Java versions are reported as advisories (moving to them can need code changes).
-- Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, `maven`, `alpine`, `debian` (including `-slim` and the `bookworm`/`trixie` codenames), `mcr.microsoft.com/dotnet/sdk` and `/runtime`, `ruby` (`-slim`), `php` (`-cli`), `gradle` (the `-jdkNN` part is kept), `swift` (with or without `-slim`) and `haskell` (`-slim-bookworm`) are reported as advisories. `composer:2` and `rust:1` are floating tags and are not tracked.
+- Workflow tool versions inside `with:` are handled too: `gleam-version`, `deno-version`, and `bun-version` are updated within the same major version; Go, Node, Python, Zig, Erlang/OTP, Elixir (`erlef/setup-beam` `elixir-version`), .NET (`actions/setup-dotnet` `dotnet-version`, wildcards like `10.0.x` keep their `.x`), Ruby (`ruby/setup-ruby` `ruby-version`), PHP (`shivammathur/setup-php` `php-version`), Gradle (`gradle/actions/setup-gradle` `gradle-version`), OpenTofu (`opentofu/setup-opentofu` `tofu_version`), Lua (`leafo/gh-actions-lua` `luaVersion`), StyLua (`JohnnyMorganz/stylua-action` `version`), HLint (`haskell-actions/hlint-setup` `version`), Ormolu (`haskell-actions/run-ormolu` `version`), OCaml (`ocaml/setup-ocaml` `ocaml-compiler`), and Java versions are reported as advisories (moving to them can need code changes).
+- Dockerfile `FROM` base images follow the same rule: `golang`, `denoland/deno`, and `oven/bun` are updated within the same major version; `python`, `node`, `eclipse-temurin`, `maven`, `alpine`, `debian` (including `-slim` and the `bookworm`/`trixie` codenames), `mcr.microsoft.com/dotnet/sdk` and `/runtime`, `ruby` (`-slim`), `php` (`-cli`), `gradle` (the `-jdkNN` part is kept), `swift` (with or without `-slim`) `haskell` (`-slim-bookworm`) and `ocaml/opam` (the distro part, as in `debian-13-ocaml-`, is kept) are reported as advisories. `composer:2` and `rust:1` are floating tags and are not tracked.
 - Suggests `forge add dependabot` (and `ci` for non-generic projects) when they're missing. Dependabot then keeps the versions current.
 
 ### `forge doctor`
@@ -316,7 +316,7 @@ args = ["mcp"]
 To install the skill in a project, copy or symlink `skills/forge/` to `.agents/skills/forge` (read by Codex,
 OpenCode, Antigravity, Gemini CLI, Copilot CLI and Cursor) or `.claude/skills/forge` (Claude Code). For every
 project, use the same folders under your home directory (`~/.agents/skills/forge`, `~/.claude/skills/forge`),
-except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 29 project types and 13
+except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 30 project types and 13
 components, and how to use `forge mcp`.
 
 ## Project types
@@ -351,6 +351,7 @@ components, and how to use `forge mcp`.
 | `opentofu` | OpenTofu/Terraform module (`variables.tf` with validation, `main.tf`, `outputs.tf`, `versions.tf`), plan-only `tofu test` suite, `tofu fmt`/`validate`, CI on OpenTofu 1.13; no providers or cloud account needed; `make check TOFU=terraform` runs it with Terraform |
 | `lua` | Lua module and command: LuaRocks rockspec (`luarocks make` installs both), busted specs, luacheck, StyLua, Makefile; the code stays portable (luacheck `std = "min"`) and CI tests it on Lua 5.4, 5.5 and LuaJIT; `forge add dockerfile` gives a small Alpine image |
 | `haskell` | Haskell library (`src/<Pascal>.hs`) and command (`app/Main.hs`) in one Cabal package (`<name>.cabal`, GHC2021, `-Wall` and `-Wunused-packages`), hspec tests, HLint, Ormolu, `cabal check`, Makefile; CI builds and tests on GHC 9.10, 9.12 and 9.14 and caches the cabal store; `forge add dockerfile` builds with the official `haskell` image and runs on `debian:13-slim` as a non-root user |
+| `ocaml` | OCaml library (`lib/<snake>.ml` with its `.mli` interface) and command (`bin/main.ml`) built with dune, an opam file (`<name>.opam`), alcotest tests, ocamlformat, `opam lint`, Makefile; dune's dev profile turns warnings into errors; CI builds and tests on OCaml 4.14, 5.4 and 5.5 and lints with setup-ocaml's lint-fmt and lint-opam; `forge add dockerfile` builds with `ocaml/opam` and runs on `debian:13-slim` as a non-root user |
 | `generic` | only the language-agnostic files below |
 
 All types include: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `.gitignore`, `.editorconfig`,
