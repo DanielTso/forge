@@ -7,7 +7,7 @@ BIN := <% .OdinBinPath %>
 <% end -%>
 # Every Odin file of the project's packages; find passes each file as its own argument, so paths with
 # spaces work.
-FIND_ODIN = find<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin'
+FIND_ODIN = find -H<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin'
 
 .PHONY: help
 help: ## Show this help

@@ -75,7 +75,7 @@ func TestOdinTemplate(t *testing.T) {
 		"mkdir -p bin && odin build src -out:bin/My.Cool-App", "odin test tests\n", "./bin/My.Cool-App CI",
 		"odin check src -vet -strict-style", "odin check tests -vet -strict-style -no-entry-point",
 		"sha256sum -c -", `odinfmt -path:"$f" | cmp -s - "$f"`, `"$RUNNER_TEMP/odinfmt" >> "$GITHUB_PATH"`,
-		"find src tests -name '*.odin' -exec sh -c",
+		"find -H src tests -name '*.odin' -exec sh -c",
 	} {
 		if !strings.Contains(ci, want) {
 			t.Errorf("ci.yml lacks %q", want)
@@ -85,7 +85,7 @@ func TestOdinTemplate(t *testing.T) {
 	for _, want := range []string{
 		"BIN := bin/My.Cool-App\n", "$(ODIN) build src -out:$(BIN)", "run: build ", "./$(BIN) $(ARGS)",
 		"$(ODIN) test tests\n", "$(ODIN) check src -vet -strict-style\n",
-		"$(ODIN) check tests -vet -strict-style -no-entry-point\n", "FIND_ODIN = find src tests -name '*.odin'\n",
+		"$(ODIN) check tests -vet -strict-style -no-entry-point\n", "FIND_ODIN = find -H src tests -name '*.odin'\n",
 		`$(ODINFMT) -path:"$$f" | cmp -s - "$$f"`, `$(ODINFMT) -w -path:"$$f"`, "\trm -f $(BIN)\n",
 	} {
 		if !strings.Contains(mk, want) {
@@ -287,11 +287,11 @@ func TestOdinDetectedLayoutIsUsed(t *testing.T) {
 	for comp, wants := range map[string][]string{
 		"makefile": {
 			"$(ODIN) build . -out:$(BIN)", "$(ODIN) test .\n", "$(ODIN) check . -vet -strict-style\n",
-			"FIND_ODIN = find . -maxdepth 1 -name '*.odin'\n",
+			"FIND_ODIN = find -H . -maxdepth 1 -name '*.odin'\n",
 		},
 		"ci": {
 			"odin build . -out:bin/widget", "- run: odin test .\n", "odin check . -vet -strict-style\n",
-			"find . -maxdepth 1 -name '*.odin' -exec sh -c",
+			"find -H . -maxdepth 1 -name '*.odin' -exec sh -c",
 		},
 		"dockerfile": {"/opt/odin/odin build . -out:bin/widget -o:speed", "COPY --from=build /src/bin/widget /usr/local/bin/widget"},
 	} {
@@ -307,7 +307,7 @@ func TestOdinDetectedLayoutIsUsed(t *testing.T) {
 	}
 	split := map[string]string{"app/x.go": "", "src/main.odin": "package w\n\nmain :: proc() {}\n", "tests/t.odin": "package w_tests\n"}
 	got := render(t, split, "makefile")
-	for _, want := range []string{"$(ODIN) test tests\n", "$(ODIN) check tests -vet -strict-style -no-entry-point\n", "FIND_ODIN = find src tests -name '*.odin'\n"} {
+	for _, want := range []string{"$(ODIN) test tests\n", "$(ODIN) check tests -vet -strict-style -no-entry-point\n", "FIND_ODIN = find -H src tests -name '*.odin'\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("makefile for src + tests lacks %q:\n%s", want, got)
 		}

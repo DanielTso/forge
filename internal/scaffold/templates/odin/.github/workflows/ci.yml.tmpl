@@ -56,4 +56,4 @@ jobs:
       # odinfmt has no check mode and exits 0 on a parse error, so compare its output with each file.
       - name: Check formatting (odinfmt)
         run: |
-          find<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin' -exec sh -c 'status=0; for f; do odinfmt -path:"$f" | cmp -s - "$f" || { echo "::error file=$f::not formatted (run make fmt)"; status=1; }; done; exit $status' sh {} +
+          find -H<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin' -exec sh -c 'status=0; for f; do odinfmt -path:"$f" | cmp -s - "$f" || { echo "::error file=$f::not formatted (run make fmt)"; status=1; }; done; exit $status' sh {} +
