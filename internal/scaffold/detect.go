@@ -1576,7 +1576,7 @@ func detectNimble(dir string) (name, bin, binDir string) {
 }
 
 // stripNimComments removes Nim comments: # to the end of the line and (nestable) #[ ... ]# blocks,
-// leaving "strings" (with \" escapes) and """multi-line strings""" intact; a newline inside a block comment is kept, so line
+// leaving "strings" (with \" escapes) intact and emptying """multi-line strings""" (newlines kept); a newline inside a block comment is kept, so line
 // starts stay where they were.
 func stripNimComments(src string) string {
 	var b strings.Builder
@@ -1596,11 +1596,13 @@ func stripNimComments(src string) string {
 				b.WriteByte(c)
 			}
 		case inTriple:
-			b.WriteByte(c)
+			// The contents are dropped (newlines kept): a declaration written inside such a string is text.
 			if strings.HasPrefix(src[i:], `"""`) {
-				b.WriteString(`""`)
+				b.WriteString(`"""`)
 				i += 2
 				inTriple = false
+			} else if c == '\n' {
+				b.WriteByte(c)
 			}
 		case inString:
 			b.WriteByte(c)

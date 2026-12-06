@@ -216,6 +216,7 @@ func TestNimDetect(t *testing.T) {
 		{"multi-line namedBin", map[string]string{"t.nimble": "namedBin = {\n  \"main\": \"named-multi\"\n}.toTable\n"}, "t", "named-multi", ""},
 		{"block comments are skipped", map[string]string{"t.nimble": "#[ bin = @[\"old\"]\n #[ nested ]#\nbin = @[\"still-comment\"] ]#\nbin = @[\"live\"]\n"}, "t", "live", ""},
 		{"triple-quoted strings", map[string]string{"t.nimble": "description = \"\"\"spans\n#[ not a comment\nlines\"\"\"\nbin = @[\"after-triple\"]\n"}, "t", "after-triple", ""},
+		{"declarations inside triple-quoted strings are text", map[string]string{"t.nimble": "description = \"\"\"\nbin = @[\"fake\"]\nnamedBin = {\"x\": \"fake2\"}.toTable\n\"\"\"\nbin = @[\"real\"]\n"}, "t", "real", ""},
 		{"a # in a string is not a comment", map[string]string{"t.nimble": "description = \"a # b\"\nbin = @[\"after\"]\n"}, "t", "after", ""},
 		{"unsafe names are skipped", map[string]string{"t.nimble": "bin = @[\"a b\"]\n"}, "t", "", ""},
 	} {
