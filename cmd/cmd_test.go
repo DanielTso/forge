@@ -55,7 +55,14 @@ func TestNextStepsSuggestAgents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "  forge add agents -t rust --name demo\n") {
+	if !strings.Contains(out, "  forge add agents -t rust --name demo\n") { // no -m: the module is the default
+		t.Errorf("next steps do not suggest forge add agents:\n%s", out)
+	}
+	out, err = run(t, "new", "widget", "-t", "kotlin", "-o", dir, "--no-git", "-m", "github.com/me/widget")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "  forge add agents -t kotlin --name widget -m github.com/me/widget\n") {
 		t.Errorf("next steps do not suggest forge add agents:\n%s", out)
 	}
 

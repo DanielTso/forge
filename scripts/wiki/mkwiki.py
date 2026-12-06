@@ -263,7 +263,7 @@ Next steps:
   make run
 
 Using an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? In the project, run
-  forge add agents -t go-cli --name todo-app
+  forge add agents -t go-cli --name todo-app -m github.com/you/todo-app
 for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.
 ```
 

@@ -329,3 +329,23 @@ func TestLuaRockspecChoice(t *testing.T) {
 		}
 	}
 }
+
+// TestLuaRockspecNameIsSafe: a crafted rockspec file name must never reach the Makefile (where even
+// `make help` would expand $(shell ...)), neither through detection nor through Options.
+func TestLuaRockspecNameIsSafe(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"tool-dev-$(shell touch PWN).rockspec": "", "tool-0.1.0-1.rockspec": ""})
+	d, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Type != "lua" || d.LuaRockspec != "tool-0.1.0-1.rockspec" {
+		t.Errorf("Detect = (%q, rockspec %q), want lua with tool-0.1.0-1.rockspec", d.Type, d.LuaRockspec)
+	}
+	for _, bad := range []string{"x-dev-$(shell id).rockspec", "x y-dev-1.rockspec", "x-dev-1.rockspec\nall:", "-x-dev-1.rockspec", "x-dev-1"} {
+		o := Options{Name: "tool", Type: "lua", LuaRockspec: bad}
+		if err := o.Normalize(); err == nil {
+			t.Errorf("Normalize accepted rockspec %q", bad)
+		}
+	}
+}

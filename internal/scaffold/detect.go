@@ -1023,7 +1023,8 @@ func hasTofuFiles(dir string) bool {
 func luaRockspec(dir string) string {
 	var specs []string
 	for _, e := range projectReadDir(dir, ".") {
-		if n := e.Name(); strings.HasSuffix(n, ".rockspec") && projectIsFile(dir, n) {
+		// A name forge could not safely write into a Makefile or workflow is ignored (rockspecFileRe).
+		if n := e.Name(); rockspecFileRe.MatchString(n) && projectIsFile(dir, n) {
 			specs = append(specs, n)
 		}
 	}

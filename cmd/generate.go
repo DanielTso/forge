@@ -148,7 +148,12 @@ func printNextSteps(w io.Writer, opts scaffold.Options, dir string) {
 		// The type and name are passed on: detection alone would see a new go-service as go-cli, and a
 		// project made with --name in a differently named folder would get the folder's name.
 		fmt.Fprintln(w, "\nUsing an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? In the project, run")
-		fmt.Fprintf(w, "  forge add agents -t %s --name %s\n", opts.Type, quoteShellArg(opts.Name))
+		// The module too: detection cannot recover a java, kotlin or php module given with -m.
+		module := ""
+		if opts.Module != opts.Name {
+			module = " -m " + quoteShellArg(opts.Module)
+		}
+		fmt.Fprintf(w, "  forge add agents -t %s --name %s%s\n", opts.Type, quoteShellArg(opts.Name), module)
 		fmt.Fprintln(w, "for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.")
 	}
 }

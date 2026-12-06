@@ -314,6 +314,11 @@ func (o Options) Lang() string {
 
 var nameRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]*$`)
 
+// rockspecFileRe is the rockspec file names forge writes into a Makefile, CI workflow and Dockerfile:
+// plain characters only, so a crafted file name such as "x-dev-$(shell ...).rockspec" cannot inject make,
+// shell or YAML syntax.
+var rockspecFileRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*\.rockspec$`)
+
 // ValidateName reports whether name is usable as a project name.
 func ValidateName(name string) error {
 	if !nameRe.MatchString(name) {
@@ -634,6 +639,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.LuaRockspec == "" {
 		o.LuaRockspec = o.LuaRock() + "-dev-1.rockspec"
+	}
+	if !rockspecFileRe.MatchString(o.LuaRockspec) {
+		return fmt.Errorf("invalid rockspec file name %q: only letters, digits, '.', '_' and '-' are allowed", o.LuaRockspec)
 	}
 	if o.DjangoWSGI == "" {
 		o.DjangoWSGI = o.Snake + ".wsgi"
