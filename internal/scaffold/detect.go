@@ -1410,6 +1410,15 @@ func (p *duneParser) next(depth int) (sexp, bool) {
 		p.pos++
 		return e, true
 	case '"':
+		// "\| and "\> start a string that runs to the end of the line (dune's multi-line strings).
+		if rest := p.src[p.pos:]; strings.HasPrefix(rest, `"\|`) || strings.HasPrefix(rest, `"\>`) {
+			end := strings.IndexByte(rest, '\n')
+			if end < 0 {
+				end = len(rest)
+			}
+			p.pos += end
+			return sexp{atom: rest[3:end]}, true
+		}
 		p.pos++
 		var b strings.Builder
 		for p.pos < len(p.src) {
@@ -1452,8 +1461,9 @@ func (p *duneParser) next(depth int) (sexp, bool) {
 
 // duneExecutable is the first public executable the project's dune files declare: in an executable
 // stanza's (public_name x), or the first entry of an executables stanza's (public_names ...) that is not
-// "-" (private). It reads the top-level dune file, then those one folder down (in name order, at most
-// maxDuneDirs), and returns "" when there is none.
+// "-" (private). A stanza with (enabled_if ...) may not build everywhere, so it is taken only when no
+// unconditional one exists. It reads the top-level dune file, then those one folder down (in name
+// order, at most maxDuneDirs), and returns "" when there is none.
 func duneExecutable(dir string) string {
 	files := []string{"dune"}
 	subdirs := projectGlob(dir, "*/dune")
@@ -1462,11 +1472,13 @@ func duneExecutable(dir string) string {
 		subdirs = subdirs[:maxDuneDirs]
 	}
 	files = append(files, subdirs...)
+	conditional := ""
 	for _, f := range files {
 		b, ok := readSmallRegularFile(dir, f)
 		if !ok {
 			continue
 		}
+	stanzas:
 		for _, stanza := range parseDune(string(b)) {
 			if !stanza.isList || len(stanza.list) == 0 || stanza.list[0].isList {
 				continue
@@ -1475,22 +1487,34 @@ func duneExecutable(dir string) string {
 			if kind != "executable" && kind != "executables" {
 				continue
 			}
+			name, enabledIf := "", false
 			for _, field := range stanza.list[1:] {
 				if !field.isList || len(field.list) < 2 || field.list[0].isList {
 					continue
 				}
-				if name := field.list[0].atom; name != "public_name" && name != "public_names" {
-					continue
-				}
-				for _, v := range field.list[1:] {
-					if !v.isList && v.atom != "-" && ocamlExeRe.MatchString(v.atom) {
-						return v.atom
+				switch field.list[0].atom {
+				case "enabled_if":
+					enabledIf = true
+				case "public_name", "public_names":
+					for _, v := range field.list[1:] {
+						if name == "" && !v.isList && v.atom != "-" && ocamlExeRe.MatchString(v.atom) {
+							name = v.atom
+						}
 					}
 				}
 			}
+			switch {
+			case name == "":
+			case !enabledIf:
+				return name
+			case conditional == "":
+				conditional = name
+			default:
+				continue stanzas
+			}
 		}
 	}
-	return ""
+	return conditional
 }
 
 // cabalPackageDirRe is the characters of a package directory forge writes into a Makefile and workflow.

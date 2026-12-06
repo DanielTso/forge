@@ -266,6 +266,9 @@ func TestOCamlDetect(t *testing.T) {
 		{"block and datum comments are skipped", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "#| (executable (public_name old)) |#\n#; (executable (name x) (public_name gone))\n(executable (name main) (public_name kept))\n"}, "t", "kept"},
 		{"a nested field is not a stanza", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(rule\n (action\n  (executable (public_name not-a-stanza))))\n"}, "t", ""},
 		{"too deep is ignored", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": strings.Repeat("(", 100) + strings.Repeat(")", 100) + "\n(executable (name m) (public_name after))\n"}, "t", ""},
+		{"end-of-line strings", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(rule (with-stdout-to x (echo \"\\| unbalanced \" quote\n  \"\\> and (paren\n)))\n(executable (name main) (public_name after-eol))\n"}, "t", "after-eol"},
+		{"unconditional executables win", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(executable (name a) (public_name win-only) (enabled_if (= %{os_type} Win32)))\n(executable (name b) (public_name everywhere))\n"}, "t", "everywhere"},
+		{"a conditional executable when it is the only one", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(executable (name a) (public_name only) (enabled_if (>= %{ocaml_version} 5.0)))\n"}, "t", "only"},
 		{"unsafe executable names are skipped", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(executable (name m) (public_name \"a$(b)\"))\n"}, "t", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
