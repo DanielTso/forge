@@ -403,8 +403,8 @@ forge looks at the folder to work out the language:
 | `build.gradle.kts` or `build.gradle` that applies the Kotlin plugin | `kotlin` (name read from `settings.gradle.kts`; `pom.xml` still wins and means `java`) |
 | `Package.swift` | `swift` (name read from the manifest) |
 | `Gemfile` alone | `ruby`, only when no other manifest matches (React Native and fastlane repos carry a root `Gemfile` too) |
-| a top-level `*.cabal` or `cabal.project` | `haskell` (name read from the cabal file's `name:` field, else its file name; the executable from its first `executable` section, also in packages one folder down; a library gets no run step and no Dockerfile); beats a rockspec, `CMakeLists.txt` and `.shellcheckrc` |
-| a top-level `*.rockspec`, `.luacheckrc` or `.busted` | `lua` (name read from the rockspec's file name, spelled like the command in `bin/`); beats `CMakeLists.txt` and `.shellcheckrc` |
+| a top-level `*.cabal` or `cabal.project` | `haskell`, also beside a `Gemfile`. The name comes from the top-level cabal file's `name:` field (else its file name, else the first package `cabal.project` lists, else the folder name: pass `--name` to choose); the executable from the first `executable` section of the packages `cabal.project` lists (default: the top-level `*.cabal` files). A library gets no run step and no Dockerfile; `cabal check` runs in each package's folder |
+| a top-level `*.rockspec`, `.luacheckrc` or `.busted` | `lua` (name read from the rockspec's file name, spelled like the command in `bin/`); beats a lone `Gemfile`, `CMakeLists.txt` and `.shellcheckrc` |
 | `.shellcheckrc` | `shell` |
 | a top-level `*.tf` or `*.tofu` file | `opentofu`, only when nothing above matches (`*.tfvars` alone does not count) |
 | none of these | `generic` |

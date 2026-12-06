@@ -35,7 +35,15 @@ jobs:
       - run: cabal run -v0 exe:<% .HaskellExe %> -- CI
 <%- end %>
 <%- if ne .License "none" %>
+<%- if .HaskellCheckDirs %>
+      # cabal check reads the .cabal file in its working directory: check each package from its own.
+<%- range .HaskellCheckDirs %>
       - run: cabal check
+        working-directory: <% . %>
+<%- end %>
+<%- else %>
+      - run: cabal check
+<%- end %>
 <%- end %>
 
   lint:
@@ -45,9 +53,10 @@ jobs:
       - uses: haskell-actions/hlint-setup@v2
         with:
           version: "3.10"
+      # HLint checks every Haskell file in the repository (path "."), whatever the layout.
       - uses: haskell-actions/hlint-run@v2
         with:
-          path: '["src/", "app/", "test/"]'
+          path: "."
           fail-on: suggestion
       - uses: haskell-actions/run-ormolu@v21
         with:

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -76,7 +77,7 @@ func TestHaskellTemplate(t *testing.T) {
 		}
 	}
 	mk := get("Makefile")
-	for _, want := range []string{"$(CABAL) run -v0 exe:My-Cool-App", "$(HLINT) src app test", "$(ORMOLU) --mode check $(HS_FILES)", "$(CABAL) check"} {
+	for _, want := range []string{"$(CABAL) run -v0 exe:My-Cool-App", "$(HLINT) $(HS_DIRS)", "HS_DIRS = $(or $(wildcard src app test),.)", "$(ORMOLU) --mode check $(HS_FILES)", "$(CABAL) check"} {
 		if !strings.Contains(mk, want) {
 			t.Errorf("Makefile lacks %q", want)
 		}
@@ -254,6 +255,21 @@ func TestHaskellExecutableDetect(t *testing.T) {
 		{"cabal.project without packages", map[string]string{"cabal.project": "packages: .\n"}, "", false},
 		{"an indented executable line is not a section", map[string]string{"t.cabal": "name: t\n  executable x\n"}, "", true},
 		{"an unsafe executable name is ignored", map[string]string{"t.cabal": "name: t\nexecutable a--b\n"}, "", true},
+		{"explicit section brace", map[string]string{"t.cabal": "name: t\nexecutable tool {\n  main-is: Main.hs\n}\n"}, "tool", false},
+		{"every top-level package counts", map[string]string{"a.cabal": "name: a\nlibrary\n", "b.cabal": "name: b\nexecutable bee\n"}, "bee", false},
+		{"only the packages cabal.project lists", map[string]string{
+			"cabal.project":       "packages: app\n",
+			"aaa-example/x.cabal": "name: x\nexecutable demo\n",
+			"app/tool.cabal":      "name: tool\nexecutable tool\n",
+		}, "tool", false},
+		{"a multi-line packages field in order", map[string]string{
+			"cabal.project":  "-- local packages\npackages:\n  lib/\n  ./cli/cli.cabal,\n  https://example.com/x.tar.gz\nwith-compiler: ghc\n",
+			"lib/lib.cabal":  "name: lib\nlibrary\n",
+			"cli/cli.cabal":  "name: cli\nexecutable c1\n",
+			"zzz/zzz.cabal":  "name: zzz\nexecutable z\n",
+			"cli/extra.text": "",
+		}, "c1", false},
+		{"paths outside the project are ignored", map[string]string{"cabal.project": "packages: ../other ./lib\n", "lib/lib.cabal": "name: lib\nlibrary\n"}, "", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -267,6 +283,66 @@ func TestHaskellExecutableDetect(t *testing.T) {
 				t.Errorf("Detect = (%q, exe %q, noExe %v), want (haskell, %q, %v)", d.Type, d.HaskellExe, d.HaskellNoExe, c.wantExe, c.noExe)
 			}
 		})
+	}
+}
+
+// TestHaskellPackageDirs: the name falls back to the first listed package, the package directories are
+// recorded, and CI and the Makefile run cabal check in each (cabal check reads its working directory).
+func TestHaskellPackageDirs(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"cabal.project":   "packages: cli core\n",
+		"cli/cli.cabal":   "name: my-cli\nexecutable tool\n",
+		"core/core.cabal": "name: core\nlibrary\n",
+	})
+	d, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Name != "my-cli" || !slices.Equal(d.HaskellPackageDirs, []string{"cli", "core"}) {
+		t.Fatalf("Detect = name %q, dirs %v", d.Name, d.HaskellPackageDirs)
+	}
+	o := Options{Name: d.Name, Type: d.Type, HaskellExe: d.HaskellExe, HaskellPackageDirs: d.HaskellPackageDirs}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	for comp, wants := range map[string][]string{
+		"ci":       {"      - run: cabal check\n        working-directory: cli\n", "      - run: cabal check\n        working-directory: core\n"},
+		"makefile": {"\tcd cli && $(CABAL) check\n", "\tcd core && $(CABAL) check\n"},
+	} {
+		c, err := LookupComponent(comp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := RenderComponent(o, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all := ""
+		for _, f := range files {
+			all += string(f.Content)
+		}
+		for _, w := range wants {
+			if !strings.Contains(all, w) {
+				t.Errorf("%s lacks %q:\n%s", comp, w, all)
+			}
+		}
+		if strings.Contains(all, "\t$(CABAL) check\n") || strings.Contains(all, "      - run: cabal check\n      -") {
+			t.Errorf("%s still runs cabal check at the top level:\n%s", comp, all)
+		}
+	}
+
+	// A single top-level package keeps the plain step.
+	o = Options{Name: "t", Type: "haskell", HaskellPackageDirs: []string{"."}}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if o.HaskellCheckDirs() != nil {
+		t.Errorf("HaskellCheckDirs for a top-level package = %v", o.HaskellCheckDirs())
+	}
+	o = Options{Name: "t", Type: "haskell", HaskellPackageDirs: []string{"a b"}}
+	if err := o.Normalize(); err == nil {
+		t.Error("Normalize accepted a package directory with a space")
 	}
 }
 
@@ -405,6 +481,8 @@ func TestHaskellDetect(t *testing.T) {
 		{"package.json wins", map[string]string{"x.cabal": "name: x\n", "package.json": `{"name":"web"}`}, "node", "web"},
 		{"cabal beats CMakeLists.txt", map[string]string{"t.cabal": "name: t\n", "CMakeLists.txt": "project(t)\n"}, "haskell", "t"},
 		{"cabal beats a rockspec", map[string]string{"t.cabal": "name: t\n", "t-dev-1.rockspec": ""}, "haskell", "t"},
+		{"cabal beats a lone Gemfile", map[string]string{"t.cabal": "name: t\n", "Gemfile": "source 'https://rubygems.org'\n"}, "haskell", "t"},
+		{"rockspec beats a lone Gemfile", map[string]string{"t-dev-1.rockspec": "", "Gemfile": ""}, "lua", "t"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

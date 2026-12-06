@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Detected describes what forge could infer about an existing project directory.
@@ -40,6 +41,8 @@ type Detected struct {
 	// when they declare none (a library).
 	HaskellExe   string
 	HaskellNoExe bool
+	// HaskellPackageDirs are the directories of a Haskell project's packages ("." for the top level).
+	HaskellPackageDirs []string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -157,20 +160,22 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "Package.swift"):
 		d.Type = "swift"
 		d.Name = swiftPackageName(dir)
-	case fileExists(dir, "Gemfile"):
-		d.Type = "ruby"
-		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
 	// A Cabal package, or a cabal.project naming packages in subfolders, is a Haskell project. (A Stack
 	// project without a .cabal file, generated from package.yaml by hpack, is not: cabal cannot build it.)
 	case cabalFile(dir) != "" || fileExists(dir, "cabal.project"):
 		d.Type = "haskell"
 		d.Name = cabalPackageName(dir)
 		d.HaskellExe, d.HaskellNoExe = cabalExecutable(dir)
+		d.HaskellPackageDirs = cabalPackageDirs(dir)
 	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
-	// C module can carry a CMakeLists.txt too.
+	// C module can carry a CMakeLists.txt too. Haskell and Lua come before a lone Gemfile, which many
+	// repositories carry for tooling.
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
 		d.Type = "lua"
 		d.Name, d.LuaRockspec = luaRockName(dir), luaRockspec(dir)
+	case fileExists(dir, "Gemfile"):
+		d.Type = "ruby"
+		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
 		d.Name = cmakeProjectName(dir)
@@ -1106,36 +1111,101 @@ func cabalFile(dir string) string {
 // cabalNameFieldRe matches a Cabal package's top-level name field (field names are case-insensitive).
 var cabalNameFieldRe = regexp.MustCompile(`(?mi)^name[ \t]*:[ \t]*([A-Za-z0-9-]+)[ \t]*\r?$`)
 
-// cabalExecutableRe matches an executable section header (section names are case-insensitive).
-var cabalExecutableRe = regexp.MustCompile(`(?mi)^executable[ \t]+([A-Za-z0-9-]+)[ \t]*\r?$`)
+// cabalExecutableRe matches an executable section header (section names are case-insensitive), also
+// with an explicit opening brace.
+var cabalExecutableRe = regexp.MustCompile(`(?mi)^executable[ \t]+([A-Za-z0-9-]+)(?:[ \t]*\{)?[ \t]*\r?$`)
 
-// cabalExecutable returns the first executable declared by the project's top-level .cabal file, else by
-// the .cabal files one folder down (a cabal.project with packages in subfolders). noExe is true when
-// cabal files exist but declare no executable; with no cabal file at all, both results are zero.
-func cabalExecutable(dir string) (exe string, noExe bool) {
-	files := projectGlob(dir, "*/*.cabal")
-	sort.Strings(files)
-	if f := cabalFile(dir); f != "" {
-		files = append([]string{f}, files...)
+// cabalPackagesFieldRe matches the start of cabal.project's packages field; its value continues on the
+// following indented lines.
+var cabalPackagesFieldRe = regexp.MustCompile(`(?i)^packages[ \t]*:(.*)$`)
+
+// cabalPackageFiles returns the project's package manifests: the ones cabal.project's packages field
+// names (a directory, a .cabal file or a glob of either, in field order), else cabal's default, every
+// top-level *.cabal file. Remote packages and paths leaving the project are ignored.
+func cabalPackageFiles(dir string) []string {
+	var entries []string
+	if b, ok := readSmallRegularFile(dir, "cabal.project"); ok {
+		in := false
+		for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, "--") {
+				continue
+			}
+			if m := cabalPackagesFieldRe.FindStringSubmatch(line); m != nil {
+				in = true
+				line = m[1]
+			} else if !in || trimmed == "" || (line[0] != ' ' && line[0] != '\t') {
+				in = false
+				continue
+			}
+			entries = append(entries, strings.FieldsFunc(line, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })...)
+		}
 	}
-	found := false
-	for _, f := range files {
-		b, ok := readSmallRegularFile(dir, f)
-		if !ok {
+	if len(entries) == 0 {
+		entries = []string{"*.cabal"}
+	}
+	var files []string
+	seen := map[string]bool{}
+	for _, e := range entries {
+		e = strings.TrimPrefix(path.Clean(strings.TrimSuffix(e, "/")), "./")
+		if strings.Contains(e, "://") || strings.HasSuffix(e, ".tar.gz") || path.IsAbs(e) || e == ".." || strings.HasPrefix(e, "../") {
 			continue
 		}
-		found = true
-		if m := cabalExecutableRe.FindSubmatch(b); m != nil && cabalNameRe.Match(m[1]) {
-			return string(m[1]), false
+		pattern := e
+		if !strings.HasSuffix(e, ".cabal") {
+			pattern = path.Join(e, "*.cabal")
+		}
+		matches := projectGlob(dir, pattern)
+		sort.Strings(matches)
+		for _, f := range matches {
+			if !seen[f] && strings.HasSuffix(f, ".cabal") && len(path.Base(f)) > len(".cabal") && projectIsFile(dir, f) {
+				seen[f] = true
+				files = append(files, f)
+			}
 		}
 	}
-	return "", found
+	return files
 }
 
-// cabalPackageName returns the package name from the project's .cabal file (its name field, else the
-// file name), or "" when there is none or it is not a valid project name.
+// cabalExecutable returns the first executable the project's packages declare (cabalPackageFiles order).
+// noExe is true when there are packages but none declares an executable.
+func cabalExecutable(dir string) (exe string, noExe bool) {
+	files := cabalPackageFiles(dir)
+	for _, f := range files {
+		if b, ok := readSmallRegularFile(dir, f); ok {
+			if m := cabalExecutableRe.FindSubmatch(b); m != nil && cabalNameRe.Match(m[1]) {
+				return string(m[1]), false
+			}
+		}
+	}
+	return "", len(files) > 0
+}
+
+// cabalPackageDirRe is a package directory forge can write into a Makefile and a workflow.
+var cabalPackageDirRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]*$`)
+
+// cabalPackageDirs returns the directories of the project's packages ("." for the top level), each once,
+// leaving out names forge could not safely write into a Makefile or workflow.
+func cabalPackageDirs(dir string) []string {
+	var dirs []string
+	for _, f := range cabalPackageFiles(dir) {
+		if d := path.Dir(f); !slices.Contains(dirs, d) && (d == "." || cabalPackageDirRe.MatchString(d)) {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
+// cabalPackageName returns the package name from the project's top-level .cabal file, else from its
+// first package (cabalPackageFiles order): the name field, else the file name. It is "" when there is
+// none or it is not a valid project name.
 func cabalPackageName(dir string) string {
 	f := cabalFile(dir)
+	if f == "" {
+		if files := cabalPackageFiles(dir); len(files) > 0 {
+			f = files[0]
+		}
+	}
 	if f == "" {
 		return ""
 	}
@@ -1144,7 +1214,7 @@ func cabalPackageName(dir string) string {
 			return string(m[1])
 		}
 	}
-	if name := strings.TrimSuffix(f, ".cabal"); ValidateName(name) == nil {
+	if name := strings.TrimSuffix(path.Base(f), ".cabal"); ValidateName(name) == nil {
 		return name
 	}
 	return ""

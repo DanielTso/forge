@@ -20,10 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`tool-2`), the modules `Prelude`, `Main`, `Foreign` and `Numeric`, and packages GHC ships or hspec uses
   (`base`, `text`, `hspec`, `QuickCheck`, ...). Free text in the cabal file is made safe for Cabal, which has no
   escapes (line breaks and control characters become spaces, a leading `{` is dropped).
-- Detection: a top-level `*.cabal` or `cabal.project` is a Haskell project. The name comes from the cabal
-  file's `name:` field and the executable from its first `executable` section (also in packages one folder
-  down), so `forge add ci`, `makefile` and `dockerfile` run the right command; a library gets no run step and no
-  Dockerfile. The Dockerfile copies the whole project and caches cabal's packages in BuildKit cache mounts, so
+- Detection: a top-level `*.cabal` or `cabal.project` is a Haskell project (also beside a lone `Gemfile`, which
+  now loses to Lua projects too). The name comes from the top-level cabal file's `name:` field (else the first
+  package `cabal.project` lists), and the executable from the first `executable` section of the packages
+  `cabal.project` lists (default: the top-level `*.cabal` files), so `forge add ci`, `makefile` and `dockerfile`
+  run the right command; a library gets no run step and no Dockerfile, and `cabal check` runs in each package's
+  folder. The Dockerfile copies the whole project and caches cabal's packages in BuildKit cache mounts, so
   any package layout builds. Without a license (`--license none`), `make lint` and CI skip `cabal check`, which
   requires one.
 - `forge upgrade` reports newer `haskell-actions/hlint-setup` and `haskell-actions/run-ormolu` versions and

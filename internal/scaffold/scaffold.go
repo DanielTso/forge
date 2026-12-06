@@ -60,7 +60,10 @@ type Options struct {
 	// HaskellNoExe is set for an existing Haskell project whose cabal files declare no executable (a
 	// library): its CI and Makefile get no run step, and it gets no Dockerfile.
 	HaskellNoExe bool
-	Year         int
+	// HaskellPackageDirs are an existing Haskell project's package directories ("." for the top level),
+	// where cabal check must run; empty for forge's own one-package layout.
+	HaskellPackageDirs []string
+	Year               int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -291,6 +294,15 @@ func (o Options) LuaRock() string { return strings.ToLower(o.Name) }
 // all valid (each needs a letter).
 func (o Options) HaskellPackage() string {
 	return strings.Join(strings.FieldsFunc(o.Name, func(r rune) bool { return r == '.' || r == '_' || r == '-' }), "-")
+}
+
+// HaskellCheckDirs are the directories to run cabal check in when they are not just the top level (a
+// cabal.project with packages in subfolders), or nil.
+func (o Options) HaskellCheckDirs() []string {
+	if len(o.HaskellPackageDirs) == 0 || (len(o.HaskellPackageDirs) == 1 && o.HaskellPackageDirs[0] == ".") {
+		return nil
+	}
+	return o.HaskellPackageDirs
 }
 
 // RepoURL is "https://" + Module when Module looks like a repository path (a host with a dot, then a
@@ -698,6 +710,11 @@ func (o *Options) Normalize() error {
 	}
 	if o.HaskellExe == "" {
 		o.HaskellExe = o.HaskellPackage()
+	}
+	for _, d := range o.HaskellPackageDirs {
+		if d != "." && !cabalPackageDirRe.MatchString(d) {
+			return fmt.Errorf("invalid Haskell package directory %q", d)
+		}
 	}
 	if o.IsHaskell() && !cabalNameRe.MatchString(o.HaskellExe) {
 		return fmt.Errorf("invalid Haskell executable name %q: only letters, digits and single '-' are allowed", o.HaskellExe)
