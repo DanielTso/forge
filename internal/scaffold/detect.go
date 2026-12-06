@@ -34,6 +34,8 @@ type Detected struct {
 	JavaVersion string
 	// DjangoWSGI is the WSGI module next to the settings module manage.py names, e.g. "config.wsgi".
 	DjangoWSGI string
+	// LuaRockspec is the rockspec a Lua project's Makefile, CI and Dockerfile build, e.g. "tool-dev-1.rockspec".
+	LuaRockspec string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -158,7 +160,7 @@ func Detect(dir string) (Detected, error) {
 	// C module can carry a CMakeLists.txt too.
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
 		d.Type = "lua"
-		d.Name = luaRockName(dir)
+		d.Name, d.LuaRockspec = luaRockName(dir), luaRockspec(dir)
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
 		d.Name = cmakeProjectName(dir)
@@ -1015,7 +1017,9 @@ func hasTofuFiles(dir string) bool {
 	return false
 }
 
-// luaRockspec returns the first (by name) regular *.rockspec file at the top of dir, or "".
+// luaRockspec returns the regular *.rockspec file at the top of dir that the project builds, or "": a
+// development rockspec (version dev or scm, as `luarocks make` from a checkout expects) if there is one,
+// otherwise the release with the highest version.
 func luaRockspec(dir string) string {
 	var specs []string
 	for _, e := range projectReadDir(dir, ".") {
@@ -1023,11 +1027,27 @@ func luaRockspec(dir string) string {
 			specs = append(specs, n)
 		}
 	}
-	if len(specs) == 0 {
+	sort.Strings(specs)
+	best, bestVer := "", ""
+	for _, n := range specs {
+		ver := rockspecVersion(n)
+		if ver == "dev" || ver == "scm" {
+			return n
+		}
+		if best == "" || (numericVersionRe.MatchString(ver) && (!numericVersionRe.MatchString(bestVer) || compareVersions(ver, bestVer) > 0)) {
+			best, bestVer = n, ver
+		}
+	}
+	return best
+}
+
+// rockspecVersion returns the version part of <package>-<version>-<revision>.rockspec, or "".
+func rockspecVersion(file string) string {
+	parts := strings.Split(strings.TrimSuffix(file, ".rockspec"), "-")
+	if len(parts) < 3 {
 		return ""
 	}
-	sort.Strings(specs)
-	return specs[0]
+	return parts[len(parts)-2]
 }
 
 // luaRockName returns the package name from the rockspec's file name (<package>-<version>-<revision>.rockspec,

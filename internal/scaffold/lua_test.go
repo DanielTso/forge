@@ -9,8 +9,10 @@ import (
 )
 
 func TestLuaTemplate(t *testing.T) {
-	o := newOpts(t, "lua")
-	o.Name, o.Snake, o.Module = "My.Cool-App", "my_cool_app", "github.com/me/my.cool-app"
+	o := Options{Name: "My.Cool-App", Module: "github.com/me/my.cool-app", Type: "lua", Author: "Jane Doe", Year: 2026}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
 	files, err := Render(o)
 	if err != nil {
 		t.Fatalf("Render: %v", err)
@@ -63,14 +65,16 @@ func TestLuaTemplate(t *testing.T) {
 	for _, want := range []string{
 		"leafo/gh-actions-lua@v13", "leafo/gh-actions-luarocks@v6", `lua: ["5.4", "5.5", "luajit"]`,
 		"luacheck src spec bin", "luarocks lint my.cool-app-dev-1.rockspec", "JohnnyMorganz/stylua-action@v5",
-		"args: --check src spec bin", "luarocks make my.cool-app-dev-1.rockspec", "My.Cool-App CI",
+		"args: --check src spec bin", "luarocks make --tree lua_modules my.cool-app-dev-1.rockspec",
+		"./lua_modules/bin/My.Cool-App CI",
 	} {
 		if !strings.Contains(ci, want) {
 			t.Errorf("ci.yml lacks %q", want)
 		}
 	}
 	mk := get("Makefile")
-	for _, want := range []string{"ROCKSPEC := my.cool-app-dev-1.rockspec", "SOURCES := src spec bin", "bin/My.Cool-App.lua"} {
+	for _, want := range []string{"ROCKSPEC := my.cool-app-dev-1.rockspec", "SOURCES := src spec bin", "bin/My.Cool-App.lua",
+		"$(filter 5.5,$(shell $(LUAROCKS) config lua_version 2>/dev/null)),--dev)", "install --local luacheck $(LUACHECK_DEV)"} {
 		if !strings.Contains(mk, want) {
 			t.Errorf("Makefile lacks %q", want)
 		}
@@ -207,8 +211,10 @@ func TestLuaDockerfileComponent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := newOpts(t, "lua")
-	o.Name = "My.Cool-App"
+	o := Options{Name: "My.Cool-App", Type: "lua"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
 	files, err := RenderComponent(o, c)
 	if err != nil {
 		t.Fatalf("RenderComponent: %v", err)
@@ -223,6 +229,25 @@ func TestLuaDockerfileComponent(t *testing.T) {
 	if !strings.Contains(string(m[".dockerignore"].Content), "**/.env") {
 		t.Error(".dockerignore does not exclude .env files")
 	}
+
+	// An existing project with only a release rockspec: the Dockerfile builds that one.
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"tool-1.2.0-1.rockspec": "", "bin/tool.lua": ""})
+	d, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o = Options{Name: d.Name, Type: d.Type, LuaRockspec: d.LuaRockspec}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err = RenderComponent(o, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if df := string(paths(files)["Dockerfile"].Content); !strings.Contains(df, "make tool-1.2.0-1.rockspec") {
+		t.Errorf("Dockerfile for a release-only project does not build its rockspec:\n%s", df)
+	}
 }
 
 func TestLuaDetect(t *testing.T) {
@@ -233,8 +258,9 @@ func TestLuaDetect(t *testing.T) {
 		wantName string
 	}{
 		{"rockspec", map[string]string{"tool-dev-1.rockspec": ""}, "lua", "tool"},
+		{"dev rockspec beats releases", map[string]string{"tool-1.2.0-1.rockspec": "", "tool-dev-1.rockspec": ""}, "lua", "tool"},
 		{"dashed rock and release rockspec", map[string]string{"lua-my-tool-1.2.0-1.rockspec": ""}, "lua", "lua-my-tool"},
-		{"first rockspec by name", map[string]string{"b-dev-1.rockspec": "", "a-0.1.0-1.rockspec": ""}, "lua", "a"},
+		{"name from the dev rockspec", map[string]string{"b-dev-1.rockspec": "", "a-0.1.0-1.rockspec": ""}, "lua", "b"},
 		{"command spelling from bin/", map[string]string{"my.cool-app-dev-1.rockspec": "", "bin/My.Cool-App.lua": ""}, "lua", "My.Cool-App"},
 		{"unrelated bin script", map[string]string{"tool-dev-1.rockspec": "", "bin/other.lua": ""}, "lua", "tool"},
 		{"malformed rockspec name", map[string]string{"tool.rockspec": ""}, "lua", ""},
@@ -278,4 +304,28 @@ func TestLuaDetect(t *testing.T) {
 			t.Error("a directory or an outside symlink named *.rockspec was detected as a lua project")
 		}
 	})
+}
+
+func TestLuaRockspecChoice(t *testing.T) {
+	for _, c := range []struct {
+		files []string
+		want  string
+	}{
+		{[]string{"tool-dev-1.rockspec"}, "tool-dev-1.rockspec"},
+		{[]string{"tool-1.2.0-1.rockspec", "tool-dev-1.rockspec"}, "tool-dev-1.rockspec"},
+		{[]string{"tool-0.9.0-1.rockspec", "tool-scm-1.rockspec"}, "tool-scm-1.rockspec"},
+		{[]string{"tool-1.9.0-1.rockspec", "tool-1.10.0-1.rockspec"}, "tool-1.10.0-1.rockspec"},
+		{[]string{"tool-1.2.0-1.rockspec"}, "tool-1.2.0-1.rockspec"},
+		{[]string{"odd.rockspec", "tool-1.0-1.rockspec"}, "tool-1.0-1.rockspec"},
+	} {
+		dir := t.TempDir()
+		files := map[string]string{}
+		for _, f := range c.files {
+			files[f] = ""
+		}
+		writeTree(t, dir, files)
+		if got := luaRockspec(dir); got != c.want {
+			t.Errorf("luaRockspec(%v) = %q, want %q", c.files, got, c.want)
+		}
+	}
 }

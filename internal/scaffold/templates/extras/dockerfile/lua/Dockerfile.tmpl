@@ -5,7 +5,7 @@ RUN apk add --no-cache lua5.4 lua5.4-dev luarocks5.4 build-base
 WORKDIR /src
 COPY . .
 # Installs the module, the command and the rockspec's dependencies into /opt/rocks.
-RUN luarocks-5.4 --tree /opt/rocks make <% .LuaRock %>-dev-1.rockspec
+RUN luarocks-5.4 --tree /opt/rocks make <% .LuaRockspec %>
 
 FROM alpine:3.25
 RUN apk add --no-cache lua5.4 && adduser -D app

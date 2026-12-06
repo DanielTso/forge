@@ -39,6 +39,7 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		RubyVersion     string `json:"rubyVersion,omitempty"`
 		JavaVersion     string `json:"javaVersion,omitempty"`
 		DjangoWSGI      string `json:"djangoWsgi,omitempty"`
+		LuaRockspec     string `json:"luaRockspec,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -129,6 +130,7 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		RubyVersion:     det.RubyVersion,
 		JavaVersion:     det.JavaVersion,
 		DjangoWSGI:      det.DjangoWSGI,
+		LuaRockspec:     det.LuaRockspec,
 		License:         "MIT",
 	}
 	opts := base

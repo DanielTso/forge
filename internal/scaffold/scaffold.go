@@ -51,7 +51,10 @@ type Options struct {
 	// DjangoWSGI is the WSGI module gunicorn serves in a Django project, e.g. "config.wsgi" (next to
 	// the settings module manage.py names, in an existing project; default "<Snake>.wsgi").
 	DjangoWSGI string
-	Year       int
+	// LuaRockspec is the rockspec file a Lua project builds (default "<rock>-dev-1.rockspec"; forge add
+	// takes the one an existing project has, which may be a release such as "tool-1.2.0-1.rockspec").
+	LuaRockspec string
+	Year        int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -628,6 +631,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.DotnetVersion == "" {
 		o.DotnetVersion = DefaultDotnetVersion
+	}
+	if o.LuaRockspec == "" {
+		o.LuaRockspec = o.LuaRock() + "-dev-1.rockspec"
 	}
 	if o.DjangoWSGI == "" {
 		o.DjangoWSGI = o.Snake + ".wsgi"

@@ -5,8 +5,10 @@ LUAROCKS ?= luarocks
 BUSTED ?= busted
 LUACHECK ?= luacheck
 STYLUA ?= stylua
-ROCKSPEC := <% .LuaRock %>-dev-1.rockspec
+ROCKSPEC := <% .LuaRockspec %>
 SOURCES := src spec bin
+# luacheck 1.2, the latest release, does not run on Lua 5.5; its development version does.
+LUACHECK_DEV = $(if $(filter 5.5,$(shell $(LUAROCKS) config lua_version 2>/dev/null)),--dev)
 
 .PHONY: help
 help: ## Show this help
@@ -16,7 +18,7 @@ help: ## Show this help
 install: ## Install dependencies and the dev tools (busted, luacheck) for your user
 	$(LUAROCKS) install --local --only-deps $(ROCKSPEC)
 	$(LUAROCKS) install --local busted
-	$(LUAROCKS) install --local luacheck
+	$(LUAROCKS) install --local luacheck $(LUACHECK_DEV)
 
 .PHONY: run
 run: ## Run the command from the checkout

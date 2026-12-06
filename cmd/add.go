@@ -113,6 +113,7 @@ components.`,
 				RubyVersion:     det.RubyVersion,
 				JavaVersion:     det.JavaVersion,
 				DjangoWSGI:      det.DjangoWSGI,
+				LuaRockspec:     det.LuaRockspec,
 				Author:          firstNonEmpty(author, gitConfig("user.name")),
 				License:         license,
 			}
