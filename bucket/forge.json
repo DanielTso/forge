@@ -1,19 +1,19 @@
 {
-    "version": "0.15.0",
+    "version": "0.16.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DanielTso/forge/releases/download/v0.15.0/forge_0.15.0_windows_amd64.zip",
+            "url": "https://github.com/DanielTso/forge/releases/download/v0.16.0/forge_0.16.0_windows_amd64.zip",
             "bin": [
                 "forge.exe"
             ],
-            "hash": "d607e99f0be2a2ac4d2de6c3e54bd3bce79a9551b0be7d2bdc2d8746286edb2b"
+            "hash": "0fb57d498418a4ba007adef3f86fbd330656855caff8642b7605bbc5c9749e55"
         },
         "arm64": {
-            "url": "https://github.com/DanielTso/forge/releases/download/v0.15.0/forge_0.15.0_windows_arm64.zip",
+            "url": "https://github.com/DanielTso/forge/releases/download/v0.16.0/forge_0.16.0_windows_arm64.zip",
             "bin": [
                 "forge.exe"
             ],
-            "hash": "5ad39c16ff5f2a4d1ade0e9eb2d166f7774f1c8e4a382af604db88ece683df3f"
+            "hash": "6bfe2bf5c884f2025d260be086cd126025d1dc86447795cd34cdc55ecbd3c709"
         }
     },
     "homepage": "https://github.com/DanielTso/forge",
