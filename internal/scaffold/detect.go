@@ -1568,11 +1568,70 @@ func odinHasMain(dir, rel string) bool {
 		if path.Base(f) == ".odin" || !projectIsFile(dir, f) {
 			continue
 		}
-		if b, err := readProjectFile(dir, f); err == nil && odinMainRe.Match(b) {
+		if b, err := readProjectFile(dir, f); err == nil && odinMainRe.Match(odinCode(b)) {
 			return true
 		}
 	}
 	return false
+}
+
+// odinCode returns Odin source with comments (// and nestable /* */) and the contents of string and rune
+// literals ("...", `raw`, 'r') replaced by spaces. Newlines are kept, so line-based patterns see only code.
+func odinCode(b []byte) []byte {
+	out := make([]byte, len(b))
+	blank := func(c byte) byte {
+		if c == '\n' {
+			return c
+		}
+		return ' '
+	}
+	for i := 0; i < len(b); {
+		switch c := b[i]; {
+		case c == '/' && i+1 < len(b) && b[i+1] == '/':
+			for ; i < len(b) && b[i] != '\n'; i++ {
+				out[i] = ' '
+			}
+		case c == '/' && i+1 < len(b) && b[i+1] == '*':
+			depth := 0
+			for i < len(b) {
+				switch {
+				case b[i] == '/' && i+1 < len(b) && b[i+1] == '*':
+					depth++
+					out[i], out[i+1] = ' ', ' '
+					i += 2
+				case b[i] == '*' && i+1 < len(b) && b[i+1] == '/':
+					depth--
+					out[i], out[i+1] = ' ', ' '
+					i += 2
+				default:
+					out[i] = blank(b[i])
+					i++
+				}
+				if depth == 0 {
+					break
+				}
+			}
+		case c == '"' || c == '\'' || c == '`':
+			out[i] = c
+			i++
+			for i < len(b) && b[i] != c {
+				if c != '`' && b[i] == '\\' && i+1 < len(b) {
+					out[i] = ' '
+					i++
+				}
+				out[i] = blank(b[i])
+				i++
+			}
+			if i < len(b) {
+				out[i] = c
+				i++
+			}
+		default:
+			out[i] = c
+			i++
+		}
+	}
+	return out
 }
 
 // nimbleFile returns the first top-level *.nimble file (in name order), or "".
