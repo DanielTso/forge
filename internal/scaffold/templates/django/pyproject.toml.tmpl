@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "<% .Name %>"
+version = "0.1.0"
+description = <% quote .Description %>
+readme = "README.md"
+requires-python = ">=3.12"
+<% if ne .License "none" -%>
+license = "<% .License %>"
+<% end -%>
+authors = [{ name = <% quote .Author %> }]
+dependencies = ["django~=6.1", "whitenoise>=6.12", "gunicorn>=23"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-django>=4.11", "ruff>=0.6", "mypy>=1.10", "django-stubs>=6.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["<% .Snake %>"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "<% .Snake %>.settings"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
+
+[tool.mypy]
+strict = true
+files = ["<% .Snake %>", "tests", "manage.py"]
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "<% .Snake %>.settings"

@@ -48,7 +48,10 @@ type Options struct {
 	RubyVersion string
 	// JavaVersion is the JDK a Kotlin project builds with, e.g. "25" (from jvmToolchain(N)).
 	JavaVersion string
-	Year        int
+	// DjangoPackage is the Python package of a Django project holding settings.py and wsgi.py, e.g.
+	// "config" (from manage.py's DJANGO_SETTINGS_MODULE in an existing project; default Snake).
+	DjangoPackage string
+	Year          int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -125,6 +128,9 @@ func (o Options) IsNextjs() bool { return o.Type == "nextjs" }
 
 // IsFastAPI reports whether the project type is the FastAPI web API.
 func (o Options) IsFastAPI() bool { return o.Type == "fastapi" }
+
+// IsDjango reports whether the project type is the Django web app.
+func (o Options) IsDjango() bool { return o.Type == "django" }
 
 // IsNode reports whether the project type is a Node.js project.
 func (o Options) IsNode() bool { return o.Lang() == "node" }
@@ -356,6 +362,13 @@ func (o Options) CheckNewProject() error {
 		slices.Contains(fastapiReservedImports, o.Snake)) {
 		return fmt.Errorf("invalid project name %q for a FastAPI project: it is the name of a package the app installs (fastapi[standard] or its dev tools)", o.Name)
 	}
+	if o.IsDjango() && (slices.Contains(djangoReservedDists, pep503(o.Name)) || slices.Contains(djangoReservedDists, pep503(o.Snake)) ||
+		slices.Contains(djangoReservedImports, o.Snake)) {
+		return fmt.Errorf("invalid project name %q for a Django project: it is the name of a package the app installs (Django, its server or its dev tools)", o.Name)
+	}
+	if o.IsDjango() && slices.Contains(djangoReservedLabels, o.Snake) {
+		return fmt.Errorf("invalid project name %q for a Django project: package %q clashes with a built-in Django app or a file of the project", o.Name, o.Snake)
+	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
 	}
@@ -406,6 +419,19 @@ var fastapiReservedDists = strings.Fields(`agent-detector annotated-doc annotate
 // distribution names (PyYAML installs yaml, python-dotenv dotenv, ...). An editable install would let them
 // hide the app's own package.
 var fastapiReservedImports = strings.Fields(`dns dotenv google markdown_it multipart mypyc opentelemetry py yaml`)
+
+// djangoReservedDists are the distributions a new Django project installs (Django, WhiteNoise, gunicorn
+// and the dev tools, with their dependencies); a project of the same name would be refused or shadowed.
+var djangoReservedDists = strings.Fields(`asgiref ast-serialize django django-stubs django-stubs-ext gunicorn
+	iniconfig librt mypy mypy-extensions packaging pathspec pip pluggy pygments pytest pytest-django ruff sqlparse
+	types-pyyaml typing-extensions whitenoise`)
+
+// djangoReservedImports are top-level modules those distributions install under other names.
+var djangoReservedImports = strings.Fields(`mypy_django_plugin mypyc py`)
+
+// djangoReservedLabels are package names that clash inside a Django project: the labels of the
+// contrib apps in INSTALLED_APPS (labels must be unique), manage.py, the tests folder and STATIC_ROOT.
+var djangoReservedLabels = strings.Fields(`admin auth contenttypes manage messages sessions staticfiles tests`)
 
 // pep503 normalizes a Python distribution name: lowercase, with runs of "-", "_" and "." as one "-".
 func pep503(name string) string {
@@ -570,6 +596,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.DotnetVersion == "" {
 		o.DotnetVersion = DefaultDotnetVersion
+	}
+	if o.DjangoPackage == "" {
+		o.DjangoPackage = o.Snake
 	}
 	if o.RubyVersion == "" {
 		o.RubyVersion = DefaultRubyVersion

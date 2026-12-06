@@ -142,6 +142,9 @@ func TestWebTypesDetect(t *testing.T) {
 		{"fastapi poetry", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n\n[tool.poetry.dependencies]\nfastapi = \"^0.1\"\n"}, "fastapi"},
 		{"fastapi-users is not fastapi", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"fastapi-users\"]\n"}, "python"},
 		{"plain python", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\n"}, "python"},
+		{"django startproject without pyproject", map[string]string{"manage.py": djangoManage("shop.settings"), "requirements.txt": "Django\n"}, "django"},
+		{"django with pyproject", map[string]string{"manage.py": djangoManage("shop.settings"), "pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"fastapi\", \"django\"]\n"}, "django"},
+		{"manage.py without django is not django", map[string]string{"manage.py": "print('hi')\n", "pyproject.toml": "[project]\nname = \"shop\"\n"}, "python"},
 		{"fastapi keyword is not a dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\nkeywords = [\"fastapi\", \"plugin\"]\ndependencies = [\"requests\"]\n"}, "python"},
 		{"isort setting is not a dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\"click\"]\n\n[tool.ruff.lint.isort]\nknown-third-party = [\"fastapi\"]\n"}, "python"},
 		{"commented-out dependency", map[string]string{"pyproject.toml": "[project]\nname = \"shop\"\ndependencies = [\n  # \"fastapi\",\n  \"click\",\n]\n"}, "python"},
@@ -181,12 +184,101 @@ func TestWebTypesDetect(t *testing.T) {
 	}
 }
 
+// djangoManage returns a manage.py like django-admin startproject writes for settings module mod.
+func djangoManage(mod string) string {
+	return "import os\nimport sys\n\n\ndef main():\n    os.environ.setdefault('DJANGO_SETTINGS_MODULE', '" + mod +
+		"')\n    from django.core.management import execute_from_command_line\n    execute_from_command_line(sys.argv)\n"
+}
+
+func TestDjangoTemplate(t *testing.T) {
+	files, err := Render(newOpts(t, "django"))
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	m := paths(files)
+	for _, p := range []string{
+		"pyproject.toml", "Makefile", ".github/workflows/ci.yml", "docs/architecture.md", "Dockerfile", ".dockerignore",
+		"manage.py", "my_proj/__init__.py", "my_proj/settings.py", "my_proj/urls.py", "my_proj/views.py",
+		"my_proj/greeting.py", "my_proj/middleware.py", "my_proj/wsgi.py", "my_proj/asgi.py", "my_proj/templates/my_proj/index.html",
+		"my_proj/static/my_proj/style.css", "tests/conftest.py", "tests/test_app.py",
+	} {
+		if _, ok := m[p]; !ok {
+			t.Errorf("missing %s", p)
+		}
+	}
+	if _, ok := m["src/my_proj/cli.py"]; ok {
+		t.Error("django should not contain the python CLI")
+	}
+	checks := map[string][]string{
+		"pyproject.toml":           {`requires-python = ">=3.12"`, `"django~=6.1"`, `DJANGO_SETTINGS_MODULE = "my_proj.settings"`, `plugins = ["mypy_django_plugin.main"]`, `packages = ["my_proj"]`},
+		"manage.py":                {`"DJANGO_SETTINGS_MODULE", "my_proj.settings"`},
+		"my_proj/settings.py":      {`ROOT_URLCONF = "my_proj.urls"`, `"my_proj.middleware.healthz",`, `"whitenoise.middleware.WhiteNoiseMiddleware"`, `os.environ.get("DJANGO_SECRET_KEY")`, `"my_proj",`},
+		"my_proj/wsgi.py":          {"settings.SECRET_KEY == settings.DEV_SECRET_KEY"},
+		"my_proj/asgi.py":          {"settings.SECRET_KEY == settings.DEV_SECRET_KEY"},
+		"Dockerfile":               {"FROM python:3.13-slim", "USER nobody", "EXPOSE 8000", "collectstatic --noinput", "migrate --noinput", "exec gunicorn my_proj.wsgi"},
+		"README.md":                {"http://localhost:8000/admin/"},
+		".gitignore":               {".venv/", "db.sqlite3", "/staticfiles/"},
+		".github/workflows/ci.yml": {"makemigrations --check --dry-run"},
+	}
+	for p, wants := range checks {
+		for _, want := range wants {
+			if f, ok := m[p]; !ok || !strings.Contains(string(f.Content), want) {
+				t.Errorf("%s lacks %q", p, want)
+			}
+		}
+	}
+	for p, f := range m {
+		if strings.Contains(string(f.Content), "<%") || strings.Contains(string(f.Content), "%>") {
+			t.Errorf("%s contains an unrendered template delimiter", p)
+		}
+	}
+}
+
+// TestDjangoDetectPackage: forge reads where an existing project keeps its settings, so a new Dockerfile
+// starts the right wsgi module.
+func TestDjangoDetectPackage(t *testing.T) {
+	for mod, want := range map[string]string{
+		"shop.settings":              "shop",
+		"config.settings":            "config",
+		"config.settings.production": "config",
+		"site.conf.settings":         "site.conf",
+		"mysite.prod":                "mysite",
+		"settings":                   "",
+	} {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{"manage.py": djangoManage(mod)})
+		d, err := Detect(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Type != "django" || d.DjangoPackage != want {
+			t.Errorf("%s: got type %q package %q, want django %q", mod, d.Type, d.DjangoPackage, want)
+		}
+	}
+
+	// forge add dockerfile on a project laid out as config/ serves config.wsgi.
+	o := Options{Name: "shop", Type: "django", DjangoPackage: "config", License: "MIT"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := RenderExtra(o, "dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if df := string(paths(files)["Dockerfile"].Content); !strings.Contains(df, "exec gunicorn config.wsgi") {
+		t.Errorf("Dockerfile does not serve config.wsgi:\n%s", df)
+	}
+}
+
 func TestWebTypesReservedNames(t *testing.T) {
 	for _, c := range []struct{ typ, name string }{
 		{"fastapi", "fastapi"}, {"fastapi", "pydantic"}, {"fastapi", "rich"}, {"fastapi", "python-multipart"},
 		{"fastapi", "Typing_Extensions"}, {"fastapi", "class"}, {"fastapi", "json"}, {"fastapi", "test"},
 		{"python", "json"}, {"python", "import"}, {"python", "shop-"}, {"fastapi", "shop."}, {"fastapi", "yaml"},
 		{"fastapi", "dotenv"}, {"nextjs", "next"}, {"nextjs", "react-dom"},
+		{"django", "django"}, {"django", "Django"}, {"django", "whitenoise"}, {"django", "gunicorn"}, {"django", "pytest-django"},
+		{"django", "django_stubs"}, {"django", "mypy_django_plugin"}, {"django", "admin"}, {"django", "auth"},
+		{"django", "staticfiles"}, {"django", "tests"}, {"django", "manage"}, {"django", "json"}, {"django", "site"}, {"django", "shop-"},
 	} {
 		o := Options{Name: c.name, Type: c.typ, License: "MIT"}
 		if err := o.Normalize(); err != nil {
@@ -196,9 +288,11 @@ func TestWebTypesReservedNames(t *testing.T) {
 			t.Errorf("%s project named %q was accepted", c.typ, c.name)
 		}
 	}
-	o := Options{Name: "shop", Type: "fastapi", License: "MIT"}
-	if err := o.Normalize(); err != nil || o.CheckNewProject() != nil {
-		t.Error("fastapi project named shop was refused")
+	for _, typ := range []string{"fastapi", "django"} {
+		o := Options{Name: "shop", Type: typ, License: "MIT"}
+		if err := o.Normalize(); err != nil || o.CheckNewProject() != nil {
+			t.Errorf("%s project named shop was refused", typ)
+		}
 	}
 }
 

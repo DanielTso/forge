@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000 DJANGO_DB_PATH=/data/db.sqlite3
+WORKDIR /app
+COPY . .
+# Install from requirements.txt (plus gunicorn) if the project has one, else from pyproject.toml.
+RUN if [ -f requirements.txt ]; then pip install --no-cache-dir --root-user-action=ignore -r requirements.txt gunicorn; \
+    else pip install --no-cache-dir --root-user-action=ignore .; fi
+# Gather static files for WhiteNoise; /data holds the SQLite database (mount a volume there to keep it).
+RUN python manage.py collectstatic --noinput || { echo 'collectstatic failed: settings.py needs STATIC_ROOT (and WhiteNoise to serve static files): see https://whitenoise.readthedocs.io' >&2; exit 1; }
+RUN mkdir -p /data && chown nobody /data
+USER nobody
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/healthz', timeout=2)"
+# Apply migrations, then serve with gunicorn; exec so gunicorn gets Docker's stop signal.
+# Production needs DJANGO_SECRET_KEY (and DJANGO_ALLOWED_HOSTS for your domain): see docs/architecture.md.
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn <% .DjangoPackage %>.wsgi --bind \"0.0.0.0:$PORT\""]

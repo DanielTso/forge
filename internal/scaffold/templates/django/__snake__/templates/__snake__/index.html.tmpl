@@ -1,0 +1,21 @@
+{% load static %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><% .Name %></title>
+    <link rel="stylesheet" href="{% static '<% .Snake %>/style.css' %}">
+  </head>
+  <body>
+    <main>
+      <h1><% .Name %></h1>
+      <p>A Django app. Edit <code><% .Snake %>/templates/<% .Snake %>/index.html</code> and reload.</p>
+      <form method="get" action="{% url 'home' %}">
+        <label for="name">Your name</label>
+        <input id="name" name="name" value="{{ name }}" maxlength="100" placeholder="Ada">
+        <button type="submit">Greet me</button>
+      </form>
+      {% if message %}<p role="status">{{ message }}</p>{% endif %}
+    </main>
+  </body>
+</html>

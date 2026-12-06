@@ -1,0 +1,15 @@
+"""URL routes: each path maps to a view in views.py; the admin lives under /admin/.
+
+/healthz is answered by middleware.healthz, before routing.
+"""
+
+from django.contrib import admin
+from django.urls import path
+
+from <% .Snake %> import views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("api/greeting", views.greeting, name="greeting"),
+    path("admin/", admin.site.urls),
+]

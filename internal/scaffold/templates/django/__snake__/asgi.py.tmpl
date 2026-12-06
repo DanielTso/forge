@@ -1,0 +1,17 @@
+"""ASGI entry point for async servers (uvicorn, daphne, ...): they serve ``application``."""
+
+import os
+
+from django.conf import settings
+from django.core.asgi import get_asgi_application
+from django.core.exceptions import ImproperlyConfigured
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "<% .Snake %>.settings")
+
+if not settings.DEBUG and settings.SECRET_KEY == settings.DEV_SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is not set: set it to a long random value to serve in production, "
+        "or set DJANGO_DEBUG=1 for local development."
+    )
+
+application = get_asgi_application()

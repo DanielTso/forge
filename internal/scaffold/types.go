@@ -171,6 +171,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make install", "make test", "make dev   # then open http://localhost:8000/docs"},
 	},
 	{
+		ID: "django", Lang: "python",
+		Description: "Django web app (templates, admin, JSON API, pytest-django, ruff, mypy, Dockerfile)",
+		Sets:        []string{"common", "extras/dockerfile/django", "django"},
+		NextSteps:   []string{"make install", "make check", "make dev   # then open http://localhost:8000"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},

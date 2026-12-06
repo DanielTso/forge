@@ -125,11 +125,11 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
 <div class="wrap">
 
 <header>
-  <span class="eyebrow">forge v0.13.0 · field guide</span>
+  <span class="eyebrow">forge v0.14.0 · field guide</span>
   <h1>Start every project with the right bones</h1>
   <p class="lede">forge is a command you type once at the start of a project. In about a second it builds the folder structure, tests, docs, license and automatic checks that professional teams use, so you (and your AI assistant) build on a solid base instead of a pile of loose files.</p>
   <div class="facts">
-    <span>25 project types</span>
+    <span>26 project types</span>
     <span>never overwrites your files</span>
     <span>preview before it writes</span>
   </div>
@@ -149,7 +149,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="term-bar"><span>terminal</span><button class="copy" data-copy="go install github.com/DanielTso/forge@latest" type="button">Copy</button></div>
 <pre><span class="p">$ </span><span class="c">go install github.com/DanielTso/forge@latest</span>
 <span class="p">$ </span><span class="c">forge --version</span>
-<span class="d">forge v0.13.0</span>
+<span class="d">forge v0.14.0</span>
 <span class="p">$ </span><span class="c">forge list</span>
 <span class="d">TYPE        DESCRIPTION
 go-cli      Go command-line application …</span></pre>
@@ -198,6 +198,7 @@ opentofu    OpenTofu/Terraform module: variables, outputs, tofu test, tofu fmt
 node-web    Node.js web app: HTML/CSS/JS frontend + zero-dependency node:http backend, Dockerfile
 nextjs      Next.js app (App Router, React, TypeScript, route handlers, Vitest, ESLint, Dockerfile)
 fastapi     FastAPI web API (src layout, pydantic models, pytest TestClient, ruff, mypy, Dockerfile)
+django      Django web app (templates, admin, JSON API, pytest-django, ruff, mypy, Dockerfile)
 generic     Language-agnostic project: README, LICENSE, docs/, contributing guides
 
 Licenses: Apache-2.0, BSD-3-Clause, MIT, none</pre></div>
@@ -323,7 +324,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
   <span class="eyebrow">Explore</span>
   <h2>What each project type looks like</h2>
   <p>Every type shares the same base (README, LICENSE, docs, CI, issue templates). The difference is where the code lives and which tools check it.</p>
-  <p class="note">There are 25 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code>, <code>opentofu</code>, <code>node-web</code>, <code>nextjs</code>, <code>fastapi</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
+  <p class="note">There are 26 types in all. Five are shown below; the others are <code>go-lib</code>, <code>typescript</code>, <code>deno</code>, <code>bun</code>, <code>java</code>, <code>gleam</code>, <code>zig</code>, <code>shell</code>, <code>elixir</code>, <code>csharp</code>, <code>cpp</code>, <code>ruby</code>, <code>php</code>, <code>kotlin</code>, <code>swift</code>, <code>opentofu</code>, <code>node-web</code>, <code>nextjs</code>, <code>fastapi</code>, <code>django</code> and <code>generic</code>. Run <code>forge list</code> to see them all, or read the <a href="https://github.com/DanielTso/forge/wiki/Project-Types">Project Types</a> wiki page.</p>
   <div class="tabs" role="tablist" aria-label="Project type">
     <button class="tab" role="tab" id="tab-go-cli" aria-selected="true" data-type="go-cli" type="button">go-cli</button>
     <button class="tab" role="tab" id="tab-go-service" aria-selected="false" data-type="go-service" type="button">go-service</button>
@@ -383,7 +384,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
       <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
       <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
       <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
-      <tr><td><code>forge list</code></td><td>Shows all 25 project types and licenses</td></tr>
+      <tr><td><code>forge list</code></td><td>Shows all 26 project types and licenses</td></tr>
       <tr><td><code>make help</code></td><td>Inside a project: lists its shortcuts (test, run, lint …)</td></tr>
       <tr><td><code>make check</code></td><td>Inside a project: format, lint and test in one go</td></tr>
     </tbody>
@@ -401,7 +402,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
 </section>
 
 <footer>
-  forge v0.13.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.13.0.
+  forge v0.14.0 · source and downloads at <a href="https://github.com/DanielTso/forge">github.com/DanielTso/forge</a> · terminal output verified against forge v0.14.0.
 </footer>
 </div>
 

@@ -22,6 +22,18 @@ make docker    # build the Docker image and run it on port 8000
 
 The app lives in `src/<% .Snake %>/main.py`; `fastapi run` and `fastapi dev` find it through `[tool.fastapi]` in
 `pyproject.toml`.
+<% else if .IsDjango -%>
+```sh
+make install    # create .venv and install the app with dev tools
+make dev        # set up the database, then serve on http://localhost:8000 with auto-reload
+make superuser  # create a login for the admin site at http://localhost:8000/admin/
+make test       # pytest (pytest-django's test client calls the app in-process)
+make check      # lint (ruff), type-check (mypy), test, and Django's own checks
+make docker     # build the Docker image and run it on port 8000
+```
+
+Pages are Django templates in `<% .Snake %>/templates/`, routes are in `<% .Snake %>/urls.py`, and settings that differ
+in production come from environment variables (see `docs/architecture.md`).
 <% else if .IsPython -%>
 ```sh
 make install   # create .venv and install the package with dev tools

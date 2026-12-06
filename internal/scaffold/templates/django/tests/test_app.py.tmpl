@@ -1,0 +1,50 @@
+import pytest
+from django.test import Client
+
+from <% .Snake %>.greeting import MAX_NAME_LENGTH, greet
+
+
+def test_greet() -> None:
+    assert greet("Ada") == "Hello, Ada!"
+    assert greet("  ") == "Hello, world!"
+    assert greet("x" * 500) == f"Hello, {'x' * MAX_NAME_LENGTH}!"
+
+
+def test_healthz(client: Client) -> None:
+    res = client.get("/healthz")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
+def test_healthz_answers_any_host_but_pages_do_not(client: Client) -> None:
+    # Probes call the app by IP address; everything else must match DJANGO_ALLOWED_HOSTS.
+    assert client.get("/healthz", HTTP_HOST="10.1.2.3").status_code == 200
+    assert client.get("/", HTTP_HOST="evil.example").status_code == 400
+
+
+def test_greeting(client: Client) -> None:
+    res = client.get("/api/greeting", {"name": "Ada"})
+    assert res.status_code == 200
+    assert res.json() == {"message": "Hello, Ada!"}
+
+
+def test_greeting_default(client: Client) -> None:
+    assert client.get("/api/greeting").json() == {"message": "Hello, world!"}
+
+
+def test_greeting_rejects_long_names(client: Client) -> None:
+    res = client.get("/api/greeting", {"name": "x" * (MAX_NAME_LENGTH + 1)})
+    assert res.status_code == 400
+
+
+def test_home_page_greets_and_escapes(client: Client) -> None:
+    res = client.get("/", {"name": "<Ada>"})
+    assert res.status_code == 200
+    html = res.content.decode()
+    assert "Hello, &lt;Ada&gt;!" in html
+    assert "<Ada>" not in html
+
+
+@pytest.mark.django_db
+def test_admin_login_page(client: Client) -> None:
+    assert client.get("/admin/login/").status_code == 200
