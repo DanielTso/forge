@@ -69,7 +69,16 @@ type Options struct {
 	// OCamlNoExe is set for an existing OCaml project whose dune files declare no public executable (a
 	// library): its CI and Makefile get no run step, and it gets no Dockerfile.
 	OCamlNoExe bool
-	Year       int
+	// NimBin is the command a Nim project's Makefile, CI and Dockerfile build and run (default Snake;
+	// forge add takes the first bin, or namedBin output, an existing nimble file declares).
+	NimBin string
+	// NimNoBin is set for an existing Nim project whose nimble file declares no command (a library):
+	// its CI and Makefile get no run step, and it gets no Dockerfile.
+	NimNoBin bool
+	// NimBinDir is the folder nimble builds commands into (the nimble file's binDir; default: the
+	// project folder).
+	NimBinDir string
+	Year      int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -209,6 +218,17 @@ func (o Options) IsHaskell() bool { return o.Lang() == "haskell" }
 
 // IsOCaml reports whether the project type is an OCaml project.
 func (o Options) IsOCaml() bool { return o.Lang() == "ocaml" }
+
+// IsNim reports whether the project type is a Nim project.
+func (o Options) IsNim() bool { return o.Lang() == "nim" }
+
+// NimBinPath is where nimble build puts the command, relative to the project folder.
+func (o Options) NimBinPath() string {
+	if o.NimBinDir == "" {
+		return o.NimBin
+	}
+	return o.NimBinDir + "/" + o.NimBin
+}
 
 // PHPVendor is the Composer vendor: the GitHub user for a github.com/<user>/... module, else "app".
 func (o Options) PHPVendor() string {
@@ -476,6 +496,9 @@ func (o Options) CheckNewProject() error {
 		slices.Contains(ocamlReservedPackages, o.Snake)) {
 		return fmt.Errorf("invalid project name %q for an OCaml project: library %q or package %q clashes with a standard library module or a package the project's tools use", o.Name, o.Snake, o.OCamlPackage())
 	}
+	if o.IsNim() && (slices.Contains(nimKeywords, o.Snake) || slices.Contains(nimReservedModules, o.Snake)) {
+		return fmt.Errorf("invalid project name %q for a Nim project: module %q is a Nim keyword or a standard library module", o.Name, o.Snake)
+	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
 	}
@@ -500,6 +523,28 @@ var ocamlReservedPackages = strings.Fields(`alcotest astring base bytes camlp-st
 	menhircst menhirglr menhirlib menhirsdk ocaml ocaml-version ocaml_intrinsics_kernel ocamlbuild ocamldoc
 	ocamlfind ocamlformat ocamlformat-lib ocp-indent opam re result runtime_events seq sexplib0 stdio stdlib
 	stdlib-shims str threads topkg unix uucp uuseg uutf`)
+
+// nimKeywords are Nim's keywords, which cannot name a module (`import let` does not parse).
+var nimKeywords = strings.Fields(`addr and as asm bind block break case cast concept const continue converter
+	defer discard distinct div do elif else end enum except export finally for from func if import in include
+	interface is isnot iterator let macro method mixin mod nil not notin object of or out proc ptr raise ref
+	return shl shr static template try tuple type using var when while xor yield`)
+
+// nimReservedModules are the standard library's modules (Nim 2.4) and system: a project module of the
+// same name is ambiguous, and `import <name>` can pick the standard library's.
+var nimReservedModules = strings.Fields(`algorithm appdirs assertions async asyncdispatch asyncfile asyncfutures
+	asynchttpserver asyncmacro asyncnet asyncstreams atomics base64 bitops browsers cgi cmdline colors complex
+	cookies coro cpuinfo cpuload critbits cstrutils ctypes decls deques dirs distros dynlib editdistance
+	effecttraits encodings endians enumerate enumutils envvars exitprocs files formatfloat genasts hashes
+	heapqueue htmlgen htmlparser httpclient httpcore importutils intsets isolation iterators json jsonutils
+	lenientops lexbase lists locks logging macrocache macros marshal math md5 memfiles mimetypes monotimes
+	nativesockets net nimprof nimscript nre objectdollar oids options os oserrors osproc outparams packedsets
+	parsecfg parsecsv parsejson parseopt parsesql parseutils parsexml pathnorm paths pegs prelude random
+	rationals rdstdin re rlocks ropes segfaults selectors sequtils setutils sets sha1 sharedlist sharedtables
+	stackframes staticos stats strbasics streams streamwrapper strformat strmisc strscans strtabs strutils sugar
+	symlinks syncio sysatomics sysrand system tables tasks tempfiles terminal threadpool times typedthreads
+	typeinfo typetraits unicode unittest uri varints volatile widestrs with wordwrap wrapnils xmlparser xmltree
+	nimble nim`)
 
 // pythonKeywords are Python's hard keywords (lowercase ones; project names are lowercased into Snake),
 // which cannot be package names: `from class import ...` is a syntax error.
@@ -773,6 +818,15 @@ func (o *Options) Normalize() error {
 	if o.IsOCaml() && !ocamlExeRe.MatchString(o.OCamlExe) {
 		return fmt.Errorf("invalid OCaml executable name %q: only letters, digits, '.', '_' and '-' are allowed", o.OCamlExe)
 	}
+	if o.NimBin == "" {
+		o.NimBin = o.Snake
+	}
+	if o.IsNim() && !ocamlExeRe.MatchString(o.NimBin) {
+		return fmt.Errorf("invalid Nim command name %q: only letters, digits, '.', '_' and '-' are allowed", o.NimBin)
+	}
+	if o.NimBinDir != "" && (o.NimBinDir == "." || !validPackageDir(o.NimBinDir)) {
+		return fmt.Errorf("invalid Nim binDir %q", o.NimBinDir)
+	}
 	if o.DjangoWSGI == "" {
 		o.DjangoWSGI = o.Snake + ".wsgi"
 	}
@@ -914,6 +968,8 @@ var templateFuncs = template.FuncMap{
 	"cabaltext": cabalText,
 	// opamstr is a double-quoted one-line opam string.
 	"opamstr": opamString,
+	// nimstr is a double-quoted one-line Nim string literal.
+	"nimstr": nimString,
 	// xml escapes text for an XML element.
 	"xml": func(s string) string {
 		var b strings.Builder
@@ -974,6 +1030,11 @@ func opamString(s string) string {
 	}
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
+
+// nimString returns s as a double-quoted Nim string literal on one line: runs of whitespace and control
+// characters become one space, invalid UTF-8 is replaced, and the quote and the backslash are escaped.
+// An empty value becomes "TODO".
+func nimString(s string) string { return opamString(s) }
 
 // luaString returns s as a double-quoted Lua string literal. Lua strings are bytes, so UTF-8 text is
 // kept as is; only the quote, the backslash and control bytes are escaped.

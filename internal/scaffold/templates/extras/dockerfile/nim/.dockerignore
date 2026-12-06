@@ -1,0 +1,8 @@
+.git
+nimcache
+nimbledeps
+nimble.paths
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example

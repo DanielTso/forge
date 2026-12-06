@@ -198,6 +198,17 @@ make run     # cabal run <% .HaskellExe %>
 ```
 
 `cabal install` puts the `<% .HaskellExe %>` command in `~/.local/bin` (or `~/.cabal/bin`).
+<% else if .IsNim -%>
+Needs Nim 2.2 or newer with nimble (from [nim-lang.org](https://nim-lang.org/install.html) or
+[choosenim](https://github.com/nim-lang/choosenim)); `nimpretty` comes with Nim.
+
+```sh
+make test    # nimble test (std/unittest)
+make check   # nimble check, nim check --styleCheck:error, nimpretty check and tests
+make run     # nimble run <% .NimBin %>
+```
+
+`nimble install` puts the `<% .NimBin %>` command in `~/.nimble/bin`.
 <% else if .IsOCaml -%>
 Needs OCaml 4.14 or newer and [opam](https://opam.ocaml.org/doc/Install.html), with an opam switch active
 (`eval $(opam env)`). `make install` adds dune, alcotest and ocamlformat to it.

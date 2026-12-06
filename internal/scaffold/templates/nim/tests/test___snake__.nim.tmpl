@@ -1,0 +1,14 @@
+import std/[strutils, unittest]
+import <% .Snake %>
+
+suite "greet":
+  test "greets the name":
+    check greet("Ada") == "Hello, Ada!"
+  test "greets the world when the name is empty":
+    check greet("") == "Hello, world!"
+  test "treats a blank name as empty":
+    check greet("  ") == "Hello, world!"
+
+suite "version":
+  test "has major.minor.patch":
+    check version.split('.').len == 3

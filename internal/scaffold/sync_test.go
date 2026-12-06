@@ -68,6 +68,7 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"JohnnyMorganz/stylua-action", "version"},
 		{"haskell-actions/hlint-setup", "version"},
 		{"ocaml/setup-ocaml", "ocaml-compiler"},
+		{"jiro4989/setup-nim-action", "nim-version"},
 	}
 	// forge's CI installs ocamlformat with opam, at the version the ocaml template's .ocamlformat names
 	// (dune build @fmt refuses any other).

@@ -1,0 +1,13 @@
+# Package
+
+version       = "0.1.0"
+author        = <% nimstr .Author %>
+description   = <% nimstr .Description %>
+license       = "<% if eq .License "none" %>Proprietary<% else %><% .License %><% end %>"
+srcDir        = "src"
+installExt    = @["nim"]
+bin           = @["<% .Snake %>"]
+
+# Dependencies
+
+requires "nim >= 2.2.0"

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        nim: ["2.2.x", "2.4.x"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: ${{ matrix.nim }}
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nimble build -y
+      - run: nimble test -y
+<%- if not .NimNoBin %>
+      - run: nimble run -y --silent <% .NimBin %> CI
+<%- end %>
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: "2.4.x"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nimble check
+      # Compile-check every module; inconsistent identifier spelling is an error.
+      - run: find . -name '*.nim' -not -path '*/nimcache/*' -not -path './nimbledeps/*' -exec nim check --hints:off --styleCheck:error {} \;
+      - name: Check formatting (nimpretty)
+        run: |
+          status=0
+          tmp=$(mktemp)
+          while IFS= read -r -d '' f; do
+            nimpretty --out:"$tmp" "$f" && cmp -s "$f" "$tmp" || { echo "::error file=$f::not formatted (run make fmt)"; status=1; }
+          done < <(find . \( -name '*.nim' -o -name '*.nims' \) -not -path '*/nimcache/*' -not -path './nimbledeps/*' -print0)
+          exit $status

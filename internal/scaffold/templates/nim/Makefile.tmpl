@@ -1,0 +1,47 @@
+.DEFAULT_GOAL := help
+
+NIM ?= nim
+NIMBLE ?= nimble
+NIMPRETTY ?= nimpretty
+# Every Nim file outside build output and local dependencies; find passes each file as its own
+# argument, so paths with spaces work.
+FIND_NIM = find . \( -name '*.nim' -o -name '*.nims' \) -not -path '*/nimcache/*' -not -path './nimbledeps/*'
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install the dependencies
+	$(NIMBLE) install --depsOnly -y
+
+.PHONY: build
+build: ## Build the command
+	$(NIMBLE) build -y
+
+<% if not .NimNoBin -%>
+.PHONY: run
+run: ## Run the command
+	$(NIMBLE) run -y --silent <% .NimBin %>
+
+<% end -%>
+.PHONY: test
+test: ## Run the unittest tests
+	$(NIMBLE) test -y
+
+.PHONY: lint
+lint: ## Check the package, compile-check every module (style errors fail), and check formatting with nimpretty
+	$(NIMBLE) check
+	$(FIND_NIM) -name '*.nim' -exec $(NIM) check --hints:off --styleCheck:error {} \;
+	@$(FIND_NIM) -exec sh -c 'status=0; tmp=$$(mktemp); for f; do $(NIMPRETTY) --out:"$$tmp" "$$f" && cmp -s "$$f" "$$tmp" || { echo "$$f is not formatted: run make fmt"; status=1; }; done; rm -f "$$tmp"; exit $$status' sh {} +
+
+.PHONY: fmt
+fmt: ## Format the code with nimpretty
+	$(FIND_NIM) -exec $(NIMPRETTY) {} +
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: clean
+clean: ## Remove build output
+	rm -rf nimcache<% if not .NimNoBin %> <% .NimBinPath %><% end %>

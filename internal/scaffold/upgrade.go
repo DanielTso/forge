@@ -180,6 +180,8 @@ var toolKeys = map[string]map[string]toolPolicy{
 	"haskell-actions/run-ormolu":  {"version": toolAdvise},
 	// A new OCaml can need code changes: report, never rewrite.
 	"ocaml/setup-ocaml": {"ocaml-compiler": toolAdvise},
+	// A new Nim can deprecate or change APIs: report, never rewrite.
+	"jiro4989/setup-nim-action": {"nim-version": toolAdvise},
 }
 
 var (
@@ -240,7 +242,8 @@ var imagePolicies = map[string]imagePolicy{
 	// A new GHC can need code changes (and the tag names its Debian release).
 	"haskell": {policy: toolAdvise, suffix: "-slim-bookworm"},
 	// A new OCaml can need code changes; the tag's distro part (debian-13-ocaml-) is kept.
-	"ocaml/opam": {policy: toolAdvise, prefixed: regexp.MustCompile(`^(.+-ocaml-)(\d+(?:\.\d+)*)$`)},
+	"nimlang/nim": {policy: toolAdvise, suffix: ""},
+	"ocaml/opam":  {policy: toolAdvise, prefixed: regexp.MustCompile(`^(.+-ocaml-)(\d+(?:\.\d+)*)$`)},
 	// Not tracked: gcr.io/distroless/* carries its Debian version in the image name, not the tag;
 	// rust:1 and composer:2 are floating major tags.
 }

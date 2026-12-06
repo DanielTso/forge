@@ -6,6 +6,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-06
+
+### Added
+
+- `nim` project type (31 types): a Nim library and command in one module (`src/<snake>.nim`, the command under
+  `when isMainModule`), a nimble package (`<snake>.nimble`; Nim modules are identifiers, so the package, module
+  and command use the snake_case name), `std/unittest` tests (`tests/test_<snake>.nim`), and a Makefile
+  (`install`, `build`, `run`, `test`, `lint`, `fmt`, `check`). `make lint` runs `nimble check`, `nim check
+  --styleCheck:error` on every module (an identifier spelled two ways fails) and a nimpretty check. CI builds
+  and tests on Nim 2.2 and 2.4 with `jiro4989/setup-nim-action`. `forge add dockerfile` builds with
+  `nimlang/nim:2.4` and runs the binary on `debian:13-slim` as a non-root user.
+- On create, forge refuses Nim names that are keywords (`let`, `proc`, ...) or standard library modules
+  (`strutils`, `os`, `unittest`, ...). Free text in the nimble file is written as one escaped string. Without a
+  license (`--license none`) the nimble file says `Proprietary`, since nimble requires the field.
+- Detection: a top-level `*.nimble` file is a Nim project (also beside a lone `Gemfile`). The name comes from
+  the file name, the command from `namedBin` or the first `bin` entry, built into `binDir`, so `forge add ci`,
+  `makefile`, `gitignore` and `dockerfile` use the right command; a library gets no run step and no Dockerfile.
+- `forge upgrade` reports newer `jiro4989/setup-nim-action` `nim-version` values and `nimlang/nim` base images as
+  advisories.
+- `forge new --guide` offers `nim` for command-line tools and libraries, with a file tour.
+
 ## [0.18.0] - 2026-12-06
 
 ### Added
@@ -402,7 +423,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/DanielTso/forge/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/DanielTso/forge/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/DanielTso/forge/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/DanielTso/forge/compare/v0.15.0...v0.16.0

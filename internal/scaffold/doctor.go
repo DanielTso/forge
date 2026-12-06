@@ -45,6 +45,9 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		HaskellPackageDirs []string `json:"haskellPackageDirs,omitempty"`
 		OCamlExe           string   `json:"ocamlExe,omitempty"`
 		OCamlNoExe         bool     `json:"ocamlNoExe,omitempty"`
+		NimBin             string   `json:"nimBin,omitempty"`
+		NimNoBin           bool     `json:"nimNoBin,omitempty"`
+		NimBinDir          string   `json:"nimBinDir,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -141,6 +144,9 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		HaskellPackageDirs: det.HaskellPackageDirs,
 		OCamlExe:           det.OCamlExe,
 		OCamlNoExe:         det.OCamlNoExe,
+		NimBin:             det.NimBin,
+		NimNoBin:           det.NimNoBin,
+		NimBinDir:          det.NimBinDir,
 		License:            "MIT",
 	}
 	opts := base
@@ -179,8 +185,8 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		if slices.Contains(c.ExcludeTypes, projectType) {
 			continue
 		}
-		// A Haskell or OCaml library has nothing for a Dockerfile to run.
-		if c.Name == "dockerfile" && ((opts.IsHaskell() && opts.HaskellNoExe) || (opts.IsOCaml() && opts.OCamlNoExe)) {
+		// A Haskell, OCaml or Nim library has nothing for a Dockerfile to run.
+		if c.Name == "dockerfile" && ((opts.IsHaskell() && opts.HaskellNoExe) || (opts.IsOCaml() && opts.OCamlNoExe) || (opts.IsNim() && opts.NimNoBin)) {
 			continue
 		}
 
