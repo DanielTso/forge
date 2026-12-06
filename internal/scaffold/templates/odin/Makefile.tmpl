@@ -1,0 +1,48 @@
+.DEFAULT_GOAL := help
+
+ODIN ?= odin
+ODINFMT ?= odinfmt
+BIN := <% .OdinBinPath %>
+# Every Odin file of the project's packages; find passes each file as its own argument, so paths with
+# spaces work.
+FIND_ODIN = find<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin'
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: build
+build: ## Build the command into bin/
+	@mkdir -p bin
+	$(ODIN) build <% .OdinSrc %> -out:$(BIN)
+
+.PHONY: run
+run: build ## Run the command (make run ARGS=Ada)
+	./$(BIN) $(ARGS)
+
+.PHONY: test
+test: ## Run the tests
+<%- if .OdinNoTests %>
+	$(ODIN) test <% .OdinSrc %>
+<%- else %>
+	$(ODIN) test <% .OdinTests %>
+<%- end %>
+
+.PHONY: lint
+lint: ## Check the packages with the compiler's vet and style checks, and the formatting with odinfmt
+	$(ODIN) check <% .OdinSrc %> -vet -strict-style
+<%- if not .OdinNoTests %>
+	$(ODIN) check <% .OdinTests %> -vet -strict-style -no-entry-point
+<%- end %>
+	@$(FIND_ODIN) -exec sh -c 'status=0; for f; do $(ODINFMT) -path:"$$f" | cmp -s - "$$f" || { echo "$$f is not formatted: run make fmt"; status=1; }; done; exit $$status' sh {} +
+
+.PHONY: fmt
+fmt: ## Format the code with odinfmt
+	@$(FIND_ODIN) -exec sh -c 'status=0; for f; do $(ODINFMT) -w -path:"$$f" || status=1; done; exit $$status' sh {} +
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: clean
+clean: ## Remove the built command
+	rm -f $(BIN)

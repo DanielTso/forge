@@ -78,7 +78,15 @@ type Options struct {
 	// NimBinDir is the folder nimble builds commands into (the nimble file's binDir; default: the
 	// project folder).
 	NimBinDir string
-	Year      int
+	// OdinSrc is the folder holding an Odin project's main package (default "src"; "." when the
+	// package is the project root). forge add takes it from the existing layout.
+	OdinSrc string
+	// OdinTests is the folder of an Odin project's test package (default "tests"). OdinNoTests is set
+	// for an existing project whose tests live in the main package: its Makefile and CI run
+	// `odin test <OdinSrc>` and check no separate test package.
+	OdinTests   string
+	OdinNoTests bool
+	Year        int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -221,6 +229,22 @@ func (o Options) IsOCaml() bool { return o.Lang() == "ocaml" }
 
 // IsNim reports whether the project type is a Nim project.
 func (o Options) IsNim() bool { return o.Lang() == "nim" }
+
+// IsOdin reports whether the project type is an Odin project.
+func (o Options) IsOdin() bool { return o.Lang() == "odin" }
+
+// OdinBinPath is where the Makefile, CI and Dockerfile build an Odin project's command, relative to
+// the project folder.
+func (o Options) OdinBinPath() string { return "bin/" + o.Name }
+
+// OdinDirs are the folders the Odin Makefile and CI check and format: the main package and, when the
+// tests are a package of their own, that one.
+func (o Options) OdinDirs() []string {
+	if o.OdinNoTests {
+		return []string{o.OdinSrc}
+	}
+	return []string{o.OdinSrc, o.OdinTests}
+}
 
 // NimBinPath is where nimble build puts the command, relative to the project folder.
 func (o Options) NimBinPath() string {
@@ -504,6 +528,9 @@ func (o Options) CheckNewProject() error {
 	if o.IsNim() && slices.Contains(nimReservedFolders, o.Snake) {
 		return fmt.Errorf("invalid project name %q for a Nim project: the command %q would be built over the project's %s/ folder", o.Name, o.Snake, o.Snake)
 	}
+	if o.IsOdin() && (slices.Contains(odinKeywords, o.Snake) || slices.Contains(odinReservedPackages, o.Snake)) {
+		return fmt.Errorf("invalid project name %q for an Odin project: package %q is an Odin keyword or the name of a package the project loads (the compiler refuses two packages of one name)", o.Name, o.Snake)
+	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
 	}
@@ -554,6 +581,20 @@ var nimReservedModules = strings.Fields(`algorithm appdirs assertions async asyn
 // nimReservedFolders are folders a new Nim project has: nimble builds the command (named Snake) into
 // the project folder, where it cannot share a name with one of them.
 var nimReservedFolders = []string{"src", "tests", "docs"}
+
+// odinKeywords are Odin's keywords, which cannot name a package (true, false and nil can).
+var odinKeywords = strings.Fields(`asm auto_cast bit_field bit_set break case cast context continue defer
+	distinct do dynamic else enum fallthrough for foreign if import in map matrix not_in or_break
+	or_continue or_else or_return package proc return struct switch transmute typeid union using when
+	where`)
+
+// odinReservedPackages are the package names a new Odin project's package (Snake) cannot take: the
+// compiler refuses two packages of one name, and the project loads base:runtime, core:fmt, core:os and
+// core:testing with everything they import. These are the names that failed a build or `odin test` with
+// Odin dev-2026-12 on Linux, plus the system packages other platforms load.
+var odinReservedPackages = strings.Fields(`ansi bufio builtin bytes c datetime filepath fmt intrinsics io libc linux log math mem os posix rand
+	reflect runtime simd slashpath slice strconv strings sync terminal testing thread time unicode utf16
+	utf8 darwin freebsd kqueue unix windows wasm js wasi orca`)
 
 // pythonKeywords are Python's hard keywords (lowercase ones; project names are lowercased into Snake),
 // which cannot be package names: `from class import ...` is a syntax error.
@@ -835,6 +876,18 @@ func (o *Options) Normalize() error {
 	}
 	if o.NimBinDir != "" && (o.NimBinDir == "." || !validPackageDir(o.NimBinDir)) {
 		return fmt.Errorf("invalid Nim binDir %q", o.NimBinDir)
+	}
+	if o.OdinSrc == "" {
+		o.OdinSrc = "src"
+	}
+	if o.OdinTests == "" && !o.OdinNoTests {
+		o.OdinTests = "tests"
+	}
+	if !validPackageDir(o.OdinSrc) {
+		return fmt.Errorf("invalid Odin source folder %q", o.OdinSrc)
+	}
+	if o.OdinTests != "" && (o.OdinTests == "." || !validPackageDir(o.OdinTests)) {
+		return fmt.Errorf("invalid Odin tests folder %q", o.OdinTests)
 	}
 	if o.DjangoWSGI == "" {
 		o.DjangoWSGI = o.Snake + ".wsgi"

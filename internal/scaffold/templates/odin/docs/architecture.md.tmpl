@@ -1,0 +1,37 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/greeting.odin` | The `<% .Snake %>` package's library code (`greeting`) |
+| `src/main.odin` | The command `<% .Name %>`: a `main` proc in the same package, built to `bin/<% .Name %>` |
+| `tests/greeting_test.odin` | `core:testing` tests, a package of their own that imports `src` as `lib` |
+| `Makefile` | Common tasks (`make help`) |
+
+An Odin package is a folder: every `.odin` file in `src/` belongs to package `<% .Snake %>`, so a new file
+needs only the same `package` line. A command and its library can share a package because the compiler
+builds a folder, and `import lib "../src"` in the tests loads that folder as a library.
+
+## Toolchain
+
+Odin has no package manager and no manifest: `odin build src` compiles the folder and everything it
+imports (`core:`, `vendor:` or a folder next to it), and `odin test tests` builds and runs the `@(test)` procs
+of the tests package. `make lint` runs `odin check` with `-vet -strict-style` (an unused import or variable is
+an error) and compares each file with `odinfmt`'s output; `make fmt` rewrites them.
+
+CI installs the Odin release named in `.github/workflows/ci.yml` (`release: dev-2026-12`; Odin tags a release
+every month, not semantic versions) and the `odinfmt` that comes with [ols](https://github.com/DanielGavin/ols).
+Move to a newer Odin by changing the release in CI (and the `ODIN_VERSION` of a Dockerfile, if you add one), then
+fix what its compiler newly reports.
+
+## Memory
+
+Procs that return heap data take an `allocator := context.allocator` parameter and the caller frees the result:
+`greeting` returns a string the command `delete`s after printing it. Tests free what they allocate (or use
+`context.temp_allocator` and `free_all` it), so the test runner's leak report stays empty.
+
+## Releasing
+
+Tag the release in git (`v0.1.0`) and build the command with `odin build src -out:bin/<% .Name %> -o:speed` on
+each platform you ship for.

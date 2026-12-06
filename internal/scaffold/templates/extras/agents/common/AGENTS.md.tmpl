@@ -44,6 +44,8 @@ Guidance for AI coding assistants (Claude Code, Codex, OpenCode, Antigravity, Ge
 - **Package:** `<% .HaskellPackage %>` (library module `<% .Pascal %>`<% if not .HaskellNoExe %>, executable `<% .HaskellExe %>`<% end %>)
 <%- else if eq .Type "nim" %>
 - **Package:** `<% .Snake %>` (module `<% .Snake %>`<% if not .NimNoBin %>, command `<% .NimBin %>`<% end %>)
+<%- else if eq .Type "odin" %>
+- **Command:** `<% .Name %>` (an Odin package in `<% .OdinSrc %>/`, built to `<% .OdinBinPath %>`)
 <%- else if eq .Type "ocaml" %>
 - **Package:** `<% .OCamlPackage %>` (library `<% .Snake %>`, module `<% .OCamlModule %>`<% if not .OCamlNoExe %>, command `<% .OCamlExe %>`<% end %>)
 <%- else if eq .Type "lua" %>
@@ -340,6 +342,21 @@ make check    # lint and test
 `--styleCheck:error` rejects an identifier spelled two ways (Nim treats `fooBar` and `foo_bar` as the same name):
 keep one spelling. CI builds and tests with Nim 2.2 and 2.4. Exported procs end in `*`; the command's code
 stays under `when isMainModule`. A new dependency goes in the nimble file's `requires`.
+<%- else if eq .Type "odin" %>
+
+```sh
+make build    # odin build into <% .OdinBinPath %>
+make run      # build and run (make run ARGS=Ada)
+make test     # odin test (core:testing)
+make fmt      # odinfmt
+make lint     # odin check -vet -strict-style and an odinfmt check
+make check    # lint and test
+```
+
+`-vet -strict-style` makes an unused import, variable or procedure parameter an error: keep builds warning-free.
+Procs that return heap data take an `allocator := context.allocator` parameter and the caller frees the result;
+tests free what they allocate. All the `.odin` files in `<% .OdinSrc %>/` are one package (a package is a folder):
+a new file there takes the same `package` line. CI installs the Odin release pinned in `.github/workflows/ci.yml`.
 <%- else if eq .Type "ocaml" %>
 
 ```sh
@@ -552,6 +569,13 @@ without JavaScript where possible. The Content-Security-Policy forbids inline sc
 - `src/<% .Snake %>.nim` — library, with the command under `when isMainModule`
 - `tests/test_<% .Snake %>.nim` — unittest tests (`tests/config.nims` puts `src/` on the path)
 - `<% .Snake %>.nimble`, `config.nims` — package description and compiler settings
+- `docs/` — documentation and architecture decision records
+<%- else if eq .Type "odin" %>
+
+- `<% .OdinSrc %>/` — the main package: the library code and `main`, built to `<% .OdinBinPath %>`
+<%- if not .OdinNoTests %>
+- `<% .OdinTests %>/` — `core:testing` tests, a package that imports `<% .OdinSrc %>` as `lib`
+<%- end %>
 - `docs/` — documentation and architecture decision records
 <%- else if eq .Type "ocaml" %>
 

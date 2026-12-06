@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Odin releases are tagged dev-YYYY-MM, not with semantic versions. The action installs it
+      # outside the checkout and uses the runner's clang as the linker.
+      - uses: laytan/setup-odin@v2
+        with:
+          release: dev-2026-12
+          token: ${{ github.token }}
+      - run: mkdir -p bin && odin build <% .OdinSrc %> -out:<% .OdinBinPath %>
+      - run: odin test <% if .OdinNoTests %><% .OdinSrc %><% else %><% .OdinTests %><% end %>
+      - run: ./<% .OdinBinPath %> CI
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: laytan/setup-odin@v2
+        with:
+          release: dev-2026-12
+          token: ${{ github.token }}
+      - name: Install odinfmt
+        env:
+          OLS_VERSION: dev-2026-11
+          # sha256 of that release's ols-x86_64-unknown-linux-gnu.zip: a changed archive stops the job.
+          OLS_SHA256: 7503771000baeba08590461ce81141654fb83a6161344e381dae7a8e9336d7d2
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/ols.zip" "https://github.com/DanielGavin/ols/releases/download/$OLS_VERSION/ols-x86_64-unknown-linux-gnu.zip"
+          echo "$OLS_SHA256  $RUNNER_TEMP/ols.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/odinfmt"
+          unzip -o "$RUNNER_TEMP/ols.zip" odinfmt-x86_64-unknown-linux-gnu -d "$RUNNER_TEMP/odinfmt"
+          mv "$RUNNER_TEMP/odinfmt/odinfmt-x86_64-unknown-linux-gnu" "$RUNNER_TEMP/odinfmt/odinfmt"
+          chmod +x "$RUNNER_TEMP/odinfmt/odinfmt"
+          echo "$RUNNER_TEMP/odinfmt" >> "$GITHUB_PATH"
+      # The compiler's vet and style checks (an unused import or variable is an error).
+      - run: odin check <% .OdinSrc %> -vet -strict-style
+<%- if not .OdinNoTests %>
+      - run: odin check <% .OdinTests %> -vet -strict-style -no-entry-point
+<%- end %>
+      # odinfmt has no check mode and exits 0 on a parse error, so compare its output with each file.
+      - name: Check formatting (odinfmt)
+        run: |
+          find<% range .OdinDirs %> <% . %><% end %><% if eq .OdinSrc "." %> -maxdepth 1<% end %> -name '*.odin' -exec sh -c 'status=0; for f; do odinfmt -path:"$f" | cmp -s - "$f" || { echo "::error file=$f::not formatted (run make fmt)"; status=1; }; done; exit $status' sh {} +

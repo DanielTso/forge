@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+FROM debian:13-slim AS build
+# Odin has no semantic versions: its releases are tagged dev-YYYY-MM. The sha256 sums are of that
+# release's tarballs (a changed archive stops the build); clang is the linker Odin calls.
+ARG ODIN_VERSION=dev-2026-12
+ARG TARGETARCH
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates clang curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN case "$TARGETARCH" in \
+      amd64) sum=ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01 ;; \
+      arm64) sum=5355be842234b095c9ba3389f41f269aa8f207046b0027de263fec18f106d935 ;; \
+      *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSLo /tmp/odin.tar.gz "https://github.com/odin-lang/Odin/releases/download/$ODIN_VERSION/odin-linux-$TARGETARCH-$ODIN_VERSION.tar.gz" \
+ && echo "$sum  /tmp/odin.tar.gz" | sha256sum -c - \
+ && mkdir /opt/odin \
+ && tar xzf /tmp/odin.tar.gz -C /opt/odin --strip-components=1 \
+ && rm /tmp/odin.tar.gz
+WORKDIR /src
+COPY . .
+RUN mkdir -p bin && /opt/odin/odin build <% .OdinSrc %> -out:<% .OdinBinPath %> -o:speed
+
+FROM debian:13-slim
+COPY --from=build /src/<% .OdinBinPath %> /usr/local/bin/<% .Name %>
+USER nobody
+ENTRYPOINT ["/usr/local/bin/<% .Name %>"]

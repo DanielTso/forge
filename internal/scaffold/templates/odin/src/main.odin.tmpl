@@ -1,0 +1,14 @@
+package <% .Snake %>
+
+import "core:fmt"
+import "core:os"
+
+main :: proc() {
+	name := ""
+	if len(os.args) > 1 {
+		name = os.args[1]
+	}
+	msg := greeting(name)
+	defer delete(msg)
+	fmt.println(msg)
+}

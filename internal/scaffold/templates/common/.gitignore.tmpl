@@ -167,6 +167,10 @@ htmldocs/
 /<% .NimBinPath %>
 <%- end %>
 <% end -%>
+<% if .IsOdin %>
+# Odin
+bin/
+<% end -%>
 <% if .IsOCaml %>
 # OCaml
 _build/
