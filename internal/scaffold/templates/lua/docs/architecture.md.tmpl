@@ -1,0 +1,23 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/<% .Snake %>.lua` | Library code (module `<% .Snake %>`) |
+| `bin/<% .Name %>.lua` | Command-line entry point (installed as `<% .Name %>`) |
+| `spec/` | busted specs (`busted`, configured by `.busted`) |
+| `<% .LuaRock %>-dev-1.rockspec` | LuaRocks package: modules, command, dependencies |
+| `.luacheckrc`, `.stylua.toml` | luacheck and StyLua configuration |
+| `Makefile` | Common tasks (`make help`) |
+
+## Lua versions
+
+The code sticks to what every Lua from 5.1 on provides (luacheck's `min` standard), and CI tests it
+on Lua 5.4, 5.5 and LuaJIT. To add a module, put it in `src/` (`src/<% .Snake %>/util.lua` is
+`require("<% .Snake %>.util")`) and list it under `build.modules` in the rockspec.
+
+## Releasing
+
+Tag the release in git (`v0.1.0`), then `luarocks new_version <% .LuaRock %>-dev-1.rockspec 0.1.0 --tag v0.1.0`
+writes `<% .LuaRock %>-0.1.0-1.rockspec`, which `luarocks upload` publishes to luarocks.org.

@@ -1,0 +1,48 @@
+.DEFAULT_GOAL := help
+
+LUA ?= lua
+LUAROCKS ?= luarocks
+BUSTED ?= busted
+LUACHECK ?= luacheck
+STYLUA ?= stylua
+ROCKSPEC := <% .LuaRock %>-dev-1.rockspec
+SOURCES := src spec bin
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Install dependencies and the dev tools (busted, luacheck) for your user
+	$(LUAROCKS) install --local --only-deps $(ROCKSPEC)
+	$(LUAROCKS) install --local busted
+	$(LUAROCKS) install --local luacheck
+
+.PHONY: run
+run: ## Run the command from the checkout
+	$(LUA) -e 'package.path = "src/?.lua;src/?/init.lua;" .. package.path' bin/<% .Name %>.lua
+
+.PHONY: test
+test: ## Run the busted specs
+	$(BUSTED)
+
+.PHONY: lint
+lint: ## Lint with luacheck, check formatting with StyLua, and check the rockspec
+	$(LUACHECK) $(SOURCES)
+	$(STYLUA) --check $(SOURCES)
+	$(LUAROCKS) lint $(ROCKSPEC)
+
+.PHONY: fmt
+fmt: ## Format the code with StyLua
+	$(STYLUA) $(SOURCES)
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: rock
+rock: ## Install the rock (module and command) for your user with LuaRocks
+	$(LUAROCKS) make --local $(ROCKSPEC)
+
+.PHONY: clean
+clean: ## Remove generated files
+	rm -rf lua_modules luacov.*.out *.rock

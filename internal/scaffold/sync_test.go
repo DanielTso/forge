@@ -64,6 +64,8 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 		{"shivammathur/setup-php", "php-version"},
 		{"gradle/actions/setup-gradle", "gradle-version"},
 		{"opentofu/setup-opentofu", "tofu_version"},
+		{"leafo/gh-actions-lua", "luaVersion"},
+		{"JohnnyMorganz/stylua-action", "version"},
 	}
 	for _, c := range checks {
 		want := toolPins[c.action][c.key]

@@ -121,8 +121,19 @@ jobs:
         with:
           tofu_version: "1.13.x"
           tofu_wrapper: false
+      # Lua 5.4: the lua template's default, and the newest Lua luacheck 1.2 runs on.
+      - uses: leafo/gh-actions-lua@v13
+        with:
+          luaVersion: "5.4"
+      - uses: leafo/gh-actions-luarocks@v6
+      - run: luarocks install busted && luarocks install luacheck
+      - uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: "2.6.0"
+          args: false
       - run: sudo apt-get update && sudo apt-get install -y shellcheck bats shfmt clang-format
-      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu)$' ./cmd
+      - run: go test -v -run 'TestGeneratedNonGoProjectsWork/^(shell|csharp|cpp|opentofu|lua)$' ./cmd
         env:
           FORGE_REQUIRE_TOOLCHAINS: "1"
 

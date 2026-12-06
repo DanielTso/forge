@@ -183,6 +183,9 @@ func (o Options) IsSwift() bool { return o.Lang() == "swift" }
 // IsOpenTofu reports whether the project type is an OpenTofu/Terraform module.
 func (o Options) IsOpenTofu() bool { return o.Lang() == "opentofu" }
 
+// IsLua reports whether the project type is a Lua project.
+func (o Options) IsLua() bool { return o.Lang() == "lua" }
+
 // PHPVendor is the Composer vendor: the GitHub user for a github.com/<user>/... module, else "app".
 func (o Options) PHPVendor() string {
 	parts := strings.Split(o.Module, "/")
@@ -265,6 +268,20 @@ func (o Options) HasMakefile() bool { return o.Lang() != "" }
 
 // NpmName is the project name as a valid (lowercase) npm package name.
 func (o Options) NpmName() string { return strings.ToLower(o.Name) }
+
+// LuaRock is the project's LuaRocks package name. LuaRocks lowercases package names and refuses a
+// rockspec whose file name differs from its contents, so the rock (and its rockspec file) is lowercase.
+func (o Options) LuaRock() string { return strings.ToLower(o.Name) }
+
+// RepoURL is "https://" + Module when Module looks like a repository path (a host with a dot, then a
+// path, e.g. github.com/me/tool), or "" when it is a bare name (forge's default Module for non-Go projects).
+func (o Options) RepoURL() string {
+	host, rest, ok := strings.Cut(o.Module, "/")
+	if !ok || !strings.Contains(host, ".") || strings.Trim(rest, "/") == "" {
+		return ""
+	}
+	return "https://" + strings.TrimRight(o.Module, "/")
+}
 
 // DockerName is a valid Docker image name for the project: lowercase letters and digits, with each run
 // of other characters ("." "_" "-", which Docker restricts) turned into one "-", e.g. "My..App" -> "my-app".
@@ -368,6 +385,9 @@ func (o Options) CheckNewProject() error {
 	}
 	if o.IsDjango() && slices.Contains(djangoReservedLabels, o.Snake) {
 		return fmt.Errorf("invalid project name %q for a Django project: package %q clashes with a built-in Django app or a folder of the project", o.Name, o.Snake)
+	}
+	if o.IsLua() && (slices.Contains(luaReservedModules, o.Snake) || slices.Contains(luaReservedRocks, o.LuaRock())) {
+		return fmt.Errorf("invalid project name %q for a Lua project: module %q or rock %q clashes with a Lua standard library module or a rock the project's tools use", o.Name, o.Snake, o.LuaRock())
 	}
 	if o.IsNextjs() && slices.Contains(nextjsReservedPackages, o.NpmName()) {
 		return fmt.Errorf("invalid project name %q for a Next.js project: npm refuses a package named like one of its dependencies (%s)", o.Name, o.NpmName())
@@ -477,6 +497,17 @@ var rubyReservedGems = []string{"bundler", "minitest", "rake", "rubocop"}
 // kotlinKeywords are Kotlin's hard keywords, which cannot be package name segments.
 var kotlinKeywords = strings.Fields(`as break class continue do else false for fun if in interface is
 	null object package return super this throw true try typealias typeof val var when while`)
+
+// luaReservedModules are module names a Lua project must not take: the standard library (plus LuaJIT's
+// bit, ffi and jit) is already in package.loaded, so require would return it instead of the project's
+// module, and busted (with luacheck) loads the others before running the specs.
+var luaReservedModules = strings.Fields(`bit bit32 coroutine debug ffi io jit math os package string table utf8
+	argparse busted cliargs dkjson lfs luacheck luarocks luassert mediator pl say system term`)
+
+// luaReservedRocks are the rocks the project's tools install (busted, luacheck and their dependencies);
+// LuaRocks cannot install a test dependency with the project's own name.
+var luaReservedRocks = strings.Fields(`argparse busted dkjson lua lua-term lua_cliargs luacheck luafilesystem
+	luarocks luassert luasystem mediator_lua penlight say`)
 
 // swiftReservedModules are modules the Swift toolchain provides; a target with the same name
 // would shadow them.
@@ -696,7 +727,7 @@ func renderSet(set string, opts Options) ([]File, error) {
 			return err
 		}
 
-		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath()).Replace(rel)
+		dest := strings.NewReplacer("__name__", opts.Name, "__pkg__", opts.Pkg, "__snake__", opts.Snake, "__pascal__", opts.Pascal, "__javapath__", opts.JavaPath(), "__rock__", opts.LuaRock()).Replace(rel)
 		content := raw
 		if strings.HasSuffix(dest, ".tmpl") {
 			dest = strings.TrimSuffix(dest, ".tmpl")
@@ -732,6 +763,9 @@ var templateFuncs = template.FuncMap{
 		}
 		return q
 	},
+	// luastr is a double-quoted Lua string literal valid from Lua 5.1 on: control bytes use the decimal
+	// \ddd escape (always three digits, so a following digit cannot extend it).
+	"luastr": luaString,
 	// xml escapes text for an XML element.
 	"xml": func(s string) string {
 		var b strings.Builder
@@ -759,6 +793,32 @@ func quoteString(s string) string {
 			fmt.Fprintf(&b, `\u%04x`, r)
 		default:
 			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+// luaString returns s as a double-quoted Lua string literal. Lua strings are bytes, so UTF-8 text is
+// kept as is; only the quote, the backslash and control bytes are escaped.
+func luaString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '"' || c == '\\':
+			b.WriteByte('\\')
+			b.WriteByte(c)
+		case c == '\n':
+			b.WriteString(`\n`)
+		case c == '\t':
+			b.WriteString(`\t`)
+		case c == '\r':
+			b.WriteString(`\r`)
+		case c < 0x20 || c == 0x7f:
+			fmt.Fprintf(&b, `\%03d`, c)
+		default:
+			b.WriteByte(c)
 		}
 	}
 	b.WriteByte('"')

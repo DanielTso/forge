@@ -25,7 +25,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 |---|---|
 | Install forge | [Installation](Installation) |
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
-| Choose between 27 project types (Go, Go web apps with htmx, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, OpenTofu…) | [Project Types](Project-Types) |
+| Choose between 28 project types (Go, Go web apps with htmx, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, Lua, OpenTofu…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
 | Build with Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Copilot or Cursor (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
@@ -42,7 +42,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 - **Dependabot**, which opens weekly pull requests to keep dependencies and CI up to date.
 - **Docs and housekeeping**: README, LICENSE (MIT, Apache-2.0 or BSD-3-Clause), CHANGELOG, CONTRIBUTING, `.gitignore`, `.editorconfig`, issue and PR templates.
 
-All of this is tested: forge's test suite generates all 27 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
+All of this is tested: forge's test suite generates all 28 project types and runs each language's real tools on it (golangci-lint, ruff, mypy, pytest, `node --test`, cargo fmt, clippy, shellcheck, bats, mix test, dotnet test, ctest, `bundle exec rake test`, RuboCop, PHPUnit, PHPStan, `gradle check` (ktlint), `swift test`, `swift format`, busted, luacheck, StyLua, `tofu test`, and more). A separate Docker test builds and runs every generated Dockerfile.
 """
 
 P["Installation"] = """# Installation
@@ -205,6 +205,7 @@ forge itself needs nothing else. To *run* the projects it creates you need that 
 | `kotlin` | a JDK 25 and [Gradle](https://gradle.org) 9.9 (forge does not generate a Gradle wrapper; install Gradle or run `gradle wrapper`) |
 | `swift` | [Swift](https://www.swift.org) 6.4 (includes SwiftPM, swift-testing and `swift-format`) |
 | `opentofu` | [OpenTofu](https://opentofu.org) 1.6+ (CI uses 1.13), or Terraform |
+| `lua` | [Lua](https://www.lua.org) 5.1+ or LuaJIT, [LuaRocks](https://luarocks.org) (`make install` adds busted and luacheck) and [StyLua](https://github.com/JohnnyMorganz/StyLua) |
 | Any `Dockerfile` | Docker |
 
 Next: [Quick Start](Quick-Start)
@@ -260,6 +261,9 @@ Next steps:
   cd todo-app
   make test
   make run
+
+Using an AI coding agent (Claude Code, Codex, Gemini CLI, ...)? Run `forge add agents` in the
+project for an AGENTS.md (and a CLAUDE.md that imports it) describing its commands and layout.
 ```
 
 Prefer one line? This does the same with defaults:
@@ -331,9 +335,10 @@ notes = {
  "kotlin": ("A Kotlin/JVM app with Gradle Kotlin DSL, JUnit and ktlint.", "`src/main/kotlin/<package>/App.kt` holds the code and `src/test/kotlin/<package>/AppTest.kt` the JUnit 6 tests. `build.gradle.kts` uses Kotlin 2.4 on JDK 25 with the `application` plugin and ktlint, and `make check` runs `gradle check`. forge does not generate a Gradle wrapper (Gradle 9.9 must be installed, or run `gradle wrapper`). The package comes from the module path like `java`: `-m github.com/<user>/<repo>` gives `io.github.<user>.<name>`, otherwise `com.example.<name>`. Package segments that are Kotlin keywords (`fun`, `object`, …) are refused when creating a project.", "make build · make run · make test · make fmt · make lint · make check"),
  "swift": ("A Swift package with an executable, a library, swift-testing and swift-format.", "`Sources/<Pascal>/` is the library, `Sources/<Pascal>CLI/main.swift` the executable, and `Tests/<Pascal>Tests/` runs swift-testing. `.swift-format` configures the formatter, and `make lint` fails on any warning. Targets Swift 6.4; CI runs inside the `swift:6.4` container. Module names that clash with the toolchain (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`) are refused when creating a project.", "make build · make run · make test · make fmt · make lint · make check"),
  "opentofu": ("An OpenTofu/Terraform module with tofu test.", "`variables.tf` declares the inputs (with validation), `main.tf` holds the logic, `outputs.tf` the outputs and `versions.tf` the required OpenTofu version. `tests/greeting.tftest.hcl` runs plan-only `tofu test` checks, so no providers or cloud account are needed. `make check` runs `tofu fmt -check`, `tofu validate` and the tests. With Terraform instead of OpenTofu, run `make check TOFU=terraform`. Careful: `tofu test` applies (creates real resources for) any run without `command = plan`, so keep test runs plan-only unless you mean it. There is no Dockerfile for this type.", "make init · make fmt · make lint · make test · make check"),
+ "lua": ("A Lua module and command, packaged with LuaRocks.", "`src/<snake>.lua` is the module, `bin/<name>.lua` the command, and `spec/` holds the busted specs (`.busted` puts `src/` on the module path). `<name>-dev-1.rockspec` (lowercase, as LuaRocks requires) lists the module, the command and the dependencies, so `luarocks make` installs both. luacheck uses the `min` standard, so the code keeps running on Lua 5.1 through 5.5 and LuaJIT; CI tests 5.4, 5.5 and LuaJIT, and lints on 5.4 (luacheck 1.2 does not run on 5.5 yet). StyLua formats the code. `forge add dockerfile` builds the rock on Alpine into a ~10 MB image.", "`make install`, `make test`, `make run`, `make check`, `make rock`"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.15.0 supports 27 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.16.0 supports 28 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -354,7 +359,7 @@ pt.append("""
 """)
 for t,(best,detail,cmds) in notes.items():
     pt.append(f"## {t}\n\n{best} {detail}\n\n```sh\nforge new my-{t} -t {t}\n```\n\n```text\n{tree(t)}\n```\n\n**Common commands:** {cmds}\n\n")
-pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin` or `swift` projects: `forge add dockerfile` (`go-service`, `go-web`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
+pt.append("To add a Dockerfile to `go-cli`, `python`, `node`, `typescript`, `deno`, `bun`, `java`, `rust`, `shell`, `csharp`, `cpp`, `ruby`, `php`, `kotlin`, `swift` or `lua` projects: `forge add dockerfile` (`go-service`, `go-web`, `node-web`, `nextjs`, `fastapi` and `django` already include one). See [Adding Components](Adding-Components).\n")
 P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
@@ -395,6 +400,7 @@ forge looks at the folder to work out the language:
 | `build.gradle.kts` or `build.gradle` that applies the Kotlin plugin | `kotlin` (name read from `settings.gradle.kts`; `pom.xml` still wins and means `java`) |
 | `Package.swift` | `swift` (name read from the manifest) |
 | `Gemfile` alone | `ruby`, only when no other manifest matches (React Native and fastlane repos carry a root `Gemfile` too) |
+| a top-level `*.rockspec`, `.luacheckrc` or `.busted` | `lua` (name read from the rockspec's file name, spelled like the command in `bin/`); beats `CMakeLists.txt` and `.shellcheckrc` |
 | `.shellcheckrc` | `shell` |
 | a top-level `*.tf` or `*.tofu` file | `opentofu`, only when nothing above matches (`*.tfvars` alone does not count) |
 | none of these | `generic` |
@@ -490,6 +496,8 @@ Some actions take a tool version in their `with:` block (or a strategy `matrix`)
 | `php-version` | `shivammathur/setup-php` | Reports the newer version as an advisory only |
 | `gradle-version` | `gradle/actions/setup-gradle` | Reports the newer version as an advisory only |
 | `tofu_version` | `opentofu/setup-opentofu` | Reports the newer version as an advisory only (wildcards like `1.13.x` keep their `.x`) |
+| `luaVersion` | `leafo/gh-actions-lua` | Reports the newer version as an advisory only (a matrix expression is left alone) |
+| `version` | `JohnnyMorganz/stylua-action` | Reports the newer version as an advisory only: a new StyLua can reformat code |
 
 ```console
 Newer versions available (not changed):
@@ -582,11 +590,11 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.15.0 (27 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.16.0 (28 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
-Prints all 27 project types and supported licenses. No flags.
+Prints all 28 project types and supported licenses. No flags.
 
 ## `forge completion`
 
@@ -619,7 +627,7 @@ Run `forge add agents` inside any project to write a project-tailored `AGENTS.md
 
 | Tool | What it does |
 |---|---|
-| `list_types` | Lists all 27 project types, descriptions, and supported licenses |
+| `list_types` | Lists all 28 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
 | `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`) to an existing directory |
@@ -760,13 +768,13 @@ internal/scaffold/
 │   ├── go-common/         # shared by all Go types (go.mod, CI, golangci config)
 │   ├── go-cli/  go-service/  go-lib/  python/  node/  typescript/  deno/  bun/
 │   ├── java/  rust/  gleam/  zig/  shell/  elixir/  csharp/  cpp/
-│   ├── ruby/  php/  kotlin/  swift/  opentofu/
+│   ├── ruby/  php/  kotlin/  swift/  opentofu/  lua/
 │   ├── node-web/  nextjs/  fastapi/  django/  go-web/
 │   ├── extras/
 │   │   ├── agents/common/ # AGENTS.md template for `forge add agents`
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
-├── types.go               # registry of all 27 project types
+├── types.go               # registry of all 28 project types
 ├── components.go          # registry of all 13 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics
@@ -779,9 +787,9 @@ Templates are compiled into the binary with `go:embed`.
 ## Template rules
 
 - Files ending in `.tmpl` are rendered with Go's `text/template` using **`<%` `%>`** delimiters (so GitHub's `${{ }}` and code braces need no escaping); the suffix is removed. Other files are copied as-is.
-- In paths, `__name__` becomes the project name, `__pkg__` the Go package name, `__snake__` the snake_case identifier, `__pascal__` the PascalCase identifier, and `__javapath__` the Java package directory.
+- In paths, `__name__` becomes the project name, `__pkg__` the Go package name, `__snake__` the snake_case identifier, `__pascal__` the PascalCase identifier, `__javapath__` the Java package directory, and `__rock__` the lowercase LuaRocks package name.
 - `.sh` files and files starting with `#!` are written executable (`0755`).
-- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`, `.IsRuby`, `.IsPHP`, `.IsKotlin`, `.IsSwift`, `.IsOpenTofu`, `.IsNodeWeb`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath`.
+- Available values: `.Name .Pkg .Snake .Pascal .Module .Description .Author .License .Type .GoVersion .Year`, plus language predicates (`.IsGo`, `.IsPython`, `.IsNode`, `.IsTypeScript`, `.IsDeno`, `.IsBun`, `.IsJava`, `.IsRust`, `.IsGleam`, `.IsZig`, `.IsShell`, `.IsElixir`, `.IsCSharp`, `.IsCPP`, `.IsRuby`, `.IsPHP`, `.IsKotlin`, `.IsSwift`, `.IsOpenTofu`, `.IsLua`, `.IsNodeWeb`) and `.HasMakefile .NpmName .JavaGroup .JavaPackage .JavaPath .LuaRock .RepoURL`.
 - **Whitespace:** `-%>` also removes the *next line's indentation*. In YAML or indented JSON, put the dash on the left (`<%- if … %>`) instead.
 
 ## Add a project type

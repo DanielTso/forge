@@ -62,7 +62,7 @@ make run       # run the CLI
 ```
 <% else if .IsRust -%>
 ```sh
-make build   # cargo build
+make build   # cargo build --release
 make test    # cargo test
 make check   # fmt, clippy, test
 make run     # cargo run
@@ -173,6 +173,19 @@ make test    # swift test
 make check   # swift format lint --strict and tests
 make run     # swift run <% .Name %>
 ```
+<% else if .IsLua -%>
+Needs Lua 5.1 or newer (or LuaJIT), [LuaRocks](https://luarocks.org) and [StyLua](https://github.com/JohnnyMorganz/StyLua).
+
+```sh
+make install # luarocks install --local: dependencies, busted and luacheck
+make test    # busted
+make check   # luacheck, StyLua check, luarocks lint and tests
+make run     # run bin/<% .Name %>.lua
+make rock    # install the module and the <% .Name %> command with LuaRocks
+```
+
+`luarocks install --local` puts commands in `~/.luarocks/bin`: run `eval "$(luarocks path)"` (or add it to your
+shell profile) so `busted`, `luacheck` and `<% .Name %>` are found.
 <% else if .IsOpenTofu -%>
 ```sh
 make init    # tofu init -backend=false

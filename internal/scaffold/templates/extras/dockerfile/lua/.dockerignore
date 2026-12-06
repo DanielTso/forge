@@ -1,0 +1,12 @@
+.git
+.lua/
+.luarocks/
+lua_modules/
+spec/
+docs/
+*.md
+*.rock
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example

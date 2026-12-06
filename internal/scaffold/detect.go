@@ -154,6 +154,11 @@ func Detect(dir string) (Detected, error) {
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
+	// A rockspec (or luacheck/busted config) is a Lua project; checked before CMake, since a rock with a
+	// C module can carry a CMakeLists.txt too.
+	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
+		d.Type = "lua"
+		d.Name = luaRockName(dir)
 	case fileExists(dir, "CMakeLists.txt"):
 		d.Type = "cpp"
 		d.Name = cmakeProjectName(dir)
@@ -1008,6 +1013,48 @@ func hasTofuFiles(dir string) bool {
 		}
 	}
 	return false
+}
+
+// luaRockspec returns the first (by name) regular *.rockspec file at the top of dir, or "".
+func luaRockspec(dir string) string {
+	var specs []string
+	for _, e := range projectReadDir(dir, ".") {
+		if n := e.Name(); strings.HasSuffix(n, ".rockspec") && projectIsFile(dir, n) {
+			specs = append(specs, n)
+		}
+	}
+	if len(specs) == 0 {
+		return ""
+	}
+	sort.Strings(specs)
+	return specs[0]
+}
+
+// luaRockName returns the package name from the rockspec's file name (<package>-<version>-<revision>.rockspec,
+// which LuaRocks requires to match its contents), or "" when there is none or it is not a valid project name.
+func luaRockName(dir string) string {
+	stem := strings.TrimSuffix(luaRockspec(dir), ".rockspec")
+	i := strings.LastIndex(stem, "-")
+	if i < 0 {
+		return ""
+	}
+	j := strings.LastIndex(stem[:i], "-")
+	if j <= 0 {
+		return ""
+	}
+	name := stem[:j]
+	if ValidateName(name) != nil {
+		return ""
+	}
+	// LuaRocks lowercases the package name; the command in bin/ keeps the project's own spelling
+	// (forge names it bin/<Name>.lua), which forge add needs to point a Dockerfile at it.
+	for _, e := range projectReadDir(dir, "bin") {
+		if cmd, ok := strings.CutSuffix(e.Name(), ".lua"); ok && strings.ToLower(cmd) == name && cmd != name &&
+			ValidateName(cmd) == nil && projectIsFile(dir, "bin/"+e.Name()) {
+			return cmd
+		}
+	}
+	return name
 }
 
 // fileExists reports whether name is a regular file inside dir; a symlink that leaves dir counts as

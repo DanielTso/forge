@@ -32,7 +32,8 @@ func newAddCmd() *cobra.Command {
 		Long: `Add individual components to the project in the current directory. The project
 type is detected from its files (go.mod, pyproject.toml, tsconfig.json, deno.json,
 bun.lock, package.json, Cargo.toml, pom.xml, gleam.toml, build.zig, mix.exs, *.csproj,
-CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.tf, *.tofu;
+CMakeLists.txt, Gemfile, composer.json, build.gradle.kts, Package.swift, *.rockspec,
+.luacheckrc, *.tf, *.tofu;
 package.json with src/server.js and public/index.html is node-web, with next.config.*
 or a next dependency nextjs; pyproject.toml with [tool.fastapi] or a fastapi
 dependency is fastapi; a Django manage.py is django) unless --type is given, so each

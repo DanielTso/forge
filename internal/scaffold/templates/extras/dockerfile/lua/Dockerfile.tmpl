@@ -1,0 +1,15 @@
+# syntax=docker/dockerfile:1
+FROM alpine:3.25 AS build
+# lua5.4-dev and build-base let LuaRocks compile dependencies that include C code.
+RUN apk add --no-cache lua5.4 lua5.4-dev luarocks5.4 build-base
+WORKDIR /src
+COPY . .
+# Installs the module, the command and the rockspec's dependencies into /opt/rocks.
+RUN luarocks-5.4 --tree /opt/rocks make <% .LuaRock %>-dev-1.rockspec
+
+FROM alpine:3.25
+RUN apk add --no-cache lua5.4 && adduser -D app
+# The command LuaRocks wrote runs /usr/bin/lua5.4 with /opt/rocks on the module path, so both stay put.
+COPY --from=build /opt/rocks /opt/rocks
+USER app
+ENTRYPOINT ["/opt/rocks/bin/<% .Name %>"]

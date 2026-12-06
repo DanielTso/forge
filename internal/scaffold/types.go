@@ -183,6 +183,12 @@ var projectTypes = []ProjectType{
 		NextSteps:   []string{"make test", "make run   # then open http://localhost:8080"},
 	},
 	{
+		ID: "lua", Lang: "lua",
+		Description: "Lua module and command (LuaRocks rockspec, busted, luacheck, StyLua, CI)",
+		Sets:        []string{"common", "lua"},
+		NextSteps:   []string{"make test", "make run"},
+	},
+	{
 		ID:          "generic",
 		Description: "Language-agnostic project: README, LICENSE, docs/, contributing guides",
 		Sets:        []string{"common"},
