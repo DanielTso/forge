@@ -295,13 +295,15 @@ func djangoSettings(dir string) string {
 	if !ok {
 		return ""
 	}
+	// Drop comment lines, then match the whole file: the call may span lines.
+	var code strings.Builder
 	for line := range strings.Lines(string(b)) {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") {
-			continue
+		if !strings.HasPrefix(strings.TrimSpace(line), "#") {
+			code.WriteString(line)
 		}
-		if m := djangoSettingsRe.FindStringSubmatch(line); m != nil {
-			return m[1]
-		}
+	}
+	if m := djangoSettingsRe.FindStringSubmatch(code.String()); m != nil {
+		return m[1]
 	}
 	return ""
 }

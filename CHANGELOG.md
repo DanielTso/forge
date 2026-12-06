@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Every generated `.dockerignore` leaves out `.env` and `.env.*` (keeping `.env.example`), so secrets in local
+- Every generated `.dockerignore` leaves out `.env`, `.env.*` and `.envrc` at any depth (keeping `.env.example`), so secrets in local
   environment files never end up in an image built with `COPY . .`.
 
 ## [0.13.0] - 2026-12-05

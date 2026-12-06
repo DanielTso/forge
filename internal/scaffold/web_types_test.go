@@ -248,6 +248,7 @@ func TestDjangoDetectPackage(t *testing.T) {
 		for form, manage := range map[string]string{
 			"setdefault": djangoManage(mod),
 			"assignment": "import os\nos.environ[\"DJANGO_SETTINGS_MODULE\"] = \"" + mod + "\"\n",
+			"multi-line": "import os\nos.environ.setdefault(\n    \"DJANGO_SETTINGS_MODULE\",\n    \"" + mod + "\",\n)\n",
 		} {
 			dir := t.TempDir()
 			writeFiles(t, dir, map[string]string{"manage.py": manage, "pyproject.toml": "[project]\nname = \"shop\"\n"})

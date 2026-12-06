@@ -3,6 +3,7 @@
 .kotlin
 build
 docs
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example
