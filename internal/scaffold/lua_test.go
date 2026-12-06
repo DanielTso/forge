@@ -156,6 +156,11 @@ func TestRepoURL(t *testing.T) {
 		"example.com":          "",
 		"example.com/":         "",
 		"codeberg.org/me/tool": "https://codeberg.org/me/tool",
+		// Manifests write the URL unquoted: anything beyond host and path characters is refused.
+		"github.com/me/tool\nlicense: x": "",
+		"github.com/me/t ool":            "",
+		`github.com/me/"tool"`:           "",
+		"github.com/me/tool?x=1":         "",
 	} {
 		if got := (Options{Module: module}).RepoURL(); got != want {
 			t.Errorf("RepoURL(%q) = %q, want %q", module, got, want)

@@ -1,0 +1,67 @@
+.DEFAULT_GOAL := help
+
+CABAL ?= cabal
+HLINT ?= hlint
+ORMOLU ?= ormolu
+<% if .HaskellCheckDirs -%>
+# The package folders (named explicitly: HLint skips hidden folders such as .packages/ when it walks ".").
+HS_DIRS =<% range .HaskellCheckDirs %> <% . %><% end %>
+<% else -%>
+# The source folders that exist (a library has no app/), else the whole project.
+HS_DIRS = $(or $(wildcard src app test),.)
+<% end -%>
+# find passes each file to Ormolu as its own argument, so paths with spaces work.
+FIND_HS = find $(HS_DIRS) -name '*.hs' -not -path '*/dist-newstyle/*'
+
+.PHONY: help
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+
+.PHONY: install
+install: ## Download the package index and build the dependencies (hspec included)
+	$(CABAL) update
+	$(CABAL) build all --only-dependencies
+
+.PHONY: build
+build: ## Build the library, the command and the tests
+	$(CABAL) build all
+
+<% if not .HaskellNoExe -%>
+.PHONY: run
+run: ## Run the command
+	$(CABAL) run -v0 exe:<% .HaskellExe %>
+
+<% end -%>
+.PHONY: test
+test: ## Run the hspec tests
+	$(CABAL) test all --test-show-details=direct
+
+.PHONY: lint
+<% if ne .License "none" -%>
+lint: ## Lint with HLint, check formatting with Ormolu, and check the package description
+	$(HLINT) $(HS_DIRS)
+	$(FIND_HS) -exec $(ORMOLU) --mode check {} +
+<%- if .HaskellCheckDirs %>
+<%- range .HaskellCheckDirs %>
+	cd <% . %> && $(CABAL) check
+<%- end %>
+<%- else %>
+	$(CABAL) check
+<%- end %>
+<% else -%>
+# No cabal check: it fails without a license, which Hackage requires.
+lint: ## Lint with HLint and check formatting with Ormolu
+	$(HLINT) $(HS_DIRS)
+	$(FIND_HS) -exec $(ORMOLU) --mode check {} +
+<% end -%>
+
+.PHONY: fmt
+fmt: ## Format the code with Ormolu
+	$(FIND_HS) -exec $(ORMOLU) --mode inplace {} +
+
+.PHONY: check
+check: lint test ## Lint and test (same as CI)
+
+.PHONY: clean
+clean: ## Remove build output
+	$(CABAL) clean

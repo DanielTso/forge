@@ -1,0 +1,26 @@
+# Architecture
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/<% .Pascal %>.hs` | Library code (module `<% .Pascal %>`) |
+| `app/Main.hs` | Command-line entry point (executable `<% .HaskellExe %>`) |
+| `test/Main.hs` | hspec tests (test suite `<% .HaskellPackage %>-test`) |
+| `<% .HaskellPackage %>.cabal` | Package description: components, dependencies, GHC warnings |
+| `cabal.project` | Builds the package with its tests (`tests: True`) |
+| `.hlint.yaml` | HLint configuration |
+| `Makefile` | Common tasks (`make help`) |
+
+## GHC versions
+
+The code uses the GHC2021 language edition, and CI builds and tests it with GHC 9.10, 9.12 and 9.14.
+To add a module, put it in `src/` (`src/<% .Pascal %>/Util.hs` is `<% .Pascal %>.Util`) and list it
+under `exposed-modules` (or `other-modules`) in the cabal file. Add a dependency to the
+`build-depends` of the component that imports it: `-Wunused-packages` reports one that is not used.
+
+## Releasing
+
+Bump `version` in the cabal file and `version` in `src/<% .Pascal %>.hs` (the tests check its shape, not
+its value), tag the release in git (`v0.1.0`), then `cabal sdist` builds the
+source archive that `cabal upload` publishes to Hackage (as a candidate until you add `--publish`).

@@ -1,0 +1,3 @@
+# HLint configuration: https://github.com/ndmitchell/hlint#customizing-the-hints
+# CI fails on any hint (suggestions included). To turn one off, add for example:
+# - ignore: {name: "Use camelCase"}

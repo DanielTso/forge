@@ -30,16 +30,19 @@ type DoctorReport struct {
 // MarshalJSON serializes DoctorReport cleanly without UpgradePlan.Updated raw file bytes.
 func (r DoctorReport) MarshalJSON() ([]byte, error) {
 	type detectedJSON struct {
-		Type            string `json:"type"`
-		Name            string `json:"name,omitempty"`
-		Module          string `json:"module,omitempty"`
-		GoVersion       string `json:"goVersion,omitempty"`
-		DotnetVersion   string `json:"dotnetVersion,omitempty"`
-		DotnetWorkspace string `json:"dotnetWorkspace,omitempty"`
-		RubyVersion     string `json:"rubyVersion,omitempty"`
-		JavaVersion     string `json:"javaVersion,omitempty"`
-		DjangoWSGI      string `json:"djangoWsgi,omitempty"`
-		LuaRockspec     string `json:"luaRockspec,omitempty"`
+		Type               string   `json:"type"`
+		Name               string   `json:"name,omitempty"`
+		Module             string   `json:"module,omitempty"`
+		GoVersion          string   `json:"goVersion,omitempty"`
+		DotnetVersion      string   `json:"dotnetVersion,omitempty"`
+		DotnetWorkspace    string   `json:"dotnetWorkspace,omitempty"`
+		RubyVersion        string   `json:"rubyVersion,omitempty"`
+		JavaVersion        string   `json:"javaVersion,omitempty"`
+		DjangoWSGI         string   `json:"djangoWsgi,omitempty"`
+		LuaRockspec        string   `json:"luaRockspec,omitempty"`
+		HaskellExe         string   `json:"haskellExe,omitempty"`
+		HaskellNoExe       bool     `json:"haskellNoExe,omitempty"`
+		HaskellPackageDirs []string `json:"haskellPackageDirs,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -121,17 +124,20 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 	}
 
 	base := Options{
-		Name:            name,
-		Type:            projectType,
-		Module:          det.Module,
-		GoVersion:       det.GoVersion,
-		DotnetVersion:   det.DotnetVersion,
-		DotnetWorkspace: det.DotnetWorkspace,
-		RubyVersion:     det.RubyVersion,
-		JavaVersion:     det.JavaVersion,
-		DjangoWSGI:      det.DjangoWSGI,
-		LuaRockspec:     det.LuaRockspec,
-		License:         "MIT",
+		Name:               name,
+		Type:               projectType,
+		Module:             det.Module,
+		GoVersion:          det.GoVersion,
+		DotnetVersion:      det.DotnetVersion,
+		DotnetWorkspace:    det.DotnetWorkspace,
+		RubyVersion:        det.RubyVersion,
+		JavaVersion:        det.JavaVersion,
+		DjangoWSGI:         det.DjangoWSGI,
+		LuaRockspec:        det.LuaRockspec,
+		HaskellExe:         det.HaskellExe,
+		HaskellNoExe:       det.HaskellNoExe,
+		HaskellPackageDirs: det.HaskellPackageDirs,
+		License:            "MIT",
 	}
 	opts := base
 	if err := opts.Normalize(); err != nil {
@@ -167,6 +173,10 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 
 	for _, c := range Components() {
 		if slices.Contains(c.ExcludeTypes, projectType) {
+			continue
+		}
+		// A Haskell library has nothing for a Dockerfile to run.
+		if c.Name == "dockerfile" && opts.IsHaskell() && opts.HaskellNoExe {
 			continue
 		}
 

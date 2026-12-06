@@ -365,6 +365,8 @@ func TestToolPinsIncludesAllRuntimes(t *testing.T) {
 		{"opentofu/setup-opentofu", "tofu_version", "1.13"},
 		{"leafo/gh-actions-lua", "luaVersion", "5.4"},
 		{"JohnnyMorganz/stylua-action", "version", "2.6.0"},
+		{"haskell-actions/hlint-setup", "version", "3.10"},
+		{"haskell-actions/run-ormolu", "version", "0.9.0.0"},
 	}
 	for _, w := range want {
 		if got := tools[w.action][w.key]; got != w.ver {
@@ -466,6 +468,7 @@ func TestImagePinsFromTemplates(t *testing.T) {
 		{Image: "eclipse-temurin", Version: "25", Suffix: "-jre"},
 		{Image: "golang", Version: DefaultGoVersion(), Suffix: ""},
 		{Image: "gradle", Version: "9.9.3", Suffix: ""},
+		{Image: "haskell", Version: "9.12", Suffix: "-slim-bookworm"},
 		{Image: "maven", Version: "25", Suffix: ""},
 		{Image: "mcr.microsoft.com/dotnet/runtime", Version: "10.0", Suffix: ""},
 		{Image: "mcr.microsoft.com/dotnet/sdk", Version: "10.0", Suffix: ""},
@@ -727,11 +730,14 @@ func TestUpgradeV090LanguagePins(t *testing.T) {
 		"FROM gradle:8.14-jdk21 AS build",
 		"FROM swift:6.1 AS swift-build",
 		"FROM swift:6.1-slim",
+		"FROM haskell:9.10-slim-bookworm AS build",
 		// Ignored: floating, current, or variant tags.
 		"FROM composer:2 AS deps",
 		"FROM ruby:3.3-alpine",
 		"FROM php:8.5-cli",
 		"FROM swift:6.4-slim",
+		"FROM haskell:9.12-slim-bookworm",
+		"FROM haskell:9.10",
 		"",
 	}, "\n")
 	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(df), 0o600); err != nil {
@@ -753,6 +759,7 @@ func TestUpgradeV090LanguagePins(t *testing.T) {
 		"Dockerfile:3  gradle 8.14-jdk21 -> 9.9.3-jdk21",
 		"Dockerfile:4  swift 6.1 -> 6.4",
 		"Dockerfile:5  swift 6.1-slim -> 6.4-slim",
+		"Dockerfile:6  haskell 9.10-slim-bookworm -> 9.12-slim-bookworm",
 	}
 	all := strings.Join(plan.Advisories, "\n")
 	if len(plan.Advisories) != len(want) {

@@ -1,0 +1,7 @@
+.git
+dist-newstyle
+cabal.project.local*
+**/.env
+**/.env.*
+**/.envrc
+!**/.env.example

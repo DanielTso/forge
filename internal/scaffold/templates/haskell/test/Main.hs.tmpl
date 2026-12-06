@@ -1,0 +1,23 @@
+module Main (main) where
+
+<% if lt .Pascal "Test.Hspec" -%>
+import <% .Pascal %> (greet, version)
+import Test.Hspec
+
+<% else -%>
+import Test.Hspec
+import <% .Pascal %> (greet, version)
+
+<% end -%>
+main :: IO ()
+main = hspec $ do
+  describe "greet" $ do
+    it "greets the world when no name is given" $
+      greet "" `shouldBe` "Hello, world!"
+    it "treats a blank name as no name" $
+      greet "  " `shouldBe` "Hello, world!"
+    it "greets someone by name" $
+      greet "Ada" `shouldBe` "Hello, Ada!"
+  describe "version" $ do
+    it "is a semantic version" $
+      length (filter (== '.') version) `shouldBe` 2

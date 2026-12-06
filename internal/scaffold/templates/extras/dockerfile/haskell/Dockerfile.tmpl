@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+FROM haskell:9.12-slim-bookworm AS build
+WORKDIR /src
+COPY . .
+# The cache mounts keep cabal's package index and built dependencies between builds, so a code change
+# does not rebuild them (and any package layout works, cabal.project with subfolders included).
+RUN --mount=type=cache,target=/root/.cache/cabal \
+    --mount=type=cache,target=/root/.local/state/cabal \
+    cabal update \
+ && cabal build --disable-tests exe:<% .HaskellExe %> \
+ && cp "$(cabal list-bin --disable-tests exe:<% .HaskellExe %>)" /usr/local/bin/app
+
+# GHC links Haskell libraries statically; the binary only needs glibc and libgmp.
+FROM debian:13-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgmp10 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=build /usr/local/bin/app /usr/local/bin/<% .HaskellExe %>
+USER nobody
+ENTRYPOINT ["/usr/local/bin/<% .HaskellExe %>"]

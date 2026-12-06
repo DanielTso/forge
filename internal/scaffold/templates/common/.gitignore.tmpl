@@ -147,6 +147,15 @@ DerivedData/
 *.rock
 luacov.*.out
 <% end -%>
+<% if .IsHaskell %>
+# Haskell
+dist-newstyle/
+.stack-work/
+cabal.project.local*
+.ghc.environment.*
+*.hi
+*.o
+<% end -%>
 <% if .IsOpenTofu %>
 # OpenTofu / Terraform (commit .terraform.lock.hcl)
 .terraform/

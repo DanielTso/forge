@@ -3,6 +3,7 @@ package scaffold
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 )
@@ -115,7 +116,7 @@ func TestDetectIgnoresSymlinksLeavingTheProject(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Detect: %v", err)
 			}
-			if got != tc.want {
+			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("Detect = %+v, want %+v", got, tc.want)
 			}
 		})
@@ -142,7 +143,7 @@ func TestDetectFollowsSymlinksInsideTheProject(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := Detected{Type: "ruby", Name: "tool", RubyVersion: "3.4"}
-		if got != want {
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("Detect = %+v, want %+v", got, want)
 		}
 	})
@@ -156,7 +157,7 @@ func TestDetectFollowsSymlinksInsideTheProject(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := Detected{Type: "go-lib", Module: "example.com/inner", GoVersion: "1.26"}
-		if got != want {
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("Detect = %+v, want %+v", got, want)
 		}
 	})
