@@ -1576,7 +1576,7 @@ func odinHasMain(dir, rel string) bool {
 }
 
 // odinCode returns Odin source with comments (// and nestable /* */) and the contents of string and rune
-// literals ("...", `raw`, 'r') replaced by spaces. Newlines are kept, so line-based patterns see only code.
+// literals ("...", `raw`, 'r', and triple-quoted """...""" or ```...```) replaced by spaces. Newlines are kept, so line-based patterns see only code.
 func odinCode(b []byte) []byte {
 	out := make([]byte, len(b))
 	blank := func(c byte) byte {
@@ -1610,6 +1610,22 @@ func odinCode(b []byte) []byte {
 				if depth == 0 {
 					break
 				}
+			}
+		case (c == '"' || c == '`') && i+2 < len(b) && b[i+1] == c && b[i+2] == c:
+			// A triple-quoted (multi-line) literal ends only at the next matching triple delimiter.
+			out[i], out[i+1], out[i+2] = c, c, c
+			i += 3
+			for i < len(b) && (i+2 >= len(b) || b[i] != c || b[i+1] != c || b[i+2] != c) {
+				if c == '"' && b[i] == '\\' && i+1 < len(b) {
+					out[i] = ' '
+					i++
+				}
+				out[i] = blank(b[i])
+				i++
+			}
+			for k := 0; k < 3 && i < len(b); k++ {
+				out[i] = c
+				i++
 			}
 		case c == '"' || c == '\'' || c == '`':
 			out[i] = c
