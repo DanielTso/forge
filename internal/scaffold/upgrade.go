@@ -182,6 +182,8 @@ var toolKeys = map[string]map[string]toolPolicy{
 	"ocaml/setup-ocaml": {"ocaml-compiler": toolAdvise},
 	// A new Nim can deprecate or change APIs: report, never rewrite.
 	"jiro4989/setup-nim-action": {"nim-version": toolAdvise},
+	// Not tracked: laytan/setup-odin's release (and the Dockerfile's ODIN_VERSION) is a dev-YYYY-MM tag,
+	// not a numeric version, so withKeyRe never matches it.
 }
 
 var (

@@ -350,3 +350,38 @@ func TestOdinAgentsNoTestsPackage(t *testing.T) {
 		t.Errorf("AGENTS.md:\n%s", body)
 	}
 }
+
+// TestUpgradeLeavesOdinPinsAlone: Odin releases are tagged dev-YYYY-MM, not versions, so forge upgrade
+// does not track the setup-odin release (its tool-version mechanism is numeric); the rest of a generated
+// odin project, its action pins and Dockerfile image, is current, and an older release is left as written.
+func TestUpgradeLeavesOdinPinsAlone(t *testing.T) {
+	m := renderOdin(t, Options{Name: "tool"})
+	dir := t.TempDir()
+	ci := strings.ReplaceAll(string(m[".github/workflows/ci.yml"].Content), "dev-2026-12", "dev-2025-01")
+	writeWorkflow(t, dir, "ci.yml", ci)
+	c, err := LookupComponent("dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := Options{Name: "tool", Type: "odin"}
+	if err := o.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := RenderComponent(o, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), paths(files)["Dockerfile"].Content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Changes) != 0 || len(plan.Advisories) != 0 {
+		t.Errorf("want nothing to upgrade, got changes %+v and advisories %q", plan.Changes, plan.Advisories)
+	}
+	if plan.Workflows != 1 || plan.Dockerfiles != 1 {
+		t.Errorf("inspected %d workflows and %d Dockerfiles, want 1 and 1", plan.Workflows, plan.Dockerfiles)
+	}
+}
