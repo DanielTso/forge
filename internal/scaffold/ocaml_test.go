@@ -97,7 +97,7 @@ func TestOCamlTemplate(t *testing.T) {
 	mk := get("Makefile")
 	for _, want := range []string{
 		"$(DUNE) exec --display=quiet -- my-cool-app", "$(OPAM) install . --deps-only --with-test --yes",
-		"$(OPAM) install ocamlformat.$(OCAMLFORMAT_VERSION) --yes", "$(DUNE) build @check", "$(DUNE) build @fmt",
+		"$(DUNE) build @check", "$(DUNE) build @fmt",
 		"$(OPAM) lint", "$(DUNE) test", "$(DUNE) fmt",
 	} {
 		if !strings.Contains(mk, want) {
@@ -260,6 +260,12 @@ func TestOCamlDetect(t *testing.T) {
 		{"commented and private executables are skipped", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "; (executable (public_name old))\n(executable\n (name main))\n(executable\n (name tool)\n ; (public_name gone)\n (public_name real))\n"}, "t", "real"},
 		{"library only", map[string]string{"dune-project": "(lang dune 3.0)\n(name core)\n", "src/dune": "(library (name core) (public_name core))\n"}, "core", ""},
 		{"public library names are not commands", map[string]string{"dune-project": "(lang dune 3.0)\n(name core)\n", "src/dune": "(library\n (name core)\n (public_name core))\n(test (name t))\n"}, "core", ""},
+		{"indented stanzas", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "  (library (name l))\n  (executable\n   (name main)\n   (public_name indented))\n"}, "t", "indented"},
+		{"quoted public names", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(executable (name main) (public_name \"widget-cli\"))\n"}, "t", "widget-cli"},
+		{"private entries in public_names are skipped", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(executables (names a b) (public_names - second))\n"}, "t", "second"},
+		{"block and datum comments are skipped", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "#| (executable (public_name old)) |#\n#; (executable (name x) (public_name gone))\n(executable (name main) (public_name kept))\n"}, "t", "kept"},
+		{"a nested field is not a stanza", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(rule\n (action\n  (executable (public_name not-a-stanza))))\n"}, "t", ""},
+		{"too deep is ignored", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": strings.Repeat("(", 100) + strings.Repeat(")", 100) + "\n(executable (name m) (public_name after))\n"}, "t", ""},
 		{"unsafe executable names are skipped", map[string]string{"dune-project": "(lang dune 3.0)\n(name t)\n", "bin/dune": "(executable (name m) (public_name \"a$(b)\"))\n"}, "t", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -339,6 +345,34 @@ func TestOCamlDetectedExecutableIsUsed(t *testing.T) {
 	}
 	if err := (&Options{Name: "t", Type: "ocaml", OCamlExe: "a b"}).Normalize(); err == nil {
 		t.Error("an executable name with a space was accepted")
+	}
+}
+
+func TestParseDune(t *testing.T) {
+	got := parseDune("(a \"q\\\"x\\065\\n\" ; c\n (b c)) #;(gone) (d)")
+	if len(got) != 2 || got[0].list[1].atom != "q\"xA\n" || got[0].list[2].list[1].atom != "c" || got[1].list[0].atom != "d" {
+		t.Errorf("parseDune = %+v", got)
+	}
+	for _, bad := range []string{"(unclosed", "\"open", ")", "(x \"\\999\")"} {
+		if got := parseDune(bad); len(got) != 0 {
+			t.Errorf("parseDune(%q) = %+v, want nothing", bad, got)
+		}
+	}
+}
+
+// TestOCamlMakefileFormatterVersion: the ocamlformat version comes from .ocamlformat, which forge add
+// makefile does not write, so only digits and dots reach the install command; without one it installs
+// the latest ocamlformat.
+func TestOCamlMakefileFormatterVersion(t *testing.T) {
+	m := renderOCaml(t, Options{Name: "tool"})
+	mk := string(m["Makefile"].Content)
+	for _, want := range []string{
+		`sed -n 's/^version *= *\([0-9][0-9.]*\) *$$/\1/p' .ocamlformat`,
+		"$(OPAM) install $(if $(OCAMLFORMAT_VERSION),ocamlformat.$(OCAMLFORMAT_VERSION),ocamlformat) --yes",
+	} {
+		if !strings.Contains(mk, want) {
+			t.Errorf("Makefile lacks %q", want)
+		}
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -1316,21 +1317,143 @@ func duneProjectName(dir string) string {
 	return ""
 }
 
-// duneStanzaRe splits a dune file into its top-level stanzas, which start a line with '('.
-var duneStanzaRe = regexp.MustCompile(`(?m)^\(`)
-
-// dunePublicNameRe finds the (public_name x) of an executable stanza, or the first of an
-// executables stanza's (public_names x y).
-var dunePublicNameRe = regexp.MustCompile(`\(public_names?[ \t\r\n]+([^\s()]+)`)
-
 // ocamlExeRe is an executable name forge can write into a Makefile, a workflow and a Dockerfile.
 var ocamlExeRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
 
 // maxDuneDirs bounds how many folders duneExecutable reads a dune file from.
 const maxDuneDirs = 64
 
-// duneExecutable is the first public executable the project's dune files declare, reading the
-// top-level dune file and then those one folder down (in name order), or "" when there is none.
+// sexp is a parsed dune S-expression: an atom (quoted strings decoded) or a list.
+type sexp struct {
+	atom   string
+	list   []sexp
+	isList bool
+}
+
+// parseDune parses a dune file into its top-level S-expressions. It skips ; line comments, #| |# block
+// comments and #; datum comments, and decodes "quoted" atoms (\n, \t, \", \\ and \ddd escapes). Input it
+// cannot parse ends the result early; what was read before stays.
+func parseDune(src string) []sexp {
+	p := duneParser{src: src}
+	var out []sexp
+	for {
+		e, ok := p.next(0)
+		if !ok {
+			return out
+		}
+		out = append(out, e)
+	}
+}
+
+type duneParser struct {
+	src string
+	pos int
+}
+
+// maxDuneDepth bounds list nesting, so a crafted file cannot exhaust the stack.
+const maxDuneDepth = 64
+
+// skip moves past whitespace and comments; a #; datum comment is read at depth+1, so nesting stays bounded.
+func (p *duneParser) skip(depth int) {
+	for p.pos < len(p.src) {
+		switch c := p.src[p.pos]; {
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f':
+			p.pos++
+		case c == ';':
+			for p.pos < len(p.src) && p.src[p.pos] != '\n' {
+				p.pos++
+			}
+		case strings.HasPrefix(p.src[p.pos:], "#|"):
+			if end := strings.Index(p.src[p.pos+2:], "|#"); end >= 0 {
+				p.pos += end + 4
+			} else {
+				p.pos = len(p.src)
+			}
+		case strings.HasPrefix(p.src[p.pos:], "#;"):
+			p.pos += 2
+			if _, ok := p.next(depth + 1); !ok {
+				p.pos = len(p.src)
+			}
+		default:
+			return
+		}
+	}
+}
+
+// next reads one S-expression at the given nesting depth; ok is false at the end of the input, at a ')'
+// that closes the enclosing list, or on input it cannot parse.
+func (p *duneParser) next(depth int) (sexp, bool) {
+	if depth > maxDuneDepth {
+		p.pos = len(p.src)
+		return sexp{}, false
+	}
+	p.skip(depth)
+	if p.pos >= len(p.src) {
+		return sexp{}, false
+	}
+	switch c := p.src[p.pos]; c {
+	case ')':
+		return sexp{}, false
+	case '(':
+		p.pos++
+		e := sexp{isList: true}
+		for {
+			child, ok := p.next(depth + 1)
+			if !ok {
+				break
+			}
+			e.list = append(e.list, child)
+		}
+		if p.pos >= len(p.src) || p.src[p.pos] != ')' {
+			return sexp{}, false
+		}
+		p.pos++
+		return e, true
+	case '"':
+		p.pos++
+		var b strings.Builder
+		for p.pos < len(p.src) {
+			c := p.src[p.pos]
+			p.pos++
+			switch {
+			case c == '"':
+				return sexp{atom: b.String()}, true
+			case c == '\\' && p.pos < len(p.src):
+				e := p.src[p.pos]
+				p.pos++
+				switch {
+				case e == 'n':
+					b.WriteByte('\n')
+				case e == 't':
+					b.WriteByte('\t')
+				case e >= '0' && e <= '9' && p.pos+1 < len(p.src):
+					n, err := strconv.Atoi(p.src[p.pos-1 : p.pos+2])
+					if err != nil || n > 255 {
+						return sexp{}, false
+					}
+					b.WriteByte(byte(n))
+					p.pos += 2
+				default:
+					b.WriteByte(e)
+				}
+			default:
+				b.WriteByte(c)
+			}
+		}
+		return sexp{}, false
+	default:
+		start := p.pos
+		for p.pos < len(p.src) && !strings.ContainsRune(" \t\n\r\f();\"", rune(p.src[p.pos])) {
+			p.pos++
+		}
+		return sexp{atom: p.src[start:p.pos]}, true
+	}
+}
+
+// duneExecutable is the first public executable the project's dune files declare: in an executable
+// stanza's (public_name x), or the first entry of an executables stanza's (public_names ...) that is not
+// "-" (private). It reads the top-level dune file, then those one folder down (in name order, at most
+// maxDuneDirs), and returns "" when there is none.
 func duneExecutable(dir string) string {
 	files := []string{"dune"}
 	subdirs := projectGlob(dir, "*/dune")
@@ -1344,28 +1467,26 @@ func duneExecutable(dir string) string {
 		if !ok {
 			continue
 		}
-		// Drop ; comments (a ';' inside a string is rare in a dune file and only cuts that line short).
-		var lines []string
-		for _, line := range strings.Split(string(b), "\n") {
-			if i := strings.IndexByte(line, ';'); i >= 0 {
-				line = line[:i]
-			}
-			lines = append(lines, line)
-		}
-		text := strings.Join(lines, "\n")
-		locs := duneStanzaRe.FindAllStringIndex(text, -1)
-		for i, loc := range locs {
-			end := len(text)
-			if i+1 < len(locs) {
-				end = locs[i+1][0]
-			}
-			stanza := text[loc[0]:end]
-			if !strings.HasPrefix(stanza, "(executable ") && !strings.HasPrefix(stanza, "(executable\n") &&
-				!strings.HasPrefix(stanza, "(executables ") && !strings.HasPrefix(stanza, "(executables\n") {
+		for _, stanza := range parseDune(string(b)) {
+			if !stanza.isList || len(stanza.list) == 0 || stanza.list[0].isList {
 				continue
 			}
-			if m := dunePublicNameRe.FindStringSubmatch(stanza); m != nil && ocamlExeRe.MatchString(m[1]) {
-				return m[1]
+			kind := stanza.list[0].atom
+			if kind != "executable" && kind != "executables" {
+				continue
+			}
+			for _, field := range stanza.list[1:] {
+				if !field.isList || len(field.list) < 2 || field.list[0].isList {
+					continue
+				}
+				if name := field.list[0].atom; name != "public_name" && name != "public_names" {
+					continue
+				}
+				for _, v := range field.list[1:] {
+					if !v.isList && v.atom != "-" && ocamlExeRe.MatchString(v.atom) {
+						return v.atom
+					}
+				}
 			}
 		}
 	}

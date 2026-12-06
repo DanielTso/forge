@@ -16,8 +16,9 @@
 ## OCaml versions
 
 CI builds and tests the code with OCaml 4.14, 5.4 and 5.5, so it uses only what all three have. To add a
-module, put `lib/util.ml` (and `lib/util.mli`) next to the library: dune wraps it as
-`<% .OCamlModule %>.Util`. Add a dependency to `depends` in the opam file and to the `libraries` of the
+module, put `lib/util.ml` (and `lib/util.mli`) next to the library. The library's own module
+(`lib/<% .Snake %>.ml`) is its only entry point, so `Util` is private until you re-export it: add
+`module Util = Util` to `lib/<% .Snake %>.ml` and `lib/<% .Snake %>.mli`, and it is `<% .OCamlModule %>.Util`. Add a dependency to `depends` in the opam file and to the `libraries` of the
 `dune` file whose code uses it, then run `make install`.
 
 ## Releasing
