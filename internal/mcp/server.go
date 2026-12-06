@@ -459,6 +459,9 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		NimBin:             det.NimBin,
 		NimNoBin:           det.NimNoBin,
 		NimBinDir:          det.NimBinDir,
+		OdinSrc:            det.OdinSrc,
+		OdinTests:          det.OdinTests,
+		OdinNoTests:        det.OdinNoTests,
 		Author:             args.Author,
 		License:            args.License,
 	}

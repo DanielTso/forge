@@ -53,6 +53,12 @@ type Detected struct {
 	NimBin    string
 	NimNoBin  bool
 	NimBinDir string
+	// OdinSrc is the folder of an Odin project's main package ("src", or "." for the project root),
+	// OdinTests its test package's folder ("tests"), and OdinNoTests is set when there is none (the
+	// tests, if any, are in the main package).
+	OdinSrc     string
+	OdinTests   string
+	OdinNoTests bool
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -193,6 +199,17 @@ func Detect(dir string) (Detected, error) {
 	case luaRockspec(dir) != "" || fileExists(dir, ".luacheckrc") || fileExists(dir, ".busted"):
 		d.Type = "lua"
 		d.Name, d.LuaRockspec = luaRockName(dir), luaRockspec(dir)
+	// Odin has no manifest: a project is a src/ folder (or the project root) holding .odin files.
+	case odinFolder(dir, "src") || odinFolder(dir, "."):
+		d.Type = "odin"
+		d.OdinSrc = "."
+		if odinFolder(dir, "src") {
+			d.OdinSrc = "src"
+		}
+		if odinFolder(dir, "tests") {
+			d.OdinTests = "tests"
+		}
+		d.OdinNoTests = d.OdinTests == ""
 	case fileExists(dir, "Gemfile"):
 		d.Type = "ruby"
 		d.Name, d.RubyVersion = rubyName(dir), rubyVersion(dir)
@@ -1525,6 +1542,16 @@ func duneExecutable(dir string) string {
 		}
 	}
 	return conditional
+}
+
+// odinFolder reports whether the folder rel of dir (an Odin package) holds a regular .odin file.
+func odinFolder(dir, rel string) bool {
+	for _, f := range projectGlob(dir, path.Join(rel, "*.odin")) {
+		if path.Base(f) != ".odin" && projectIsFile(dir, f) {
+			return true
+		}
+	}
+	return false
 }
 
 // nimbleFile returns the first top-level *.nimble file (in name order), or "".
