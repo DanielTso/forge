@@ -23,7 +23,7 @@ test: ## Run all tests (including generated-project integration tests)
 
 .PHONY: test-docker
 test-docker: ## Build and run every generated Dockerfile (needs Docker; pulls base images)
-	FORGE_DOCKER_TESTS=1 go test -count=1 -run Docker -v ./cmd
+	FORGE_DOCKER_TESTS=1 go test -count=1 -timeout 30m -run Docker -v ./cmd
 
 .PHONY: test-short
 test-short: ## Run fast tests only
