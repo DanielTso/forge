@@ -16,6 +16,41 @@ so every project starts from the same solid baseline. Go, Python, Node, TypeScri
 
 *Recorded from [`docs/demo.tape`](docs/demo.tape) with [VHS](https://github.com/charmbracelet/vhs).*
 
+### On your OS
+
+Each reel installs forge with that OS's package manager, then runs `forge --version`, `forge new`, `go run` and
+`go test`.
+
+<details>
+<summary>Windows (PowerShell)</summary>
+
+![forge on Windows](docs/demo/windows.gif)
+
+Installs with Scoop.
+
+</details>
+
+<details>
+<summary>macOS (zsh)</summary>
+
+![forge on macOS](docs/demo/macos.gif)
+
+Installs with Homebrew.
+
+</details>
+
+<details>
+<summary>Linux (bash)</summary>
+
+![forge on Linux](docs/demo/linux.gif)
+
+Installs the `.deb` with apt.
+
+</details>
+
+GitHub's runners record these with [`.github/workflows/demo.yml`](.github/workflows/demo.yml). Start it from the
+Actions tab or run `gh workflow run demo.yml`.
+
 ```console
 $ forge new todo-app -m github.com/you/todo-app
 Created go-cli project "todo-app" in ./todo-app

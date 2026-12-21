@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A `Demo` workflow records a short reel per OS on GitHub's runners and commits the GIFs. Each reel installs
+  forge with the OS's package manager (Scoop on Windows, Homebrew on macOS, the `.deb` on Linux), then runs
+  `forge new` and the new project. The README shows them under "Quick look". Start it with
+  `gh workflow run demo.yml`.
 - `forge add release` writes a tag-triggered release pipeline. For `go-cli`, `go-service` and `go-web` it adds
   a `.goreleaser.yaml` and a `release.yml` workflow that builds archives and checksums for Linux, macOS and
   Windows. For `rust` it adds a workflow that builds on three runners and uploads archives and checksums to the
