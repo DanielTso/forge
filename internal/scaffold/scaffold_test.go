@@ -442,6 +442,38 @@ func TestWriteIsAtomicOnConflict(t *testing.T) {
 	}
 }
 
+func TestWriteRefusesFileWhereDirectoryNeeded(t *testing.T) {
+	for _, force := range []bool{false, true} {
+		t.Run(fmt.Sprintf("force=%v", force), func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "docs"), []byte("keep me"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			files, err := Render(newOpts(t, "go-cli"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Conflicts(dir, files); err == nil {
+				t.Error("Conflicts should fail when a file sits where docs/ is needed")
+			}
+			if err := Write(dir, files, force); err == nil {
+				t.Fatal("Write should fail when a file sits where docs/ is needed")
+			}
+			entries, _ := os.ReadDir(dir)
+			if len(entries) != 1 || entries[0].Name() != "docs" {
+				names := make([]string, len(entries))
+				for i, e := range entries {
+					names[i] = e.Name()
+				}
+				t.Errorf("nothing else should have been written, found %v", names)
+			}
+			if got, _ := os.ReadFile(filepath.Join(dir, "docs")); string(got) != "keep me" {
+				t.Errorf("docs content changed to %q", got)
+			}
+		})
+	}
+}
+
 func TestGoDockerfileExposeAndGoSum(t *testing.T) {
 	c, err := LookupComponent("dockerfile")
 	if err != nil {
