@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows junctions (`mklink /J`) are now treated like symlinks: `forge new`, `init`, `add` and `upgrade` refuse
+  to write through one, before writing anything, with `refusing to write through symlink or junction "…"`. A
+  junction at a file forge writes used to fail mid-write with `Access is denied` after other files were written,
+  and a junction used as a folder was refused as `exists and is not a directory`.
+- `forge new`, `init` and `add` now refuse before writing anything also with `--force`. A folder (or on Linux
+  and macOS a FIFO, socket or device) where forge writes a file is refused up front with
+  `README.md exists and is not a regular file`, instead of failing after other files were overwritten.
+  `--dry-run` reports a symlink or junction on the way, as the real run does.
+- `forge upgrade` no longer prints `Updated N version(s)` when it then refuses to write (for example through a
+  symlinked or junctioned `.github`); it lists the changes only after the files are written.
+
 ## [0.20.1] - 2026-12-20
 
 ### Fixed

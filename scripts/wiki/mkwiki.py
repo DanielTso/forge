@@ -745,7 +745,13 @@ Go installs programs into `~/go/bin`. Add it to your PATH (`export PATH="$PATH:$
 forge refused to overwrite your files, and nothing was written. Either pick a new project name or folder, remove or rename those files, or re-run with `--force` if you really want forge's versions.
 
 ### `Error: docs exists and is not a directory`
-forge needs a folder there (here `docs/`, for `docs/README.md`), but your project has a file with that name, so forge stopped before writing anything. Rename or move that file, or pick another folder. `--force` doesn't help: forge never replaces a file with a folder. On Windows the same message appears when that name is a junction (`mklink /J`), which forge won't write through.
+forge needs a folder there (here `docs/`, for `docs/README.md`), but your project has a file with that name, so forge stopped before writing anything. Rename or move that file, or pick another folder. `--force` doesn't help: forge never replaces a file with a folder.
+
+### `Error: refusing to write through symlink or junction "…"`
+A folder or file forge would write is a symbolic link, or on Windows a junction (`mklink /J`), so writing there could land outside your project. forge stopped before writing anything. Replace the link with a real folder or file, or pick another folder.
+
+### `Error: README.md exists and is not a regular file`
+forge writes a file at that path, but your project has a folder (or another special file) there, so forge stopped before writing anything, also with `--force`. Rename or move it.
 
 ### `invalid project name "…"`
 Names must start with a letter and use only letters, digits, `.`, `_`, `-`. Rust projects can't use `.`. With `forge init` or `forge add`, the folder name is used by default; pass `--name` if the folder name isn't valid (e.g. `001`).
