@@ -286,6 +286,7 @@ A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` be
 | `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`/`.mjs`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`, `.luacheckrc`, `.stylua.toml` or `.hlint.yaml`, `.ocamlformat` |
 | `agents` | `AGENTS.md` guide tailored to the project for AI coding agents, plus a `CLAUDE.md` that imports it (an existing `CLAUDE.md` is kept, also with `--force`) |
 | `release` | tag-triggered release workflow: `.github/workflows/release.yml` plus a `.goreleaser.yaml` for `go-cli`, `go-service` and `go-web` (archives and checksums for Linux, macOS and Windows), or a build matrix that uploads archives and checksums for `rust`. Refused for other types, and also with `--force` when a GoReleaser config already exists as `.goreleaser.yml`, `.config/goreleaser.yml` or `.config/goreleaser.yaml`, since GoReleaser would keep reading that one. Push a `v*` tag to run it |
+| `demo` | per-OS demo reels: `docs/demo/{linux,macos,windows}.tape` (Windows/pwsh, macOS/zsh, Linux/bash), a `body.tape` that runs the project's own commands, an `expected` list of strings every reel must show, and a hand-started `.github/workflows/demo.yml` that records the reels with VHS, fails a reel that lacks an expected string, and commits the GIFs. Only for `go-cli` and `rust`. `forge add` prints the lines you add yourself (a README image, `docs/demo/*.txt` in `.gitignore`). Record with `gh workflow run demo.yml` |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
 
@@ -361,7 +362,7 @@ args = ["mcp"]
 To install the skill in a project, copy or symlink `skills/forge/` to `.agents/skills/forge` (read by Codex,
 OpenCode, Antigravity, Gemini CLI, Copilot CLI and Cursor) or `.claude/skills/forge` (Claude Code). For every
 project, use the same folders under your home directory (`~/.agents/skills/forge`, `~/.claude/skills/forge`),
-except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 32 project types and 14
+except Antigravity, whose global folder is `~/.gemini/config/skills/forge`. It covers non-interactive flags, all 32 project types and 15
 components, and how to use `forge mcp`.
 
 ## Project types

@@ -373,7 +373,7 @@ P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
 
-`forge add` drops any of 14 individual pieces into a project that **already exists**, whether forge made it or not. Run it from the project folder.
+`forge add` drops any of 15 individual pieces into a project that **already exists**, whether forge made it or not. Run it from the project folder.
 
 ```console
 $ forge add
@@ -456,7 +456,7 @@ $ forge add dependabot github                # keep deps current + issue/PR temp
 
 - **Nothing is overwritten** unless you pass `--force`. If even one file already exists, forge writes nothing and lists the conflicts.
 - **All-or-nothing:** a typo in any component name (`forge add docs nope`) aborts before anything is written.
-- **Some pieces don't fit some types:** `release` works only for `go-cli`, `go-service`, `go-web` and `rust` (GoReleaser for Go, a build matrix for Rust); `dockerfile` is refused for `go-lib`, `gleam`, `zig`, `elixir`, `opentofu` and `generic` projects; `ci` and `makefile` need a language (not `generic`); `lint` applies to languages with a separate linter config (`go-*`, `rust`, `node`, `typescript`, `shell`, `cpp`, `ruby`, `php`, `swift`; `kotlin` runs ktlint from Gradle and has no separate file).
+- **Some pieces don't fit some types:** `release` works only for `go-cli`, `go-service`, `go-web` and `rust` (GoReleaser for Go, a build matrix for Rust); `demo` works only for `go-cli` and `rust`; `dockerfile` is refused for `go-lib`, `gleam`, `zig`, `elixir`, `opentofu` and `generic` projects; `ci` and `makefile` need a language (not `generic`); `lint` applies to languages with a separate linter config (`go-*`, `rust`, `node`, `typescript`, `shell`, `cpp`, `ruby`, `php`, `swift`; `kotlin` runs ktlint from Gradle and has no separate file).
 """
 
 P["Upgrading-Projects"] = """# Upgrading Projects
@@ -607,7 +607,7 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.20.2 (32 project types, 14 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.20.2 (32 project types, 15 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
@@ -647,7 +647,7 @@ Run `forge add agents` inside any project to write a project-tailored `AGENTS.md
 | `list_types` | Lists all 32 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
-| `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`, `release`) to an existing directory |
+| `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`, `release`, `demo`) to an existing directory |
 | `upgrade` | Checks or upgrades GitHub Actions, workflow tool versions, and Dockerfile base images |
 
 Register it once in your agent:
@@ -801,7 +801,7 @@ internal/scaffold/
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
 ├── types.go               # registry of all 32 project types
-├── components.go          # registry of all 14 `forge add` components
+├── components.go          # registry of all 15 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics
 ├── upgrade.go             # GitHub Actions, workflow tool, and Dockerfile upgrades

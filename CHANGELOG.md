@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   forge with the OS's package manager (Scoop on Windows, Homebrew on macOS, the `.deb` on Linux), then runs
   `forge new` and the new project. The README shows them under "Quick look". Start it with
   `gh workflow run demo.yml`.
+- `forge add demo` gives a `go-cli` or `rust` project per-OS demo reels (Windows/pwsh, macOS/zsh, Linux/bash)
+  under `docs/demo/` and a hand-started `demo.yml` workflow. The workflow records each reel with VHS on a
+  GitHub runner, fails a reel whose text lacks a line of `docs/demo/expected`, and commits the GIFs. The reels
+  run the project from the checkout, so a project needs no release first. Other types are refused. It is
+  opt-in and `forge new` does not write it.
+- `forge add` prints a component's next steps (the lines you add by hand, since it never edits a file), and
+  `add_components` returns them as `next_steps`.
 - `forge add release` writes a tag-triggered release pipeline. For `go-cli`, `go-service` and `go-web` it adds
   a `.goreleaser.yaml` and a `release.yml` workflow that builds archives and checksums for Linux, macOS and
   Windows. For `rust` it adds a workflow that builds on three runners and uploads archives and checksums to the

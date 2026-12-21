@@ -40,12 +40,13 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - `kotlin` generates no Gradle wrapper: Gradle must be installed (or run `gradle wrapper`).
 - On create, forge refuses clashing names: `csharp` (`xunit`, `system`, `mscorlib`, `netstandard`), `ruby` (Ruby core or tooling names such as `array`, `kernel`, `bundler`, `minitest`, `rake`, `rubocop`), `kotlin` (package segments that are Kotlin keywords, such as `fun`, `object`), `swift` (`Swift`, `Foundation`, `XCTest`, `Testing`, `Dispatch`), `python`, `fastapi` and `django` (Python keywords like `class`, standard-library modules like `json`, `http`, `test`, names ending in `-`, `.`, `_`), `fastapi` and `django` also any package they install (`fastapi`, `pydantic`, `rich`, `django`, `whitenoise`, `gunicorn`, `pytest`, ...), `django` also `admin`, `auth`, `sessions`, `staticfiles`, `manage`, `tests`, `docs`, `media`, `venv`, `nextjs` (`next`, `react`, `react-dom` and its other npm dependencies), and `lua` (standard library modules like `string`, `os`, and the rocks busted/luacheck use, like `busted`, `say`, `penlight`), and `haskell` (names with a letterless part like `tool-2`, `Prelude`, `Main`, `Foreign`, `Numeric`, and packages GHC ships or hspec uses like `base`, `text`, `hspec`), `ocaml` (standard library modules like `list`, `string`, `main`, and opam packages the switch has like `dune`, `alcotest`, `fmt`), `nim` (Nim keywords like `let`, `proc` and standard library modules like `strutils`, `os`, `unittest`, ignoring underscores, and `src`, `tests`, `docs`), `odin` (Odin keywords like `proc`, `context` and packages the project loads like `fmt`, `os`, `mem`, `testing`). Pick another name. `forge add` and `doctor` never apply this check.
 
-## Addable Components (14)
+## Addable Components (15)
 
-`ci`, `dockerfile`, `license`, `gitignore`, `editorconfig`, `changelog`, `contributing`, `dependabot`, `github`, `docs`, `makefile`, `lint`, `agents`, `release`
+`ci`, `dockerfile`, `license`, `gitignore`, `editorconfig`, `changelog`, `contributing`, `dependabot`, `github`, `docs`, `makefile`, `lint`, `agents`, `release`, `demo`
 
 - `agents` generates a project-tailored `AGENTS.md` guide for AI coding agents, plus a `CLAUDE.md` that imports it. An existing `CLAUDE.md` is kept (also with `--force`) and reported as `kept` by `add_components`; suggest adding `@AGENTS.md` to it.
 - `release` writes a tag-triggered release workflow: GoReleaser (`.goreleaser.yaml` + `.github/workflows/release.yml`) for `go-cli`, `go-service` and `go-web`, a cross-build matrix workflow for `rust`. It is refused for every other type, and `forge new` never writes it. The Go main package is `./cmd/<name>` or `.` (a root `main.go`), as found in the repo.
+- `demo` writes per-OS VHS reels (`docs/demo/{linux,macos,windows}.tape`, `body.tape`, `expected`) and a hand-started `.github/workflows/demo.yml` that records them, fails a reel that lacks a line of `docs/demo/expected`, and commits the GIFs. It is for `go-cli` and `rust` only, and `forge new` never writes it. `forge add` never edits a file, so it prints next steps (a README image line, `docs/demo/*.txt` in `.gitignore`, `gh workflow run demo.yml`); `add_components` returns them as `next_steps`. Show them to the user.
 - `dockerfile` is excluded for `go-lib`, `gleam`, `zig`, `elixir`, `opentofu`, and `generic`.
 - `lint` generates the language's linter/formatter config (`.golangci.yml`, `rustfmt.toml`, `eslint.config.js`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`, `.luacheckrc` + `.stylua.toml`, `.hlint.yaml`, `.ocamlformat`) where applicable.
 
@@ -53,7 +54,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 
 When `forge` is configured as an MCP server (`forge mcp`), prefer its native JSON tools over shelling out:
 
-1. `list_types` — list all 32 project types, 14 components, and bundled licenses.
+1. `list_types` — list all 32 project types, 15 components, and bundled licenses.
 2. `doctor` — read-only audit of `dir` (optional `type` override).
 3. `new_project` — scaffold into `dir` (`dir`, `name`, `type`; optional `module`, `description`, `author`, `license`, `dry_run`, `force`).
 4. `add_components` — add `components[]` to `dir` (optional `type`, `name`, `module`, `author`, `license`, `dry_run`, `force`).
