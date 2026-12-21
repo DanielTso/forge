@@ -1,0 +1,94 @@
+name: Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit the recorded GIFs to the branch this runs on
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: record (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-latest }
+          - { os: macos, runner: macos-latest }
+          - { os: windows, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: charmbracelet/vhs-action@v3
+        with:
+          path: docs/demo/${{ matrix.os }}.tape
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: demo-${{ matrix.os }}
+          path: docs/demo/${{ matrix.os }}.gif
+          if-no-files-found: error
+
+      # VHS only waits for the prompt, so a reel of failing commands still records. Its text
+      # copy must contain every line of docs/demo/expected.
+      - name: Check the reel shows the tool working
+        shell: bash
+        run: |
+          f=docs/demo/${{ matrix.os }}.txt
+          checked=0
+          missing=0
+          while IFS= read -r line || [ -n "$line" ]; do
+            line=${line%$'\r'}
+            case "$line" in '' | '#'*) continue ;; esac
+            checked=$((checked + 1))
+            if ! grep -qF -- "$line" "$f"; then
+              echo "::error::The ${{ matrix.os }} reel does not show: $line"
+              missing=1
+            fi
+          done < docs/demo/expected
+          if [ "$checked" -eq 0 ]; then
+            echo "::error::docs/demo/expected lists nothing to check."
+            exit 1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "The ${{ matrix.os }} reel's last frame:"
+            tail -n 40 "$f"
+            exit 1
+          fi
+
+  publish:
+    needs: record
+    if: inputs.commit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: demo-*
+          merge-multiple: true
+          path: docs/demo
+      - name: Commit the GIFs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/demo/*.gif
+          if git diff --cached --quiet; then
+            echo "No GIF changed."
+            exit 0
+          fi
+          git commit -m "docs: re-record the per-OS demo GIFs"
+          git push origin "HEAD:${{ github.ref_name }}"

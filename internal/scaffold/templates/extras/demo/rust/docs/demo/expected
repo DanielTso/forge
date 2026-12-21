@@ -1,0 +1,4 @@
+# Strings every per-OS reel must show, one per line (blank lines and # lines are skipped).
+# demo.yml fails a reel whose text lacks any of them, so a reel of errors cannot pass.
+# Edit this when the output of the commands in body.tape changes.
+Hello, world!

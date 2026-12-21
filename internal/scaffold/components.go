@@ -29,6 +29,9 @@ type Component struct {
 	// Equivalents lists other paths where an existing setup of this component lives, which the
 	// tool would read instead of forge's file, in the order the tool looks for them.
 	Equivalents []string
+	// NextSteps are what the user still does by hand after the component's files are written:
+	// forge add never edits an existing file, so it says so instead. Empty for most components.
+	NextSteps []string
 }
 
 // AppliesTo reports whether the component makes sense for the project type typ.
@@ -56,6 +59,13 @@ var components = []Component{
 	{Name: "release", Description: "Tag-triggered release workflow (GoReleaser for Go, cross-built archives for Rust)", Extra: "release", Types: []string{"go-cli", "go-service", "go-web", "rust"},
 		// GoReleaser reads the first of these it finds, before .goreleaser.yaml.
 		Equivalents: []string{".config/goreleaser.yml", ".config/goreleaser.yaml", ".goreleaser.yml"}},
+	{Name: "demo", Description: "Per-OS VHS demo reels recorded and checked by a hand-started workflow", Extra: "demo", Types: []string{"go-cli", "rust"},
+		NextSteps: []string{
+			"Add ![demo](docs/demo/linux.gif) to your README, or one <details> block per OS with its GIF.",
+			"Push, then record the reels with: gh workflow run demo.yml",
+			"Add docs/demo/*.txt to .gitignore: VHS writes it when you record locally, and only the workflow reads it.",
+			"Edit docs/demo/expected when the output of the commands in docs/demo/body.tape changes.",
+		}},
 }
 
 // Components returns all components that can be added to a project.

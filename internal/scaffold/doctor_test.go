@@ -40,8 +40,8 @@ func TestDoctorFreshGoCLI(t *testing.T) {
 	if len(report.Upgrade.Advisories) != 0 {
 		t.Errorf("expected 0 upgrade advisories, got %+v", report.Upgrade.Advisories)
 	}
-	if !slices.Equal(report.Missing, []string{"dockerfile", "agents", "release"}) {
-		t.Errorf("Missing = %v, want [dockerfile agents release]", report.Missing)
+	if !slices.Equal(report.Missing, []string{"dockerfile", "agents", "release", "demo"}) {
+		t.Errorf("Missing = %v, want [dockerfile agents release demo]", report.Missing)
 	}
 
 	// Once the release files are written, doctor reports release as present.
@@ -373,5 +373,79 @@ func TestDoctorConfigFileIsNotAGoReleaserSetup(t *testing.T) {
 	}
 	if !slices.Contains(report.Missing, "release") {
 		t.Errorf("release should still be missing: %v", report.Missing)
+	}
+}
+
+func TestDoctorDemoWorkflowDoesNotCountAsCI(t *testing.T) {
+	dir, opts := newGoCLIProject(t)
+	if err := os.Remove(filepath.Join(dir, ".github", "workflows", "ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+	demo, err := LookupComponent("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	demoFiles, err := RenderComponent(opts, demo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, demoFiles, false); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if !slices.Contains(report.Missing, "ci") {
+		t.Errorf("ci should be missing when the only workflow is forge's demo.yml: %v", report.Missing)
+	}
+	if slices.Contains(report.Missing, "demo") {
+		t.Errorf("demo should be present: %v", report.Missing)
+	}
+}
+
+func TestDoctorListsDemoMissingForGoCLIAndRust(t *testing.T) {
+	for _, typ := range []string{"go-cli", "rust"} {
+		t.Run(typ, func(t *testing.T) {
+			dir := t.TempDir()
+			opts := Options{Name: "demo", Type: typ, Module: "example.com/demo"}
+			if err := opts.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			files, err := Render(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Write(dir, files, false); err != nil {
+				t.Fatal(err)
+			}
+			report, err := Diagnose(dir, "")
+			if err != nil {
+				t.Fatalf("Diagnose: %v", err)
+			}
+			if !slices.Contains(report.Missing, "demo") {
+				t.Fatalf("demo should be missing from a fresh project: %v", report.Missing)
+			}
+
+			demo, err := LookupComponent("demo")
+			if err != nil {
+				t.Fatal(err)
+			}
+			demoFiles, err := RenderComponent(opts, demo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Write(dir, demoFiles, false); err != nil {
+				t.Fatal(err)
+			}
+			report, err = Diagnose(dir, "")
+			if err != nil {
+				t.Fatalf("Diagnose after demo: %v", err)
+			}
+			if slices.Contains(report.Missing, "demo") {
+				t.Errorf("demo still missing after it was written: %v", report.Missing)
+			}
+		})
 	}
 }
