@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -31,14 +32,18 @@ const (
 	symDir      // symlink to an empty directory outside the project
 	symDirWithB // symlink to an outside directory that already holds a file named b
 	dangling    // symlink to a missing target
+	junDir      // Windows junction to an empty directory outside the project
+	junDirWithB // Windows junction to an outside directory that already holds a file named b
 )
 
 var kindNames = map[kind]string{
 	absent: "absent", regular: "regular file", directory: "directory", symFile: "symlink to outside file",
 	symDir: "symlink to outside dir", symDirWithB: "symlink to outside dir holding b", dangling: "dangling symlink",
+	junDir: "junction to outside dir", junDirWithB: "junction to outside dir holding b",
 }
 
-func (k kind) symlink() bool { return k >= symFile }
+func (k kind) symlink() bool  { return k >= symFile && k <= dangling }
+func (k kind) junction() bool { return k >= junDir }
 
 // state is one pre-existing filesystem layout over the universe CLAUDE.md, a, d, d/b.
 type state struct{ claude, a, d, db kind }
@@ -55,14 +60,18 @@ func (s state) needsSymlinks() bool {
 	return s.claude.symlink() || s.a.symlink() || s.d.symlink() || (s.d == directory && s.db.symlink())
 }
 
+func (s state) needsJunctions() bool {
+	return s.claude.junction() || s.a.junction() || s.d.junction() || (s.d == directory && s.db.junction())
+}
+
 // The universe: every kind at CLAUDE.md and a; d is any kind, and when d is a directory, d/b is any kind.
-// symDirWithB only matters at d (only d has a child in the file list).
+// symDirWithB and junDirWithB only matter at d (only d has a child in the file list).
 func states() []state {
-	top := []kind{absent, regular, directory, symFile, symDir, dangling}
+	top := []kind{absent, regular, directory, symFile, symDir, dangling, junDir}
 	var out []state
 	for _, c := range top {
 		for _, a := range top {
-			for _, d := range []kind{absent, regular, symDir, symDirWithB, dangling} {
+			for _, d := range []kind{absent, regular, symDir, symDirWithB, dangling, junDir, junDirWithB} {
 				out = append(out, state{c, a, d, absent})
 			}
 			for _, db := range top {
@@ -93,7 +102,8 @@ type entry struct {
 	perm            fs.FileMode
 }
 
-// snapshot records every node under root (project and outside dir), keyed by slash path.
+// snapshot records every node under root (project and outside dir), keyed by slash path. A symlink or
+// junction (ModeIrregular) is recorded as a link with its target and never read or descended into.
 func snapshot(t *testing.T, root string) map[string]entry {
 	t.Helper()
 	snap := map[string]entry{}
@@ -111,9 +121,13 @@ func snapshot(t *testing.T, root string) map[string]entry {
 		}
 		e := entry{perm: info.Mode().Perm()}
 		switch {
-		case info.Mode()&fs.ModeSymlink != 0:
-			e.typ = "symlink"
+		case info.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0:
+			e.typ = "link"
 			e.link, _ = os.Readlink(p)
+			if d.IsDir() {
+				snap[filepath.ToSlash(rel)] = e
+				return fs.SkipDir
+			}
 		case info.IsDir():
 			e.typ = "dir"
 		default:
@@ -141,7 +155,15 @@ func mustDo(t *testing.T, err error) {
 	}
 }
 
-// build creates root/outside (symlink targets) and root/proj laid out as s.
+// junction creates a Windows directory junction at link pointing to target.
+func junction(t *testing.T, target, link string) {
+	t.Helper()
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+		t.Fatalf("mklink /J %s %s: %v: %s", link, target, err, out)
+	}
+}
+
+// build creates root/outside (link targets) and root/proj laid out as s.
 func build(t *testing.T, root string, s state) (proj string) {
 	t.Helper()
 	out := filepath.Join(root, "outside")
@@ -167,6 +189,10 @@ func build(t *testing.T, root string, s state) (proj string) {
 			mustDo(t, os.Symlink(filepath.Join(out, "dirb"), p))
 		case dangling:
 			mustDo(t, os.Symlink(filepath.Join(out, "missing"), p))
+		case junDir:
+			junction(t, filepath.Join(out, "dir"), p)
+		case junDirWithB:
+			junction(t, filepath.Join(out, "dirb"), p)
 		}
 	}
 	place("CLAUDE.md", s.claude)
@@ -196,8 +222,8 @@ func check(t *testing.T, s state, force bool, order string) []violation {
 	}
 	changed := diff(pre, post)
 
-	// P1 all-or-nothing: without --force, a failed Write leaves the disk exactly as it found it.
-	if !force && err != nil && len(changed) > 0 {
+	// P1 all-or-nothing: a failed Write leaves the disk exactly as it found it, with or without --force.
+	if err != nil && len(changed) > 0 {
 		add("P1 all-or-nothing", "failed but changed: %s", strings.Join(changed, ", "))
 	}
 	// P2 no clobber: without --force, nothing that existed before is altered or removed.
@@ -283,12 +309,20 @@ func TestWriteSafety(t *testing.T) {
 	if !canLink && os.Getenv("WRITE_SAFETY_REQUIRE_SYMLINKS") == "1" {
 		t.Fatal("symlinks cannot be created here, and WRITE_SAFETY_REQUIRE_SYMLINKS=1")
 	}
+	canJunction := runtime.GOOS == "windows"
 	var all []violation
-	runs, skipped := 0, 0
+	runs, skipped, noJunction, junctionStates := 0, 0, 0, 0
 	for _, s := range states() {
 		if s.needsSymlinks() && !canLink {
 			skipped++
 			continue
+		}
+		if s.needsJunctions() {
+			if !canJunction {
+				noJunction++
+				continue
+			}
+			junctionStates++
 		}
 		for _, force := range []bool{false, true} {
 			for _, order := range []string{"sorted", "reversed"} {
@@ -297,8 +331,8 @@ func TestWriteSafety(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%s/%s: %d runs over %d states (x force x order); %d states skipped (no symlink privilege)",
-		runtime.GOOS, runtime.GOARCH, runs, len(states())-skipped, skipped)
+	t.Logf("%s/%s: %d runs over %d states (x force x order), %d with junctions; %d states skipped (no symlink privilege); %d states skipped (junctions need windows)",
+		runtime.GOOS, runtime.GOARCH, runs, len(states())-skipped-noJunction, junctionStates, skipped, noJunction)
 
 	byProp := map[string][]violation{}
 	for _, v := range all {

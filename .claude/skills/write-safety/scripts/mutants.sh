@@ -21,13 +21,14 @@ restore() { cp -p "$backup" "$target" && rm -f "$backup"; }
 trap restore EXIT INT TERM
 
 # id | property it must trip | perl substitution applied to scaffold.go (-0 slurps the whole file)
+# M5 and M6 first drop rejectSymlinksUnder's non-regular-file refusal, or no directory reaches rename.
 mutants=(
   'M1|P2 no clobber|s/func Write\(dir string, files \[\]File, force bool\) error \{\n\tif !force \{/func Write(dir string, files []File, force bool) error {\n\tif false {/'
   'M2|P1 all-or-nothing|s/\t\tif err := rejectSymlinksUnder\(dir, f.Path\); err != nil \{\n\t\t\treturn err\n\t\t\}\n\t\twrite = append/\t\twrite = append/'
   'M3|P3 containment|s/(func rejectSymlinksUnder\(dir, rel string\) error \{\n)/$1\treturn nil\n/'
   'M4|P4 keep CLAUDE.md|s/\t\tif f.KeepExisting && exists\(dir, f.Path\) \{\n\t\t\tcontinue\n\t\t\}\n//'
-  'M5|P5 force scope|s/(\tif err := os.Rename\(tmpName, target\); err != nil \{)/\t_ = os.RemoveAll(target)\n$1/'
-  'M6|P6 no litter|s/(\tif err := os.Rename\(tmpName, target\); err != nil \{\n)\t\t_ = os.Remove\(tmpName\)\n/$1/'
+  'M5|P5 force scope|s/\tif !info.Mode\(\).IsRegular\(\) \{\n\t\treturn fmt.Errorf\("%s exists and is not a regular file", filepath.ToSlash\(clean\)\)\n\t\}\n//; s/(\tif err := os.Rename\(tmpName, target\); err != nil \{)/\t_ = os.RemoveAll(target)\n$1/'
+  'M6|P6 no litter|s/\tif !info.Mode\(\).IsRegular\(\) \{\n\t\treturn fmt.Errorf\("%s exists and is not a regular file", filepath.ToSlash\(clean\)\)\n\t\}\n//; s/(\tif err := os.Rename\(tmpName, target\); err != nil \{\n)\t\t_ = os.Remove\(tmpName\)\n/$1/'
   'M7|P7 complete on success|s/tmp.Chmod\(mode\)/tmp.Chmod(0o600)/'
 )
 

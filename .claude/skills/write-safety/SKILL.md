@@ -27,17 +27,19 @@ every case in this universe:
 - **Pre-existing state.** `CLAUDE.md`, `a` and `d` can each be absent, a regular file, a directory, a
   symlink to an outside file, a symlink to an outside directory, or a dangling symlink. `d` can also be a
   symlink to an outside directory that already holds `b`. When `d` is a directory, `d/b` takes any of the
-  first six. That gives 396 states.
+  first six. That gives 396 states. On Windows each of these paths can also be a junction (`mklink /J`) to an
+  outside directory, and `d` a junction to the directory that holds `b`: 290 more states, 686 in all. Off
+  Windows the junction states are skipped and the log says so.
 - **Flags and order.** Each state runs with `force` false and true, and with the file list in sorted
   order (what `new`/`init` pass) and reversed order. `add` passes component order, which is not sorted.
-  That makes 1,584 runs.
+  That makes 2,744 runs on Windows and 1,584 on Linux.
 - **Evidence.** For each run, the whole temp tree (project plus an `outside/` directory that the symlinks
-  point into) is snapshotted before and after without following links. A snapshot records type, content
+  point into) is snapshotted before and after without following links (a junction is recorded as a link). A snapshot records type, content
   hash, link target and permissions. Then seven properties are checked:
 
 | ID | Property (plain words) | Code it guards |
 |---|---|---|
-| P1 all-or-nothing | Without `--force`, a failed Write leaves the disk exactly as it found it. | `Write` (conflict check before any write), `Conflicts`, `checkParentDirs` |
+| P1 all-or-nothing | A Write that fails (in this universe, always a refusal) leaves the disk exactly as it found it, with or without `--force`. | `Write` (conflict check before any write), `Conflicts`, `checkParentDirs` |
 | P2 no clobber | Without `--force`, nothing that existed before is altered or removed. | `Write`, `Conflicts` |
 | P3 containment | Nothing outside the project directory changes, with or without `--force`. | `rejectSymlinksUnder`, `writeFileAtomic` |
 | P4 keep CLAUDE.md | An existing `CLAUDE.md` of any kind is left as it is, also with `--force`. | `Write`'s `KeepExisting` skip, `exists`, `Conflicts` |
@@ -54,12 +56,13 @@ pre-existing state, the `Write` call and its error, and which nodes changed.
 .claude/skills/write-safety/scripts/check.sh
 ```
 
-About a minute. It needs Go and git bash; on Windows it also needs WSL.
+About 3 minutes on Windows, where each junction is made by a `cmd /c mklink /J` call, and about 3 seconds
+on the Linux leg. It needs Go and git bash; on Windows it also needs WSL.
 
 - **Host leg.** `go test -count=1 -v -run TestWriteSafety ./.claude/skills/write-safety/harness` with the
   repo's Go. The package sits under `.claude/`, so `go test ./...` and golangci-lint never see it.
 - **Linux leg, Windows only.** Creating symlinks on Windows needs Developer Mode, so without it the host
-  leg skips the 351 symlink states and says so. With Developer Mode on, the host leg covers all 396. `check.sh` then cross-compiles the harness
+  leg skips the 351 symlink states and says so. With Developer Mode on, the host leg covers all 686. `check.sh` then cross-compiles the harness
   (`GOOS=linux go test -c`) to `C:/tmp/write-safety/` and runs it in the default WSL distro with
   `WRITE_SAFETY_REQUIRE_SYMLINKS=1`. Pick another distro with `WRITE_SAFETY_WSL_DISTRO`. If WSL is
   missing, the leg reports `SKIPPED` and the check fails: symlink states unverified is not a pass.
@@ -71,7 +74,7 @@ Prove the harness can still fail (run it after editing the harness or the guarde
 .claude/skills/write-safety/scripts/mutants.sh        # or: mutants.sh M3
 ```
 
-It takes about 6 minutes. It applies seven one-line breaks of `scaffold.go`, one per property, and requires each property's
+It takes about 20 minutes. It applies seven one-line breaks of `scaffold.go`, one per property, and requires each property's
 violation count to rise above an unmodified baseline. It restores `scaffold.go` byte for byte on exit,
 even on error or Ctrl-C. The breaks are:
 
@@ -79,9 +82,13 @@ even on error or Ctrl-C. The breaks are:
 - M2: Write's symlink pre-check dropped.
 - M3: `rejectSymlinksUnder` returns nil.
 - M4: the `KeepExisting` skip dropped.
-- M5: `RemoveAll(target)` before rename.
-- M6: the temp file kept on rename failure.
+- M5: the non-regular-file refusal dropped, and `RemoveAll(target)` before rename.
+- M6: the non-regular-file refusal dropped, and the temp file kept on rename failure.
 - M7: mode 0600.
+
+There is no mutant for `os.ModeIrregular` in `linkModes`. Dropping it was tried and every property still
+holds: a junction is still refused as a non-directory parent or a non-regular target, only with a less
+specific message. The bit governs the wording of the refusal, not whether it happens.
 
 `DRIFTED` means a pattern no longer matches the code: update the pattern in `mutants.sh` to the new
 code. `MISSED` means the harness has a hole: fix the harness.
@@ -102,15 +109,15 @@ code. `MISSED` means the harness has a hole: fix the harness.
 ## Coverage record
 
 - **Covered code**, all in `internal/scaffold/scaffold.go`:
-  - `Write`, `Conflicts`, `checkParentDirs`, `rejectSymlinksUnder`, `writeFileAtomic`, `exists`
+  - `Write`, `Conflicts`, `checkParentDirs`, `rejectSymlinksUnder`, `linkModes`, `writeFileAtomic`, `exists`
   - `File.KeepExisting` and `keepExistingPaths`
 - **Callers it stands for:**
   - `cmd/generate.go` (`new`, `init`: `scaffold.Write(dir, files, g.force)`)
   - `cmd/add.go` (`add`: component-ordered, de-duplicated files)
   - `internal/mcp/server.go` (`new_project`, `add_components`)
-- **Sync commit: `3e51844`.** At this commit the harness was confirmed to describe the covered code. To
+- **Sync commit: `d94e03f`.** At this commit the harness was confirmed to describe the covered code. To
   see whether it needs another look:
-  `git log --oneline 3e51844..HEAD -- internal/scaffold/scaffold.go cmd/add.go cmd/generate.go internal/mcp/server.go`.
+  `git log --oneline d94e03f..HEAD -- internal/scaffold/scaffold.go cmd/add.go cmd/generate.go internal/mcp/server.go`.
   For each commit that changed a covered function or its callers' use of `Write`, confirm the properties
   still state the intended promise. Then run `check.sh` and `mutants.sh`. Move the sync commit forward
   only after both say the harness still describes the code. Use `/maintain-formal-verification-skill`
@@ -121,11 +128,12 @@ code. `MISSED` means the harness has a hole: fix the harness.
 
 - **Concurrency.** Another process changing the directory between `Conflicts` and `rename`
   (time-of-check to time-of-use). The harness runs forge alone.
-- **Hard links, junctions and reparse points** other than symlinks; case-insensitive name clashes (`A`
-  vs `a`); file systems other than NTFS and ext4; permission-denied directories. A review of `3e51844`
-  measured two junction cases by hand. A junction used as a parent (`docs` junctioned outside the project) is
-  now refused by `checkParentDirs`; before that commit, `Write` wrote through it. A junction at a final target
-  path, with `--force`, is untested.
+- **Hard links, and reparse points other than symlinks and junctions** (`linkModes` refuses every
+  name-surrogate reparse point, but only junctions are modelled); case-insensitive name clashes (`A` vs `a`);
+  file systems other than NTFS and ext4; permission-denied directories; FIFOs, sockets and devices at a target
+  path (refused by code, not modelled).
+- **I/O errors while writing.** A read-only or locked file, or a full disk, fails `rename` or `CreateTemp`
+  after earlier files were written. The harness models no I/O errors, so P1 covers refusals only.
 - **Write order** beyond sorted and reversed, deeper nesting than one directory, and more than three
   files. The properties are per-path, so larger lists combine the same cases, but this is not proven.
 - **Rendering** (what is in the files) and detection. Also `forge upgrade`, which rewrites existing
