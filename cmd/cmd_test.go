@@ -954,3 +954,46 @@ func TestReservedCSharpNameRefusedOnlyForNew(t *testing.T) {
 		t.Errorf("dependabot.yml not written: %v", err)
 	}
 }
+
+func TestAddReleaseWritesGoReleaserFiles(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := run(t, "new", "relproj", "-t", "go-cli", "-o", dir, "--no-git", "-m", "example.com/relproj"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	t.Chdir(filepath.Join(dir, "relproj"))
+	if _, err := os.Stat(".goreleaser.yaml"); err == nil {
+		t.Fatal("forge new must not write .goreleaser.yaml")
+	}
+	if out, err := run(t, "add", "release"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	gr, err := os.ReadFile(".goreleaser.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gr), "main: ./cmd/relproj\n") || !strings.Contains(string(gr), "binary: relproj\n") {
+		t.Errorf(".goreleaser.yaml:\n%s", gr)
+	}
+	if _, err := os.Stat(filepath.Join(".github", "workflows", "release.yml")); err != nil {
+		t.Errorf("release.yml not written: %v", err)
+	}
+	// Running it again would overwrite, so it is refused.
+	if _, err := run(t, "add", "release"); err == nil {
+		t.Error("second add release should refuse to overwrite")
+	}
+}
+
+func TestAddReleaseRefusedForPython(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.WriteFile("pyproject.toml", []byte("[project]\nname = \"pyapp\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "add", "release")
+	if err == nil || !strings.Contains(err.Error(), `component "release" does not apply to project type "python"`) {
+		t.Fatalf("want a does-not-apply error, got %v\n%s", err, out)
+	}
+	if _, statErr := os.Stat(".github"); statErr == nil {
+		t.Error("refused add wrote files")
+	}
+}

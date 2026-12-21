@@ -40,8 +40,71 @@ func TestDoctorFreshGoCLI(t *testing.T) {
 	if len(report.Upgrade.Advisories) != 0 {
 		t.Errorf("expected 0 upgrade advisories, got %+v", report.Upgrade.Advisories)
 	}
-	if !slices.Equal(report.Missing, []string{"dockerfile", "agents"}) {
-		t.Errorf("Missing = %v, want [dockerfile agents]", report.Missing)
+	if !slices.Equal(report.Missing, []string{"dockerfile", "agents", "release"}) {
+		t.Errorf("Missing = %v, want [dockerfile agents release]", report.Missing)
+	}
+
+	// Once the release files are written, doctor reports release as present.
+	rel, err := LookupComponent("release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	relFiles, err := RenderComponent(opts, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, relFiles, false); err != nil {
+		t.Fatal(err)
+	}
+	report, err = Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose after release: %v", err)
+	}
+	if slices.Contains(report.Missing, "release") {
+		t.Errorf("release still missing after it was written: %v", report.Missing)
+	}
+	found := false
+	for _, c := range report.Compatible {
+		if c.Name == "release" && c.Present {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("release not reported present: %+v", report.Compatible)
+	}
+}
+
+func TestDoctorSkipsReleaseWhereItDoesNotApply(t *testing.T) {
+	for _, typ := range []string{"python", "go-lib"} {
+		t.Run(typ, func(t *testing.T) {
+			dir := t.TempDir()
+			opts := Options{Name: "demo", Type: typ, Module: "example.com/demo"}
+			if err := opts.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			files, err := Render(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Write(dir, files, false); err != nil {
+				t.Fatal(err)
+			}
+			report, err := Diagnose(dir, "")
+			if err != nil {
+				t.Fatalf("Diagnose: %v", err)
+			}
+			if report.Type != typ {
+				t.Fatalf("Type = %q, want %q", report.Type, typ)
+			}
+			if slices.Contains(report.Missing, "release") {
+				t.Errorf("release listed as missing for %s: %v", typ, report.Missing)
+			}
+			for _, c := range report.Compatible {
+				if c.Name == "release" {
+					t.Errorf("release listed as compatible for %s", typ)
+				}
+			}
+		})
 	}
 }
 

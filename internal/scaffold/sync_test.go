@@ -25,20 +25,31 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ActionPins(): %v", err)
 	}
-	usesMatches := usesRe.FindAllStringSubmatch(ciContent, -1)
-	if len(usesMatches) == 0 {
-		t.Fatalf("no uses: action pins found in %s", ciPath)
+	// forge's own release workflow shares action majors with the release templates too.
+	releasePath := filepath.Join("..", "..", ".github", "workflows", "release.yml")
+	releaseBytes, err := os.ReadFile(releasePath)
+	if err != nil {
+		t.Fatalf("read %s: %v", releasePath, err)
 	}
-	for _, m := range usesMatches {
-		action, ref := m[2], m[3]
-		major, _ := strconv.Atoi(m[4])
-		pin, ok := actionPins[action]
-		if !ok {
-			continue
+	for _, wf := range []struct{ path, content string }{
+		{ciPath, ciContent},
+		{releasePath, strings.ReplaceAll(string(releaseBytes), "\r\n", "\n")},
+	} {
+		usesMatches := usesRe.FindAllStringSubmatch(wf.content, -1)
+		if len(usesMatches) == 0 {
+			t.Fatalf("no uses: action pins found in %s", wf.path)
 		}
-		if major != pin.Major {
-			t.Errorf("%s pins %s@%s (major v%d), but template ActionPins() pins %s@%s (major v%d)",
-				ciPath, action, ref, major, action, pin.Ref, pin.Major)
+		for _, m := range usesMatches {
+			action, ref := m[2], m[3]
+			major, _ := strconv.Atoi(m[4])
+			pin, ok := actionPins[action]
+			if !ok {
+				continue
+			}
+			if major != pin.Major {
+				t.Errorf("%s pins %s@%s (major v%d), but template ActionPins() pins %s@%s (major v%d)",
+					wf.path, action, ref, major, action, pin.Ref, pin.Major)
+			}
 		}
 	}
 

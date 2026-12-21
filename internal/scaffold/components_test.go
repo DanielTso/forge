@@ -29,9 +29,13 @@ func TestDetect(t *testing.T) {
 		{"go lib", map[string]string{"go.mod": "module example.com/lib\n\ngo 1.22.1\n"},
 			Detected{Type: "go-lib", Module: "example.com/lib", GoVersion: "1.22"}},
 		{"go cli single cmd", map[string]string{"go.mod": "module m\n\ngo 1.24\n", "cmd/tool/main.go": "package main"},
-			Detected{Type: "go-cli", Name: "tool", Module: "m", GoVersion: "1.24"}},
+			Detected{Type: "go-cli", Name: "tool", Module: "m", GoVersion: "1.24", GoMain: "./cmd/tool"}},
 		{"go cli many cmds", map[string]string{"go.mod": "module m\n", "cmd/a/main.go": "x", "cmd/b/main.go": "x"},
 			Detected{Type: "go-cli", Module: "m"}},
+		{"go cli cmd dir without main.go leaves GoMain empty", map[string]string{"go.mod": "module m\n", "cmd/tool/run.go": "package main"},
+			Detected{Type: "go-cli", Name: "tool", Module: "m"}},
+		{"go cli cmd and root main.go prefers cmd", map[string]string{"go.mod": "module m\n", "cmd/tool/main.go": "package main", "main.go": "package main"},
+			Detected{Type: "go-cli", Name: "tool", Module: "m", GoMain: "./cmd/tool"}},
 		{"python", map[string]string{"pyproject.toml": "[build-system]\nname = \"wrong\"\n\n[project]\nname = \"pyname\"\n"},
 			Detected{Type: "python", Name: "pyname"}},
 		{"node", map[string]string{"package.json": `{"name": "nodename", "version": "1.0.0"}`},
@@ -66,13 +70,13 @@ func TestDetect(t *testing.T) {
 			Detected{Type: "rust", Name: "rustname"}},
 		{"go.mod directory ignored", map[string]string{"go.mod/": ""}, Detected{Type: "generic"}},
 		{"go cli root main.go", map[string]string{"go.mod": "module github.com/me/my-cli\n", "main.go": "// comment\n/* block */\npackage main\nfunc main() {}\n"},
-			Detected{Type: "go-cli", Name: "my-cli", Module: "github.com/me/my-cli"}},
+			Detected{Type: "go-cli", Name: "my-cli", Module: "github.com/me/my-cli", GoMain: "."}},
 		{"go cli root main.go v2 suffix skipped", map[string]string{"go.mod": "module github.com/me/my-cli/v2\n", "main.go": "package main\n"},
-			Detected{Type: "go-cli", Name: "", Module: "github.com/me/my-cli/v2"}},
+			Detected{Type: "go-cli", Name: "", Module: "github.com/me/my-cli/v2", GoMain: "."}},
 		{"go cli root main.go v-prefixed host and name", map[string]string{"go.mod": "module vercel.com/me/vault\n", "main.go": "package main\n"},
-			Detected{Type: "go-cli", Name: "vault", Module: "vercel.com/me/vault"}},
+			Detected{Type: "go-cli", Name: "vault", Module: "vercel.com/me/vault", GoMain: "."}},
 		{"go cli root main.go invalid module base skipped", map[string]string{"go.mod": "module github.com/me/123bad\n", "main.go": "package main\n"},
-			Detected{Type: "go-cli", Name: "", Module: "github.com/me/123bad"}},
+			Detected{Type: "go-cli", Name: "", Module: "github.com/me/123bad", GoMain: "."}},
 		{"go lib root main.go non-main package", map[string]string{"go.mod": "module github.com/me/lib\n", "main.go": "package lib\n"},
 			Detected{Type: "go-lib", Name: "", Module: "github.com/me/lib"}},
 		{"java pom with parent", map[string]string{"pom.xml": `<project xmlns="http://maven.apache.org/POM/4.0.0"><parent><artifactId>spring-boot-starter-parent</artifactId></parent><artifactId>orders-api</artifactId></project>`},
@@ -299,5 +303,85 @@ func TestRenderExtraFallbackAndError(t *testing.T) {
 	}
 	if _, err := RenderExtra(newOpts(t, "go-cli"), "does-not-exist"); err == nil {
 		t.Error("expected error for unknown extra")
+	}
+}
+
+func TestReleaseComponent(t *testing.T) {
+	c, err := LookupComponent("release")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, typ := range []string{"go-cli", "go-service", "go-web"} {
+		t.Run(typ, func(t *testing.T) {
+			files, err := RenderComponent(newOpts(t, typ), c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := paths(files)
+			if len(got) != 2 {
+				t.Fatalf("want .goreleaser.yaml and release.yml, got %v", got)
+			}
+			gr := string(got[".goreleaser.yaml"].Content)
+			for _, want := range []string{"main: ./cmd/my-proj\n", "binary: my-proj\n", "-X main.version={{.Version}}", "-X main.commit={{.ShortCommit}}", `"{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"`} {
+				if !strings.Contains(gr, want) {
+					t.Errorf(".goreleaser.yaml missing %q:\n%s", want, gr)
+				}
+			}
+			wf := string(got[".github/workflows/release.yml"].Content)
+			for _, want := range []string{"goreleaser/goreleaser-action@", "release --clean", `tags: ["v*"]`, "contents: write"} {
+				if !strings.Contains(wf, want) {
+					t.Errorf("release.yml missing %q:\n%s", want, wf)
+				}
+			}
+		})
+	}
+
+	t.Run("root main package", func(t *testing.T) {
+		o := newOpts(t, "go-cli")
+		o.GoMain = "."
+		files, err := RenderComponent(o, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gr := string(paths(files)[".goreleaser.yaml"].Content); !strings.Contains(gr, "main: .\n") {
+			t.Errorf("want main: . in:\n%s", gr)
+		}
+	})
+
+	t.Run("rust", func(t *testing.T) {
+		files, err := RenderComponent(newOpts(t, "rust"), c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := paths(files)
+		if len(got) != 1 {
+			t.Fatalf("want only release.yml, got %v", got)
+		}
+		wf := string(got[".github/workflows/release.yml"].Content)
+		for _, want := range []string{"BIN: my-proj", "gh release create", "cargo build --release --locked --target", "${{ matrix.target }}"} {
+			if !strings.Contains(wf, want) {
+				t.Errorf("release.yml missing %q:\n%s", want, wf)
+			}
+		}
+		if strings.Contains(wf, "<%") {
+			t.Errorf("unrendered template in:\n%s", wf)
+		}
+	})
+
+	for _, typ := range []string{"go-lib", "python", "generic", "node"} {
+		_, err := RenderComponent(newOpts(t, typ), c)
+		if err == nil || !strings.Contains(err.Error(), "does not apply to project type") {
+			t.Errorf("%s: want a does-not-apply error, got %v", typ, err)
+		}
+	}
+}
+
+func TestGoMainDefaultsAndPassThrough(t *testing.T) {
+	if o := newOpts(t, "go-cli"); o.GoMain != "./cmd/my-proj" {
+		t.Errorf("GoMain = %q, want ./cmd/my-proj", o.GoMain)
+	}
+	if o := newOpts(t, "python"); o.GoMain != "" {
+		t.Errorf("non-Go GoMain = %q, want empty", o.GoMain)
 	}
 }

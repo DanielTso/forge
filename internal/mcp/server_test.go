@@ -505,3 +505,78 @@ func decodeToolResult(t *testing.T, r rpcResp) toolCallResult {
 	}
 	return tc
 }
+
+func callTool(name string, id int, args map[string]any, t *testing.T) string {
+	return mustJSON(t, map[string]any{
+		"jsonrpc": "2.0", "id": id, "method": "tools/call",
+		"params": map[string]any{"name": name, "arguments": args},
+	})
+}
+
+func TestReleaseComponentOverMCP(t *testing.T) {
+	goDir := t.TempDir()
+	// An existing repo with main at the root, not under cmd/.
+	for name, body := range map[string]string{
+		"go.mod":  "module example.com/tool\n\ngo 1.24\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(goDir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pyDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(pyDir, "pyproject.toml"), []byte("[project]\nname = \"pyapp\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	resps := runSession(t,
+		callTool("list_types", 1, map[string]any{}, t),
+		callTool("add_components", 2, map[string]any{"dir": goDir, "components": []string{"release"}}, t),
+		callTool("add_components", 3, map[string]any{"dir": pyDir, "components": []string{"release"}}, t),
+	)
+	if len(resps) != 3 {
+		t.Fatalf("got %d responses, want 3", len(resps))
+	}
+
+	var payload struct {
+		Components []struct {
+			Name  string   `json:"name"`
+			Types []string `json:"types"`
+		} `json:"components"`
+	}
+	tc := decodeToolResult(t, resps[0])
+	if err := json.Unmarshal([]byte(tc.Content[0].Text), &payload); err != nil {
+		t.Fatal(err)
+	}
+	var types []string
+	for _, c := range payload.Components {
+		if c.Name == "release" {
+			types = c.Types
+		}
+	}
+	if strings.Join(types, ",") != "go-cli,go-service,go-web,rust" {
+		t.Errorf("list_types release types = %v", types)
+	}
+
+	if tc := decodeToolResult(t, resps[1]); tc.IsError {
+		t.Fatalf("add_components release returned isError: %s", tc.Content[0].Text)
+	}
+	gr, err := os.ReadFile(filepath.Join(goDir, ".goreleaser.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gr), "main: .\n") || !strings.Contains(string(gr), "binary: tool\n") {
+		t.Errorf(".goreleaser.yaml should build the root package as tool:\n%s", gr)
+	}
+	if _, err := os.Stat(filepath.Join(goDir, ".github", "workflows", "release.yml")); err != nil {
+		t.Errorf("release.yml not written: %v", err)
+	}
+
+	tc = decodeToolResult(t, resps[2])
+	if !tc.IsError || !strings.Contains(tc.Content[0].Text, "does not apply to project type") {
+		t.Errorf("python release should be refused, got isError=%v %v", tc.IsError, tc.Content)
+	}
+	if _, err := os.Stat(filepath.Join(pyDir, ".github")); err == nil {
+		t.Error("refused add_components wrote files")
+	}
+}
