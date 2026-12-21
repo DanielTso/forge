@@ -25,16 +25,17 @@ func TestTemplateAndCIVersionsInSync(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ActionPins(): %v", err)
 	}
-	// forge's own release workflow shares action majors with the release templates too.
-	releasePath := filepath.Join("..", "..", ".github", "workflows", "release.yml")
-	releaseBytes, err := os.ReadFile(releasePath)
-	if err != nil {
-		t.Fatalf("read %s: %v", releasePath, err)
+	// forge's own release and demo workflows share action majors with the release and demo templates too.
+	workflows := []struct{ path, content string }{{ciPath, ciContent}}
+	for _, name := range []string{"release.yml", "demo.yml"} {
+		wfPath := filepath.Join("..", "..", ".github", "workflows", name)
+		wfBytes, err := os.ReadFile(wfPath)
+		if err != nil {
+			t.Fatalf("read %s: %v", wfPath, err)
+		}
+		workflows = append(workflows, struct{ path, content string }{wfPath, strings.ReplaceAll(string(wfBytes), "\r\n", "\n")})
 	}
-	for _, wf := range []struct{ path, content string }{
-		{ciPath, ciContent},
-		{releasePath, strings.ReplaceAll(string(releaseBytes), "\r\n", "\n")},
-	} {
+	for _, wf := range workflows {
 		usesMatches := usesRe.FindAllStringSubmatch(wf.content, -1)
 		if len(usesMatches) == 0 {
 			t.Fatalf("no uses: action pins found in %s", wf.path)
