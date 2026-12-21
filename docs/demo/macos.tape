@@ -5,6 +5,8 @@
 # The install step really installs forge on this machine (needs Homebrew).
 
 Output docs/demo/macos.gif
+# Plain-text copy of every frame: demo.yml checks it to fail a reel that shows an error.
+Output docs/demo/macos.txt
 
 Set Shell "zsh"
 Source docs/demo/settings.tape

@@ -52,6 +52,18 @@ jobs:
           path: docs/demo/${{ matrix.os }}.gif
           if-no-files-found: error
 
+      # VHS only waits for the prompt, so a reel of failing commands still records. Its text
+      # copy must show the new project running and its tests passing.
+      - name: Check the reel shows forge working
+        shell: bash
+        run: |
+          f=docs/demo/${{ matrix.os }}.txt
+          if ! grep -q 'Hello from greet!' "$f" || ! grep -qE '^ok +github\.com/me/greet/internal/app' "$f"; then
+            echo "::error::The ${{ matrix.os }} reel does not show forge working. Its last frame:"
+            tail -n 40 "$f"
+            exit 1
+          fi
+
   publish:
     needs: record
     if: inputs.commit

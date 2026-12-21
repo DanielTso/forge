@@ -5,6 +5,8 @@
 # The install step really installs forge on this machine (needs sudo and apt).
 
 Output docs/demo/linux.gif
+# Plain-text copy of every frame: demo.yml checks it to fail a reel that shows an error.
+Output docs/demo/linux.txt
 
 Set Shell "bash"
 Source docs/demo/settings.tape

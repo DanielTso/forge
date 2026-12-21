@@ -6,6 +6,8 @@
 # Once winget-pkgs#498190 merges, show `winget install DanielTso.forge` instead of the two Scoop lines.
 
 Output docs/demo/windows.gif
+# Plain-text copy of every frame: demo.yml checks it to fail a reel that shows an error.
+Output docs/demo/windows.txt
 
 Set Shell "pwsh"
 Source docs/demo/settings.tape

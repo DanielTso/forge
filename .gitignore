@@ -8,3 +8,6 @@ coverage.txt
 .idea/
 .vscode/
 .DS_Store
+
+# Text frames VHS writes next to the demo GIFs (checked in CI, not committed).
+docs/demo/*.txt
