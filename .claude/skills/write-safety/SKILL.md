@@ -1,6 +1,6 @@
 ---
 name: write-safety
-description: Exhaustively checks forge's file-writing promise (scaffold.Write, used by forge new/init/add and the MCP new_project/add_components tools) against every pre-existing filesystem state in a bounded universe — no overwrite without --force, all-or-nothing on refusal, never through symlinks, never touching an existing CLAUDE.md. Use before merging any change to Write, Conflicts, rejectSymlinksUnder, writeFileAtomic, exists, Kept, or File.KeepExisting in internal/scaffold/scaffold.go, or to how cmd/add.go, cmd/generate.go or internal/mcp/server.go call them.
+description: Exhaustively checks forge's file-writing promise (scaffold.Write, used by forge new/init/add and the MCP new_project/add_components tools) against every pre-existing filesystem state in a bounded universe — no overwrite without --force, all-or-nothing on refusal, never through symlinks, never touching an existing CLAUDE.md. Use before merging any change to Write, Conflicts, checkParentDirs, rejectSymlinksUnder, writeFileAtomic, exists, Kept, or File.KeepExisting in internal/scaffold/scaffold.go, or to how cmd/add.go, cmd/generate.go or internal/mcp/server.go call them.
 ---
 
 # Write safety
@@ -37,7 +37,7 @@ every case in this universe:
 
 | ID | Property (plain words) | Code it guards |
 |---|---|---|
-| P1 all-or-nothing | Without `--force`, a failed Write leaves the disk exactly as it found it. | `Write` (conflict check before any write), `Conflicts` |
+| P1 all-or-nothing | Without `--force`, a failed Write leaves the disk exactly as it found it. | `Write` (conflict check before any write), `Conflicts`, `checkParentDirs` |
 | P2 no clobber | Without `--force`, nothing that existed before is altered or removed. | `Write`, `Conflicts` |
 | P3 containment | Nothing outside the project directory changes, with or without `--force`. | `rejectSymlinksUnder`, `writeFileAtomic` |
 | P4 keep CLAUDE.md | An existing `CLAUDE.md` of any kind is left as it is, also with `--force`. | `Write`'s `KeepExisting` skip, `exists`, `Conflicts` |
@@ -54,12 +54,12 @@ pre-existing state, the `Write` call and its error, and which nodes changed.
 .claude/skills/write-safety/scripts/check.sh
 ```
 
-About 20 seconds. It needs Go and git bash; on Windows it also needs WSL.
+About a minute. It needs Go and git bash; on Windows it also needs WSL.
 
 - **Host leg.** `go test -count=1 -v -run TestWriteSafety ./.claude/skills/write-safety/harness` with the
   repo's Go. The package sits under `.claude/`, so `go test ./...` and golangci-lint never see it.
 - **Linux leg, Windows only.** Creating symlinks on Windows needs Developer Mode, so without it the host
-  leg skips the 351 symlink states and says so. `check.sh` then cross-compiles the harness
+  leg skips the 351 symlink states and says so. With Developer Mode on, the host leg covers all 396. `check.sh` then cross-compiles the harness
   (`GOOS=linux go test -c`) to `C:/tmp/write-safety/` and runs it in the default WSL distro with
   `WRITE_SAFETY_REQUIRE_SYMLINKS=1`. Pick another distro with `WRITE_SAFETY_WSL_DISTRO`. If WSL is
   missing, the leg reports `SKIPPED` and the check fails: symlink states unverified is not a pass.
@@ -71,7 +71,7 @@ Prove the harness can still fail (run it after editing the harness or the guarde
 .claude/skills/write-safety/scripts/mutants.sh        # or: mutants.sh M3
 ```
 
-It applies seven one-line breaks of `scaffold.go`, one per property, and requires each property's
+It takes about 6 minutes. It applies seven one-line breaks of `scaffold.go`, one per property, and requires each property's
 violation count to rise above an unmodified baseline. It restores `scaffold.go` byte for byte on exit,
 even on error or Ctrl-C. The breaks are:
 
@@ -86,36 +86,6 @@ even on error or Ctrl-C. The breaks are:
 `DRIFTED` means a pattern no longer matches the code: update the pattern in `mutants.sh` to the new
 code. `MISSED` means the harness has a hole: fix the harness.
 
-## Known finding (open, not fixed)
-
-**P1 fails on Windows.** The host leg's expected output at the sync commit is exactly
-`P1 all-or-nothing: 3 violation(s)`, all with `d=regular file`, `force=false`, sorted order. The Linux leg
-passes all 1,584 runs.
-
-In the code's terms:
-
-1. A regular **file** sits where forge needs a **directory**, for example a file named `docs` when the
-   project needs `docs/README.md`.
-2. `Conflicts` calls `os.Lstat("docs/README.md")`. On Windows that returns `ERROR_PATH_NOT_FOUND`, which
-   Go maps to `fs.ErrNotExist`, so it is not a conflict. On Linux it returns `ENOTDIR`, which is not
-   `ErrNotExist`, so `Conflicts` errors out before any write.
-3. `rejectSymlinksUnder` passes too: `docs` is not a symlink.
-4. `Write` writes the files that sort before `docs/` and then fails in `writeFileAtomic`'s `MkdirAll`.
-
-Reproduced through the real CLI on Windows (verify-skill evidence kept at
-`C:/tmp/forge-verify/20261220-183336-818/evidence/repro-*`):
-
-- `forge init -t generic -y --no-git` in a folder that holds only a file `docs` exits 1 with
-  `Error: mkdir …\docs: The system cannot find the path specified.`
-- It has already written 9 files: `.editorconfig`, `.github/*`, `.gitignore`, `CHANGELOG.md`,
-  `CONTRIBUTING.md`, `LICENSE`, `README.md`.
-- Re-running then refuses with `9 file(s) already exist`, all of them forge's own leftovers.
-- The user's `docs` file is untouched: no data loss, but a half-written project and a misleading error.
-
-A fix belongs in `Conflicts`/`Write`. For example, treat a path whose parent exists as a non-directory as
-a conflict or an error, on every OS. Fixing it should take the Windows host leg to a full pass. Then
-delete this section and move the sync commit.
-
 ## Read a failure: real bug or modelling error?
 
 - **The harness changed nothing in product code**, so a new violation after a product change is a real
@@ -127,32 +97,35 @@ delete this section and move the sync commit.
   commit, and rerun `mutants.sh`.
 - Never make a property pass by narrowing `states()`, dropping a leg, or adding a skip. Those are the
   scope of the claim.
-- Counts other than the known finding's, on either leg, are new.
+- At the sync commit both legs pass with no violations, so any violation on either leg is new.
 
 ## Coverage record
 
 - **Covered code**, all in `internal/scaffold/scaffold.go`:
-  - `Write`, `Conflicts`, `rejectSymlinksUnder`, `writeFileAtomic`, `exists`
+  - `Write`, `Conflicts`, `checkParentDirs`, `rejectSymlinksUnder`, `writeFileAtomic`, `exists`
   - `File.KeepExisting` and `keepExistingPaths`
 - **Callers it stands for:**
   - `cmd/generate.go` (`new`, `init`: `scaffold.Write(dir, files, g.force)`)
   - `cmd/add.go` (`add`: component-ordered, de-duplicated files)
   - `internal/mcp/server.go` (`new_project`, `add_components`)
-- **Sync commit: `f058da5`.** At this commit the harness was confirmed to describe the covered code. To
+- **Sync commit: `3e51844`.** At this commit the harness was confirmed to describe the covered code. To
   see whether it needs another look:
-  `git log --oneline f058da5..HEAD -- internal/scaffold/scaffold.go cmd/add.go cmd/generate.go internal/mcp/server.go`.
+  `git log --oneline 3e51844..HEAD -- internal/scaffold/scaffold.go cmd/add.go cmd/generate.go internal/mcp/server.go`.
   For each commit that changed a covered function or its callers' use of `Write`, confirm the properties
   still state the intended promise. Then run `check.sh` and `mutants.sh`. Move the sync commit forward
   only after both say the harness still describes the code. Use `/maintain-formal-verification-skill`
   for that pass.
-- **Tool versions at sync:** Go 1.27.5 (windows/amd64 host), WSL Ubuntu 24.04 (Linux leg).
+- **Tool versions at sync:** Go 1.27.5 (windows/amd64 host, Developer Mode on), WSL Ubuntu 24.04 (Linux leg).
 
 ## Not covered
 
 - **Concurrency.** Another process changing the directory between `Conflicts` and `rename`
   (time-of-check to time-of-use). The harness runs forge alone.
 - **Hard links, junctions and reparse points** other than symlinks; case-insensitive name clashes (`A`
-  vs `a`); file systems other than NTFS and ext4; permission-denied directories.
+  vs `a`); file systems other than NTFS and ext4; permission-denied directories. A review of `3e51844`
+  measured two junction cases by hand. A junction used as a parent (`docs` junctioned outside the project) is
+  now refused by `checkParentDirs`; before that commit, `Write` wrote through it. A junction at a final target
+  path, with `--force`, is untested.
 - **Write order** beyond sorted and reversed, deeper nesting than one directory, and more than three
   files. The properties are per-path, so larger lists combine the same cases, but this is not proven.
 - **Rendering** (what is in the files) and detection. Also `forge upgrade`, which rewrites existing
