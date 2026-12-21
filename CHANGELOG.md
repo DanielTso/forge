@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-21
+
 ### Added
 
 - A `Demo` workflow records a short reel per OS on GitHub's runners and commits the GIFs. Each reel installs
@@ -502,7 +504,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/DanielTso/forge/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/DanielTso/forge/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/DanielTso/forge/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/DanielTso/forge/compare/v0.19.0...v0.20.0
