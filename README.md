@@ -243,7 +243,7 @@ A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` be
 | `makefile` | Makefile with `help/test/check/...` targets |
 | `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`/`.mjs`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`, `.luacheckrc`, `.stylua.toml` or `.hlint.yaml`, `.ocamlformat` |
 | `agents` | `AGENTS.md` guide tailored to the project for AI coding agents, plus a `CLAUDE.md` that imports it (an existing `CLAUDE.md` is kept, also with `--force`) |
-| `release` | tag-triggered release workflow: `.github/workflows/release.yml` plus a `.goreleaser.yaml` for `go-cli`, `go-service` and `go-web` (archives and checksums for Linux, macOS and Windows), or a build matrix that uploads archives and checksums for `rust`. Refused for other types. Push a `v*` tag to run it |
+| `release` | tag-triggered release workflow: `.github/workflows/release.yml` plus a `.goreleaser.yaml` for `go-cli`, `go-service` and `go-web` (archives and checksums for Linux, macOS and Windows), or a build matrix that uploads archives and checksums for `rust`. Refused for other types, and also with `--force` when a GoReleaser config already exists as `.goreleaser.yml`, `.config/goreleaser.yml` or `.config/goreleaser.yaml`, since GoReleaser would keep reading that one. Push a `v*` tag to run it |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
 

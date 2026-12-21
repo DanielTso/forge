@@ -274,6 +274,13 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 				}
 			}
 		}
+		if !present {
+			existing, err := existingEquivalent(dir, c)
+			if err != nil {
+				return DoctorReport{}, err
+			}
+			present = existing != ""
+		}
 
 		report.Compatible = append(report.Compatible, ComponentStatus{
 			Name:        c.Name,

@@ -1,10 +1,15 @@
 package scaffold
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 // Component is a single piece of project infrastructure that can be added to an
@@ -21,6 +26,9 @@ type Component struct {
 	ExcludeTypes []string
 	// Types, if set, lists the only project types the component applies to.
 	Types []string
+	// Equivalents lists other paths where an existing setup of this component lives, which the
+	// tool would read instead of forge's file, in the order the tool looks for them.
+	Equivalents []string
 }
 
 // AppliesTo reports whether the component makes sense for the project type typ.
@@ -45,7 +53,9 @@ var components = []Component{
 	{Name: "makefile", Description: "Makefile with standard developer tasks", Patterns: []string{"Makefile"}},
 	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", "eslint.config.mjs", ".shellcheckrc", ".clang-format", ".rubocop.yml", "phpstan.dist.neon", ".swift-format", ".luacheckrc", ".stylua.toml", ".hlint.yaml", ".ocamlformat"}},
 	{Name: "agents", Description: "AGENTS.md guide for AI coding agents (+ CLAUDE.md importing it)", Extra: "agents"},
-	{Name: "release", Description: "Tag-triggered release workflow (GoReleaser for Go, cross-built archives for Rust)", Extra: "release", Types: []string{"go-cli", "go-service", "go-web", "rust"}},
+	{Name: "release", Description: "Tag-triggered release workflow (GoReleaser for Go, cross-built archives for Rust)", Extra: "release", Types: []string{"go-cli", "go-service", "go-web", "rust"},
+		// GoReleaser reads the first of these it finds, before .goreleaser.yaml.
+		Equivalents: []string{".config/goreleaser.yml", ".config/goreleaser.yaml", ".goreleaser.yml"}},
 }
 
 // Components returns all components that can be added to a project.
@@ -116,6 +126,32 @@ func RenderComponent(opts Options, c Component) ([]File, error) {
 		return nil, fmt.Errorf("component %q is not available for project type %q", c.Name, opts.Type)
 	}
 	return files, nil
+}
+
+// CheckNotSetUp returns an error if dir already holds a setup of c under another name, one of its
+// Equivalents. forge add refuses then, even with --force: it never removes the other file, and the
+// tool would keep reading that one.
+func CheckNotSetUp(dir string, c Component) error {
+	existing, err := existingEquivalent(dir, c)
+	if err != nil || existing == "" {
+		return err
+	}
+	return fmt.Errorf("component %q is already set up here: %s exists (forge add does not replace it, even with --force)", c.Name, existing)
+}
+
+// existingEquivalent returns the first of c's Equivalents that exists in dir, or "" if none does.
+func existingEquivalent(dir string, c Component) (string, error) {
+	for _, rel := range c.Equivalents {
+		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel)))
+		if err == nil {
+			return rel, nil
+		}
+		// ENOTDIR: a file where a folder on the path should be (.config), so nothing is there.
+		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+			return "", err
+		}
+	}
+	return "", nil
 }
 
 func matchesAny(patterns []string, p string) bool {

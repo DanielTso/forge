@@ -44,7 +44,8 @@ Existing files are never overwritten unless --force is passed; if any would be,
 nothing is written. "agents" writes AGENTS.md and a CLAUDE.md that imports it; an
 existing CLAUDE.md is always kept. "release" writes a tag-triggered release workflow
 (GoReleaser for go-cli, go-service and go-web; a build matrix for rust) and is refused
-for other types. Run "forge add" with no arguments to list the components.`,
+for other types, and also with --force where a GoReleaser config already exists under
+another name (.goreleaser.yml or .config/goreleaser.y[a]ml). Run "forge add" with no arguments to list the components.`,
 		Example: `  forge add ci
   forge add -i
   forge add dockerfile docs --dry-run
@@ -142,6 +143,9 @@ for other types. Run "forge add" with no arguments to list the components.`,
 			for _, c := range comps {
 				fs, err := scaffold.RenderComponent(opts, c)
 				if err != nil {
+					return err
+				}
+				if err := scaffold.CheckNotSetUp(dir, c); err != nil {
 					return err
 				}
 				for _, f := range fs {

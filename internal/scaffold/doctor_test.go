@@ -360,3 +360,18 @@ func TestDoctorCountsGoReleaserConfigUnderAnotherName(t *testing.T) {
 		})
 	}
 }
+
+func TestDoctorConfigFileIsNotAGoReleaserSetup(t *testing.T) {
+	dir, _ := newGoCLIProject(t)
+	// A file named .config, not a folder: nothing can live under it.
+	if err := os.WriteFile(filepath.Join(dir, ".config"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if !slices.Contains(report.Missing, "release") {
+		t.Errorf("release should still be missing: %v", report.Missing)
+	}
+}

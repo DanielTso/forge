@@ -480,6 +480,9 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := scaffold.CheckNotSetUp(args.Dir, c); err != nil {
+			return nil, err
+		}
 		for _, f := range rendered {
 			if !seen[f.Path] {
 				seen[f.Path] = true
