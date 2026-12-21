@@ -13,6 +13,9 @@ Source docs/demo/settings.tape
 Hide
 Type "function prompt { 'PS> ' }"
 Enter
+# PSReadLine's grey inline suggestions would otherwise show up while commands are typed.
+Type "Set-PSReadLineOption -PredictionSource None"
+Enter
 Type `Set-Location (New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString())))`
 Enter
 Type "clear"
@@ -25,6 +28,6 @@ Wait
 Type "scoop install forge/forge"
 Enter
 Wait
-Sleep 1s
+Sleep 2s
 
 Source docs/demo/body.tape

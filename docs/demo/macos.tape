@@ -27,6 +27,6 @@ Wait
 Type "brew install --cask DanielTso/forge/forge"
 Enter
 Wait
-Sleep 1s
+Sleep 2s
 
 Source docs/demo/body.tape

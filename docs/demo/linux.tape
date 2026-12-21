@@ -14,6 +14,10 @@ Type "PS1='$ '"
 Enter
 Type 'cd "$(mktemp -d)"'
 Enter
+# Let apt's _apt user read the .deb, and keep debconf from printing frontend warnings.
+Type "chmod a+rx . && echo 'debconf debconf/frontend select Noninteractive' | sudo debconf-set-selections"
+Enter
+Wait
 # Download and verify the .deb off camera, as the README does.
 Type 'U=https://github.com/DanielTso/forge/releases/latest/download; F=forge_linux_amd64.deb'
 Enter
@@ -27,6 +31,6 @@ Show
 Type "sudo apt install -y ./forge_linux_amd64.deb"
 Enter
 Wait
-Sleep 1s
+Sleep 2s
 
 Source docs/demo/body.tape
