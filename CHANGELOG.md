@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `forge add release` writes a tag-triggered release pipeline. For `go-cli`, `go-service` and `go-web` it adds
+  a `.goreleaser.yaml` and a `release.yml` workflow that builds archives and checksums for Linux, macOS and
+  Windows. For `rust` it adds a workflow that builds on three runners and uploads archives and checksums to the
+  release. Other types are refused. It is opt-in and `forge new` does not write it.
+- `forge add` reads where a Go repo's main package lives (`./cmd/<name>` or a root `main.go`), so the
+  GoReleaser config builds the right package.
+
 ## [0.20.2] - 2026-12-20
 
 ### Fixed
