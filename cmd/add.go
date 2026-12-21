@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,11 +46,15 @@ nothing is written. "agents" writes AGENTS.md and a CLAUDE.md that imports it; a
 existing CLAUDE.md is always kept. "release" writes a tag-triggered release workflow
 (GoReleaser for go-cli, go-service and go-web; a build matrix for rust) and is refused
 for other types, and also with --force where a GoReleaser config already exists under
-another name (.goreleaser.yml or .config/goreleaser.y[a]ml). Run "forge add" with no arguments to list the components.`,
+another name (.goreleaser.yml or .config/goreleaser.y[a]ml). "demo" writes per-OS VHS reels
+(docs/demo/) and a hand-started workflow that records and checks them, for go-cli and rust. forge
+add never edits a file, so it prints what you still do by hand (a README line, .gitignore).
+Run "forge add" with no arguments to list the components.`,
 		Example: `  forge add ci
   forge add -i
   forge add dockerfile docs --dry-run
   forge add release
+  forge add demo
   forge add license --license Apache-2.0 --author "Jane Doe"`,
 		ValidArgs: scaffold.ComponentNames(),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -177,6 +182,7 @@ another name (.goreleaser.yml or .config/goreleaser.y[a]ml). Run "forge add" wit
 					}
 					fmt.Fprintf(out, "  %s%s\n", f.Path, note)
 				}
+				printComponentNextSteps(out, comps)
 				return nil
 			}
 
@@ -192,6 +198,7 @@ another name (.goreleaser.yml or .config/goreleaser.y[a]ml). Run "forge add" wit
 					fmt.Fprintf(out, "Kept your existing %s (unchanged)\n", p)
 				}
 			}
+			printComponentNextSteps(out, comps)
 			return nil
 		},
 	}
@@ -212,6 +219,18 @@ another name (.goreleaser.yml or .config/goreleaser.y[a]ml). Run "forge add" wit
 		return append(scaffold.Licenses(), "none"), cobra.ShellCompDirectiveNoFileComp
 	})
 	return cmd
+}
+
+// printComponentNextSteps lists what the added components leave to do by hand.
+func printComponentNextSteps(out io.Writer, comps []scaffold.Component) {
+	steps := scaffold.NextSteps(comps)
+	if len(steps) == 0 {
+		return
+	}
+	fmt.Fprintln(out, "\nNext steps:")
+	for _, s := range steps {
+		fmt.Fprintf(out, "  - %s\n", s)
+	}
 }
 
 func printComponents(cmd *cobra.Command) error {

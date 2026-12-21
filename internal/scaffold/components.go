@@ -94,6 +94,19 @@ func LookupComponent(name string) (Component, error) {
 	return Component{}, fmt.Errorf("unknown component %q (available: %s)", name, strings.Join(ComponentNames(), ", "))
 }
 
+// NextSteps returns the next steps of comps in order, each line once.
+func NextSteps(comps []Component) []string {
+	var steps []string
+	for _, c := range comps {
+		for _, s := range c.NextSteps {
+			if !slices.Contains(steps, s) {
+				steps = append(steps, s)
+			}
+		}
+	}
+	return steps
+}
+
 // RenderComponent renders just the files of component c for the project described by opts
 // (which must already be normalized).
 func RenderComponent(opts Options, c Component) ([]File, error) {

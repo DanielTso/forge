@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -611,5 +612,110 @@ func TestAddComponentsRefusesReleaseWithOtherGoReleaserConfig(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, p)); err == nil {
 			t.Errorf("refused add_components wrote %s", p)
 		}
+	}
+}
+
+func TestDemoComponentOverMCP(t *testing.T) {
+	goDir := t.TempDir()
+	for name, body := range map[string]string{
+		"go.mod":  "module example.com/tool\n\ngo 1.24\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(goDir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pyDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(pyDir, "pyproject.toml"), []byte("[project]\nname = \"pyapp\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	resps := runSession(t,
+		callTool(t, "list_types", 1, map[string]any{}),
+		callTool(t, "add_components", 2, map[string]any{"dir": goDir, "components": []string{"demo"}, "dry_run": true}),
+		callTool(t, "add_components", 3, map[string]any{"dir": goDir, "components": []string{"demo"}}),
+		callTool(t, "add_components", 4, map[string]any{"dir": pyDir, "components": []string{"demo"}}),
+	)
+	if len(resps) != 4 {
+		t.Fatalf("got %d responses, want 4", len(resps))
+	}
+
+	var list struct {
+		Components []struct {
+			Name  string   `json:"name"`
+			Types []string `json:"types"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal([]byte(decodeToolResult(t, resps[0]).Content[0].Text), &list); err != nil {
+		t.Fatal(err)
+	}
+	var types []string
+	for _, c := range list.Components {
+		if c.Name == "demo" {
+			types = c.Types
+		}
+	}
+	if strings.Join(types, ",") != "go-cli,rust" {
+		t.Errorf("list_types demo types = %v", types)
+	}
+
+	type addResult struct {
+		Files     []string `json:"files"`
+		NextSteps []string `json:"next_steps"`
+		Written   bool     `json:"written"`
+	}
+	decode := func(raw rpcResp) addResult {
+		tc := decodeToolResult(t, raw)
+		if tc.IsError {
+			t.Fatalf("add_components demo returned isError: %s", tc.Content[0].Text)
+		}
+		var r addResult
+		if err := json.Unmarshal([]byte(tc.Content[0].Text), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	dry := decode(resps[1])
+	if dry.Written || len(dry.NextSteps) == 0 {
+		t.Errorf("dry run: written=%v next_steps=%v", dry.Written, dry.NextSteps)
+	}
+
+	added := decode(resps[2])
+	if !added.Written || !slices.Contains(added.Files, "docs/demo/linux.tape") || !slices.Contains(added.Files, ".github/workflows/demo.yml") {
+		t.Errorf("added = %+v", added)
+	}
+	if !strings.Contains(strings.Join(added.NextSteps, "\n"), "gh workflow run demo.yml") {
+		t.Errorf("next_steps = %v", added.NextSteps)
+	}
+	body, err := os.ReadFile(filepath.Join(goDir, "docs", "demo", "body.tape"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "go run . -version") {
+		t.Errorf("body.tape should run the root package:\n%s", body)
+	}
+
+	tc := decodeToolResult(t, resps[3])
+	if !tc.IsError || !strings.Contains(tc.Content[0].Text, "does not apply to project type") {
+		t.Errorf("python demo should be refused, got isError=%v %v", tc.IsError, tc.Content)
+	}
+	if _, err := os.Stat(filepath.Join(pyDir, "docs")); err == nil {
+		t.Error("refused add_components wrote files")
+	}
+}
+
+func TestAddComponentsOmitsNextStepsWhenNone(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "pyproject.toml"), []byte("[project]\nname = \"pyapp\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resps := runSession(t, callTool(t, "add_components", 1, map[string]any{"dir": dir, "components": []string{"editorconfig"}}))
+	tc := decodeToolResult(t, resps[0])
+	if tc.IsError {
+		t.Fatalf("isError: %s", tc.Content[0].Text)
+	}
+	if strings.Contains(tc.Content[0].Text, "next_steps") {
+		t.Errorf("a component without next steps should not return the field: %s", tc.Content[0].Text)
 	}
 }

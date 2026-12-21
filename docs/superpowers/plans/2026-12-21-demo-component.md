@@ -42,7 +42,7 @@
 - Produces: `RenderExtra(opts Options, name string) ([]File, error)`, same signature; now returns `common/` files overlaid by the first existing of `extras/<name>/<type>`, `extras/<name>/<lang>` (same path → the specific set wins). Errors as today when neither `common/` nor a specific set exists.
 
 - [ ] **Step 1: Write the failing tests**
-  - `TestRenderExtraLayersCommonUnderLanguage`: uses a test-only `fstest.MapFS` swapped into `templateFS` (or, if `templateFS` can't be swapped, the real `demo` extra once Task 2 lands — then move this step to Task 2) with `extras/x/common/a`, `extras/x/common/b`, `extras/x/go/b`; for a `go-cli` project expect paths `{a, b}` with `b` from `go/`.
+  - `TestRenderExtraLayersCommonUnderLanguage` (done in Task 2 as `TestRenderExtraLayersCommonUnderTypeOrLanguageSet`, because `templateFS` is an `embed.FS` and cannot be swapped): uses a test-only `fstest.MapFS` swapped into `templateFS` (or, if `templateFS` can't be swapped, the real `demo` extra once Task 2 lands — then move this step to Task 2) with `extras/x/common/a`, `extras/x/common/b`, `extras/x/go/b`; for a `go-cli` project expect paths `{a, b}` with `b` from `go/`.
   - `TestRenderExtraUnchangedForExistingExtras`: for every type in `Types()` and each of `dockerfile`, `agents`, `release`, the rendered paths and contents equal a golden computed by the old algorithm (copy the old function into the test as `renderExtraSingleSet` and compare).
 - [ ] **Step 2: Run** `go test -run 'TestRenderExtra' ./internal/scaffold` — expect the layering test to FAIL.
 - [ ] **Step 3: Implement** the overlay in `RenderExtra` (render `common` if present, then the specific set, merge by `File.Path` keeping order stable: common order, then new specific paths).
@@ -77,7 +77,7 @@
 
 **Files:**
 - Modify: `cmd/add.go` (long help, example `forge add demo`, print `NextSteps` after "Added ..." and after "Would add ..." in dry-run), `cmd/guide.go` only if it enumerates components
-- Modify: `internal/mcp/server.go` (`add_components` result gains `nextSteps []string` when non-empty; tool description lists `demo`)
+- Modify: `internal/mcp/server.go` (`add_components` result gains `next_steps []string` when non-empty, snake_case like `list_types`' `next_steps`; tool description lists `demo`)
 - Test: `cmd/cmd_test.go`, `internal/mcp/server_test.go`
 
 **Interfaces:**
@@ -87,7 +87,7 @@
   - `TestAddDemoWritesTapesAndPrintsNextSteps`: `forge new x -t go-cli --no-git` then `forge add demo` in it → the seven files exist, output contains `gh workflow run demo.yml` and `docs/demo/*.txt`.
   - `TestAddDemoTwiceRefusesWithoutForce`: second `forge add demo` after editing `docs/demo/expected` → conflict error, file unchanged.
   - `TestAddDemoRefusedForPython` (mirror `TestAddReleaseRefusedForPython`).
-  - `TestDemoComponentOverMCP` (mirror `TestReleaseComponentOverMCP`): `list_types` shows `demo` with types `[go-cli rust]`; `add_components` writes the files and returns `nextSteps`.
+  - `TestDemoComponentOverMCP` (mirror `TestReleaseComponentOverMCP`): `list_types` shows `demo` with types `[go-cli rust]`; `add_components` writes the files and returns `next_steps`.
 - [ ] **Step 2: Run** `go test -run 'Demo' ./cmd ./internal/mcp` — FAIL.
 - [ ] **Step 3: Implement** the printing and the MCP field.
 - [ ] **Step 4: Run** `go test -short ./...` — PASS.

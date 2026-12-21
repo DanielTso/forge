@@ -1022,3 +1022,127 @@ func TestAddReleaseRefusedWithOtherGoReleaserConfig(t *testing.T) {
 		}
 	}
 }
+
+var demoFiles = []string{
+	filepath.Join(".github", "workflows", "demo.yml"),
+	filepath.Join("docs", "demo", "body.tape"),
+	filepath.Join("docs", "demo", "expected"),
+	filepath.Join("docs", "demo", "linux.tape"),
+	filepath.Join("docs", "demo", "macos.tape"),
+	filepath.Join("docs", "demo", "settings.tape"),
+	filepath.Join("docs", "demo", "windows.tape"),
+}
+
+func newDemoProject(t *testing.T, name, typ string) {
+	t.Helper()
+	dir := t.TempDir()
+	if out, err := run(t, "new", name, "-t", typ, "-o", dir, "--no-git", "-m", "example.com/"+name); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	t.Chdir(filepath.Join(dir, name))
+}
+
+func TestAddDemoWritesTapesAndPrintsNextSteps(t *testing.T) {
+	for _, typ := range []string{"go-cli", "rust"} {
+		t.Run(typ, func(t *testing.T) {
+			newDemoProject(t, "reel", typ)
+			if _, err := os.Stat(filepath.Join("docs", "demo")); err == nil {
+				t.Fatal("forge new must not write docs/demo")
+			}
+			out, err := run(t, "add", "demo")
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			for _, p := range demoFiles {
+				if _, err := os.Stat(p); err != nil {
+					t.Errorf("%s not written: %v", p, err)
+				}
+			}
+			for _, want := range []string{"Next steps:", "gh workflow run demo.yml", "docs/demo/*.txt", "docs/demo/linux.gif"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("output missing %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}
+
+func TestAddDemoDryRunPrintsNextStepsAndWritesNothing(t *testing.T) {
+	newDemoProject(t, "reel", "go-cli")
+	out, err := run(t, "add", "demo", "--dry-run")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "gh workflow run demo.yml") {
+		t.Errorf("dry run should print the next steps:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join("docs", "demo")); err == nil {
+		t.Error("dry run wrote files")
+	}
+}
+
+func TestAddDemoTwiceRefusesWithoutForce(t *testing.T) {
+	newDemoProject(t, "reel", "go-cli")
+	if out, err := run(t, "add", "demo"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	expected := filepath.Join("docs", "demo", "expected")
+	const edited = "my own line\n"
+	if err := os.WriteFile(expected, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(t, "add", "demo"); err == nil {
+		t.Fatal("second add demo should refuse to overwrite")
+	}
+	got, err := os.ReadFile(expected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != edited {
+		t.Errorf("refused add changed docs/demo/expected:\n%s", got)
+	}
+	if _, err := run(t, "add", "demo", "--force"); err != nil {
+		t.Fatalf("add demo --force: %v", err)
+	}
+	if got, _ := os.ReadFile(expected); string(got) == edited {
+		t.Error("--force did not restore docs/demo/expected")
+	}
+}
+
+func TestAddDemoUsesRootMainPackage(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	for name, body := range map[string]string{
+		"go.mod":  "module example.com/tool\n\ngo 1.24\n",
+		"main.go": "package main\n\nfunc main() {}\n",
+	} {
+		if err := os.WriteFile(name, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := run(t, "add", "demo"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	body, err := os.ReadFile(filepath.Join("docs", "demo", "body.tape"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"go run . -version"`) || strings.Contains(string(body), "./cmd/") {
+		t.Errorf("body.tape should run the root package:\n%s", body)
+	}
+}
+
+func TestAddDemoRefusedForPython(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.WriteFile("pyproject.toml", []byte("[project]\nname = \"pyapp\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "add", "demo")
+	if err == nil || !strings.Contains(err.Error(), `component "demo" does not apply to project type "python"`) {
+		t.Fatalf("want a does-not-apply error, got %v\n%s", err, out)
+	}
+	if _, statErr := os.Stat("docs"); statErr == nil {
+		t.Error("refused add wrote files")
+	}
+}

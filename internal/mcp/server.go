@@ -502,7 +502,7 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		if conflicts == nil {
 			conflicts = []string{}
 		}
-		return map[string]any{
+		result := map[string]any{
 			"dir":        args.Dir,
 			"type":       opts.Type,
 			"components": args.Components,
@@ -512,14 +512,18 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 			"notes":      keptNotes(args.Dir, kept),
 			"dry_run":    true,
 			"written":    false,
-		}, nil
+		}
+		if steps := scaffold.NextSteps(comps); len(steps) > 0 {
+			result["next_steps"] = steps
+		}
+		return result, nil
 	}
 
 	if err := scaffold.Write(args.Dir, files, args.Force); err != nil {
 		return nil, err
 	}
 
-	return map[string]any{
+	result := map[string]any{
 		"dir":        args.Dir,
 		"type":       opts.Type,
 		"components": args.Components,
@@ -528,7 +532,11 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		"notes":      keptNotes(args.Dir, kept),
 		"dry_run":    false,
 		"written":    true,
-	}, nil
+	}
+	if steps := scaffold.NextSteps(comps); len(steps) > 0 {
+		result["next_steps"] = steps
+	}
+	return result, nil
 }
 
 // keptNotes says what to do about each kept file, e.g. add @AGENTS.md to an existing CLAUDE.md.
@@ -699,7 +707,7 @@ func toolDefinitions() []toolDefinition {
 		},
 		{
 			Name:        "add_components",
-			Description: "Add one or more standard components (e.g. ci, dockerfile, dependabot, license, release) to an existing project directory.",
+			Description: "Add one or more standard components (e.g. ci, dockerfile, dependabot, license, release, demo) to an existing project directory.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
