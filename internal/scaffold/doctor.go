@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 )
 
@@ -52,6 +51,7 @@ func (r DoctorReport) MarshalJSON() ([]byte, error) {
 		OdinTests          string   `json:"odinTests,omitempty"`
 		OdinNoTests        bool     `json:"odinNoTests,omitempty"`
 		OdinNoMain         bool     `json:"odinNoMain,omitempty"`
+		GoMain             string   `json:"goMain,omitempty"`
 	}
 	type actionChangeJSON struct {
 		File   string `json:"file"`
@@ -155,6 +155,7 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		OdinTests:          det.OdinTests,
 		OdinNoTests:        det.OdinNoTests,
 		OdinNoMain:         det.OdinNoMain,
+		GoMain:             det.GoMain,
 		License:            "MIT",
 	}
 	opts := base
@@ -190,7 +191,7 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 	}
 
 	for _, c := range Components() {
-		if slices.Contains(c.ExcludeTypes, projectType) {
+		if !c.AppliesTo(projectType) {
 			continue
 		}
 		// A Haskell, OCaml or Nim library has nothing for a Dockerfile to run.

@@ -3,6 +3,7 @@ package scaffold
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -18,6 +19,16 @@ type Component struct {
 	Extra string
 	// ExcludeTypes lists project types for which the component makes no sense.
 	ExcludeTypes []string
+	// Types, if set, lists the only project types the component applies to.
+	Types []string
+}
+
+// AppliesTo reports whether the component makes sense for the project type typ.
+func (c Component) AppliesTo(typ string) bool {
+	if len(c.Types) > 0 && !slices.Contains(c.Types, typ) {
+		return false
+	}
+	return !slices.Contains(c.ExcludeTypes, typ)
 }
 
 var components = []Component{
@@ -34,6 +45,7 @@ var components = []Component{
 	{Name: "makefile", Description: "Makefile with standard developer tasks", Patterns: []string{"Makefile"}},
 	{Name: "lint", Description: "Linter / formatter configuration", Patterns: []string{".golangci.yml", "rustfmt.toml", "eslint.config.js", "eslint.config.mjs", ".shellcheckrc", ".clang-format", ".rubocop.yml", "phpstan.dist.neon", ".swift-format", ".luacheckrc", ".stylua.toml", ".hlint.yaml", ".ocamlformat"}},
 	{Name: "agents", Description: "AGENTS.md guide for AI coding agents (+ CLAUDE.md importing it)", Extra: "agents"},
+	{Name: "release", Description: "Tag-triggered release workflow (GoReleaser for Go, cross-built archives for Rust)", Extra: "release", Types: []string{"go-cli", "go-service", "go-web", "rust"}},
 }
 
 // Components returns all components that can be added to a project.
@@ -65,10 +77,8 @@ func LookupComponent(name string) (Component, error) {
 // RenderComponent renders just the files of component c for the project described by opts
 // (which must already be normalized).
 func RenderComponent(opts Options, c Component) ([]File, error) {
-	for _, ex := range c.ExcludeTypes {
-		if ex == opts.Type {
-			return nil, fmt.Errorf("component %q does not apply to project type %q", c.Name, opts.Type)
-		}
+	if !c.AppliesTo(opts.Type) {
+		return nil, fmt.Errorf("component %q does not apply to project type %q", c.Name, opts.Type)
 	}
 
 	if c.Name == "dockerfile" && opts.IsHaskell() && opts.HaskellNoExe {

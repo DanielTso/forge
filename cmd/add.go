@@ -42,11 +42,13 @@ component is tailored to it.
 
 Existing files are never overwritten unless --force is passed; if any would be,
 nothing is written. "agents" writes AGENTS.md and a CLAUDE.md that imports it; an
-existing CLAUDE.md is always kept. Run "forge add" with no arguments to list the
-components.`,
+existing CLAUDE.md is always kept. "release" writes a tag-triggered release workflow
+(GoReleaser for go-cli, go-service and go-web; a build matrix for rust) and is refused
+for other types. Run "forge add" with no arguments to list the components.`,
 		Example: `  forge add ci
   forge add -i
   forge add dockerfile docs --dry-run
+  forge add release
   forge add license --license Apache-2.0 --author "Jane Doe"`,
 		ValidArgs: scaffold.ComponentNames(),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -127,6 +129,7 @@ components.`,
 				OdinTests:          det.OdinTests,
 				OdinNoTests:        det.OdinNoTests,
 				OdinNoMain:         det.OdinNoMain,
+				GoMain:             det.GoMain,
 				Author:             firstNonEmpty(author, gitConfig("user.name")),
 				License:            license,
 			}

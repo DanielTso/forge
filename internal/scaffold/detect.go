@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -61,6 +62,9 @@ type Detected struct {
 	OdinNoTests bool
 	// OdinNoMain is set when the main package declares no main proc (a library): nothing to build or run.
 	OdinNoMain bool
+	// GoMain is where a Go project's main package lives: "./cmd/<name>" or "." (a root main.go).
+	// It is "" when neither is found.
+	GoMain string
 }
 
 // Detect inspects dir and infers the project type and related defaults.
@@ -81,8 +85,10 @@ func Detect(dir string) (Detected, error) {
 			if len(cmds) == 1 {
 				d.Name = cmds[0]
 			}
+			d.GoMain = cmdMain(dir, d.Name)
 		} else if hasRootMainGo(dir) {
 			d.Type = "go-cli"
+			d.GoMain = "."
 			if base := path.Base(d.Module); d.Module != "" && !isMajorVersionSegment(base) && ValidateName(base) == nil {
 				d.Name = base
 			}
@@ -1844,6 +1850,21 @@ func hasRootMainGo(dir string) bool {
 		}
 	}
 	return false
+}
+
+// cmdMain returns "./cmd/<name>" when dir/cmd/<name>/main.go exists, trying name and then the
+// directory's own name (what forge add uses when the repo has several commands), else "".
+func cmdMain(dir, name string) string {
+	candidates := []string{name}
+	if abs, err := filepath.Abs(dir); err == nil {
+		candidates = append(candidates, filepath.Base(abs))
+	}
+	for _, c := range candidates {
+		if c != "" && ValidateName(c) == nil && projectIsFile(dir, path.Join("cmd", c, "main.go")) {
+			return "./cmd/" + c
+		}
+	}
+	return ""
 }
 
 // cmdDirs lists the subdirectories of dir/cmd.

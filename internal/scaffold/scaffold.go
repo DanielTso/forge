@@ -89,7 +89,10 @@ type Options struct {
 	// OdinNoMain is set for an existing Odin library (no main proc): its Makefile and CI build and run
 	// nothing, check the package with -no-entry-point, and forge add dockerfile is refused.
 	OdinNoMain bool
-	Year       int
+	// GoMain is the Go main package as a path for `go build` ("./cmd/<name>" or "."). forge add
+	// reads it from an existing repo; Normalize defaults it to ./cmd/<name> for the Go types.
+	GoMain string
+	Year   int
 	// ZigFingerprint is build.zig.zon's package fingerprint: CRC32 of the package name in the
 	// high 32 bits and a random id in the low 32, as `zig init` makes it. Set for Zig projects only.
 	ZigFingerprint string
@@ -903,6 +906,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.GoVersion == "" {
 		o.GoVersion = DefaultGoVersion()
+	}
+	if o.GoMain == "" && o.IsGo() {
+		o.GoMain = "./cmd/" + o.Name
 	}
 	if o.Year == 0 {
 		o.Year = time.Now().Year()

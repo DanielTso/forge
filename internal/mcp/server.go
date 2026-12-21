@@ -276,6 +276,7 @@ func toolListTypes() (any, error) {
 		Name         string   `json:"name"`
 		Description  string   `json:"description"`
 		ExcludeTypes []string `json:"exclude_types,omitempty"`
+		Types        []string `json:"types,omitempty"`
 	}
 
 	rawTypes := scaffold.Types()
@@ -296,6 +297,7 @@ func toolListTypes() (any, error) {
 			Name:         c.Name,
 			Description:  c.Description,
 			ExcludeTypes: c.ExcludeTypes,
+			Types:        c.Types,
 		}
 	}
 
@@ -463,6 +465,7 @@ func toolAddComponents(rawArgs json.RawMessage) (any, error) {
 		OdinTests:          det.OdinTests,
 		OdinNoTests:        det.OdinNoTests,
 		OdinNoMain:         det.OdinNoMain,
+		GoMain:             det.GoMain,
 		Author:             args.Author,
 		License:            args.License,
 	}
@@ -693,7 +696,7 @@ func toolDefinitions() []toolDefinition {
 		},
 		{
 			Name:        "add_components",
-			Description: "Add one or more standard components (e.g. ci, dockerfile, dependabot, license) to an existing project directory.",
+			Description: "Add one or more standard components (e.g. ci, dockerfile, dependabot, license, release) to an existing project directory.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

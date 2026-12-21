@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  build:
+    needs: create
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      # --locked builds exactly what Cargo.lock says, so commit Cargo.lock.
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        env:
+          TARGET: ${{ matrix.target }}
+          BIN: <% .Name %>
+        run: |
+          stem="$BIN-$GITHUB_REF_NAME-$TARGET"
+          out="target/$TARGET/release"
+          mkdir -p "dist/$stem"
+          case "$TARGET" in
+            *windows*)
+              cp "$out/$BIN.exe" "dist/$stem/"
+              ;;
+            *)
+              cp "$out/$BIN" "dist/$stem/"
+              ;;
+          esac
+          for f in LICENSE README.md CHANGELOG.md; do
+            if [ -f "$f" ]; then cp "$f" "dist/$stem/"; fi
+          done
+          cd dist
+          case "$TARGET" in
+            *windows*)
+              7z a "$stem.zip" "$stem" > /dev/null
+              archive="$stem.zip"
+              ;;
+            *)
+              tar -czf "$stem.tar.gz" "$stem"
+              archive="$stem.tar.gz"
+              ;;
+          esac
+          case "$RUNNER_OS" in
+            macOS) shasum -a 256 "$archive" > "$archive.sha256" ;;
+            *) sha256sum "$archive" > "$archive.sha256" ;;
+          esac
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: dist
+        run: gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
