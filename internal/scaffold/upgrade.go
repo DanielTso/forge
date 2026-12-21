@@ -93,15 +93,11 @@ func PlanUpgrade(dir string) (UpgradePlan, error) {
 	}
 
 	wfDir := filepath.Join(dir, ".github", "workflows")
-	entries, err := os.ReadDir(wfDir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	names, err := workflowFiles(dir)
+	if err != nil {
 		return plan, err
 	}
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || (!strings.HasSuffix(name, ".yml") && !strings.HasSuffix(name, ".yaml")) {
-			continue
-		}
+	for _, name := range names {
 		plan.Workflows++
 		rel := path.Join(".github", "workflows", name)
 		src, err := os.ReadFile(filepath.Join(wfDir, name))
@@ -145,6 +141,23 @@ func PlanUpgrade(dir string) (UpgradePlan, error) {
 	}
 	sort.Strings(plan.Suggestions)
 	return plan, nil
+}
+
+// workflowFiles returns the names of the workflow files in dir/.github/workflows: entries ending in
+// .yml or .yaml that are not directories. A missing folder has none.
+func workflowFiles(dir string) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(dir, ".github", "workflows"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		name := e.Name()
+		if !e.IsDir() && (strings.HasSuffix(name, ".yml") || strings.HasSuffix(name, ".yaml")) {
+			names = append(names, name)
+		}
+	}
+	return names, nil
 }
 
 // toolPolicy says what `forge upgrade` does with a tool version set in a step's `with:` block.

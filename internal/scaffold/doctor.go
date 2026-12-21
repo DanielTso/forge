@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -190,6 +192,13 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 		Upgrade:    upgrade,
 	}
 
+	// Render every applicable component first: whether ci is present depends on which workflow
+	// files the other components write.
+	type rendered struct {
+		c     Component
+		files []File
+	}
+	var comps []rendered
 	for _, c := range Components() {
 		if !c.AppliesTo(projectType) {
 			continue
@@ -212,17 +221,39 @@ func Diagnose(dir string, typeOverride string) (DoctorReport, error) {
 				}
 			}
 		}
-		if len(files) == 0 {
+		if len(files) > 0 {
+			comps = append(comps, rendered{c, files})
+		}
+	}
+
+	// Any workflow counts as CI, whatever its name, except one another component writes
+	// (release.yml), which does not test anything.
+	otherWorkflows := map[string]bool{}
+	for _, rc := range comps {
+		if rc.c.Name == "ci" {
 			continue
 		}
+		for _, f := range rc.files {
+			if path.Dir(f.Path) == ".github/workflows" {
+				otherWorkflows[path.Base(f.Path)] = true
+			}
+		}
+	}
+	workflows, err := workflowFiles(dir)
+	if err != nil {
+		return DoctorReport{}, err
+	}
+	hasCI := slices.ContainsFunc(workflows, func(name string) bool { return !otherWorkflows[name] })
 
+	for _, rc := range comps {
+		c, files := rc.c, rc.files
 		relPaths := make([]string, len(files))
 		for i, f := range files {
 			relPaths[i] = f.Path
 		}
 		sort.Strings(relPaths)
 
-		present := c.Name == "ci" && upgrade.Workflows > 0
+		present := c.Name == "ci" && hasCI
 		keep := map[string]bool{}
 		for _, f := range files {
 			keep[f.Path] = f.KeepExisting
