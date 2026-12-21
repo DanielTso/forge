@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -471,6 +472,80 @@ func TestWriteRefusesFileWhereDirectoryNeeded(t *testing.T) {
 				t.Errorf("docs content changed to %q", got)
 			}
 		})
+	}
+}
+
+// dirNames lists the entry names directly under dir.
+func dirNames(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(entries))
+	for i, e := range entries {
+		names[i] = e.Name()
+	}
+	return names
+}
+
+func TestWriteForceRefusesDirectoryAtTarget(t *testing.T) {
+	dir := t.TempDir()
+	// docs/architecture.md sorts late, so a Write that checks too late has already written other files.
+	if err := os.MkdirAll(filepath.Join(dir, "docs", "architecture.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(newOpts(t, "generic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, files, true); err == nil {
+		t.Fatal("Write(..., true) succeeded with a directory at docs/architecture.md, want error")
+	}
+	if names := dirNames(t, dir); len(names) != 1 || names[0] != "docs" {
+		t.Errorf("a refused Write must write nothing, found %v", names)
+	}
+	if names := dirNames(t, filepath.Join(dir, "docs")); len(names) != 1 || names[0] != "architecture.md" {
+		t.Errorf("a refused Write must write nothing, docs/ holds %v", names)
+	}
+}
+
+func TestWriteRejectsJunctions(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("junctions exist only on windows")
+	}
+	files, err := Render(newOpts(t, "generic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range []string{"README.md", "docs"} {
+		for _, force := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/force_%v", link, force), func(t *testing.T) {
+				outside := t.TempDir()
+				if err := os.WriteFile(filepath.Join(outside, "keep.txt"), []byte("keep"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				dir := t.TempDir()
+				if out, err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(dir, link), outside).CombinedOutput(); err != nil {
+					t.Fatalf("mklink /J: %v: %s", err, out)
+				}
+				if c, err := Conflicts(dir, files); err == nil && len(c) == 0 {
+					t.Errorf("Conflicts (--dry-run) reports a clean plan with a junction at %s", link)
+				}
+				if err := Write(dir, files, force); err == nil {
+					t.Fatalf("Write(..., %v) succeeded through a junction at %s, want error", force, link)
+				}
+				if names := dirNames(t, dir); len(names) != 1 || names[0] != link {
+					t.Errorf("a failed Write must write nothing, found %v", names)
+				}
+				if names := dirNames(t, outside); len(names) != 1 || names[0] != "keep.txt" {
+					t.Errorf("outside dir changed, now holds %v", names)
+				}
+				if got, _ := os.ReadFile(filepath.Join(outside, "keep.txt")); string(got) != "keep" {
+					t.Errorf("outside keep.txt changed to %q", got)
+				}
+			})
+		}
 	}
 }
 
