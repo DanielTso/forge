@@ -678,6 +678,34 @@ func TestUpgradeCommand(t *testing.T) {
 	}
 }
 
+func TestUpgradeRefusalPrintsNoUpdate(t *testing.T) {
+	outside := t.TempDir()
+	wf := filepath.Join(outside, "workflows", "ci.yml")
+	if err := os.MkdirAll(filepath.Dir(wf), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v2\n"
+	if err := os.WriteFile(wf, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(dir, ".github")); err != nil {
+		t.Skipf("cannot create symlinks here: %v", err)
+	}
+	t.Chdir(dir)
+
+	out, err := run(t, "upgrade")
+	if err == nil {
+		t.Fatalf("upgrade through a symlinked .github succeeded:\n%s", out)
+	}
+	if strings.Contains(out, "Updated") {
+		t.Errorf("refused upgrade claimed an update:\n%s", out)
+	}
+	if b, _ := os.ReadFile(wf); string(b) != body {
+		t.Errorf("file outside the project changed:\n%s", b)
+	}
+}
+
 func TestUpgradeCommandDockerfile(t *testing.T) {
 	dir := t.TempDir()
 	df := filepath.Join(dir, "Dockerfile")
