@@ -100,6 +100,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+          # The java integration test's `mvn verify` fills ~/.m2 from Maven Central, which can
+          # return 429. The repo has no pom.xml, so key the cache on the template forge renders.
+          cache: maven
+          cache-dependency-path: internal/scaffold/templates/java/pom.xml.tmpl
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
