@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `forge add` reads where a Go repo's main package lives (`./cmd/<name>` or a root `main.go`), so the
   GoReleaser config builds the right package.
 
+### Fixed
+
+- `forge doctor` lists `ci` as missing when the only workflow is one another forge component writes, such as the
+  `release.yml` from `forge add release`. Any other workflow, such as `test.yml`, still counts as CI (#26).
+- `forge add release` refuses when a GoReleaser config already exists as `.goreleaser.yml`,
+  `.config/goreleaser.yml` or `.config/goreleaser.yaml`, also with `--force`. GoReleaser reads those before
+  `.goreleaser.yaml`, so the file forge wrote was never used. `forge doctor` counts any of them as `release`
+  present (#26).
+
 ## [0.20.2] - 2026-12-20
 
 ### Fixed
