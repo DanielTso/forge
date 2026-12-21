@@ -59,7 +59,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install pytest ruff mypy
-      # Installs VHS (and ttyd, ffmpeg) so TestGeneratedDemoTapesValidate can parse the demo tapes.
+      # Installs VHS v2 and ffmpeg so TestGeneratedDemoTapesValidate can parse the demo tapes.
       - uses: charmbracelet/vhs-action@v3
       # Rust (cargo/clippy/rustfmt) is preinstalled on ubuntu-latest.
       - run: go test -v -run 'TestGeneratedGoProjectsBuildAndPass|TestGeneratedGoCLIReleasesWithGoReleaser|TestGeneratedDemoTapesValidate|TestGeneratedNonGoProjectsWork/^(python|node|node-web|typescript|rust)$' ./cmd

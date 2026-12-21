@@ -48,7 +48,7 @@ existing CLAUDE.md is always kept. "release" writes a tag-triggered release work
 for other types, and also with --force where a GoReleaser config already exists under
 another name (.goreleaser.yml or .config/goreleaser.y[a]ml). "demo" writes per-OS VHS reels
 (docs/demo/) and a hand-started workflow that records and checks them, for go-cli and rust. forge
-add never edits a file, so it prints what you still do by hand (a README line, .gitignore).
+add never edits an existing file, so it prints what you still do by hand (a README line, .gitignore).
 Run "forge add" with no arguments to list the components.`,
 		Example: `  forge add ci
   forge add -i
