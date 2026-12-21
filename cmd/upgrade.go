@@ -47,18 +47,16 @@ them can need code changes. It also points out missing pieces you can add with
 			case len(plan.Changes) == 0:
 				fmt.Fprintf(out, "Everything in %d file(s) is up to date.\n", plan.Workflows+plan.Dockerfiles)
 			default:
-				verb := "Updated"
-				if dryRun {
-					verb = "Would update"
-				}
-				fmt.Fprintf(out, "%s %d version(s):\n", verb, len(plan.Changes))
-				for _, c := range plan.Changes {
-					fmt.Fprintf(out, "  %s:%d  %s  %s -> %s\n", c.File, c.Line, c.Action, c.From, c.To)
-				}
+				verb := "Would update"
 				if !dryRun {
 					if err := scaffold.ApplyUpgrade(dir, plan); err != nil {
 						return err
 					}
+					verb = "Updated"
+				}
+				fmt.Fprintf(out, "%s %d version(s):\n", verb, len(plan.Changes))
+				for _, c := range plan.Changes {
+					fmt.Fprintf(out, "  %s:%d  %s  %s -> %s\n", c.File, c.Line, c.Action, c.From, c.To)
 				}
 			}
 
