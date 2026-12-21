@@ -719,7 +719,7 @@ forge is designed so it's hard to lose work.
 | Guarantee | Details |
 |---|---|
 | **Never overwrites** | If any file it wants to write already exists, `new`, `init` and `add` stop **before writing anything** and list the conflicts. Use `--force` only when you mean it. They also stop before writing anything when a file sits where forge needs a folder. |
-| **Atomic & symlink-safe writes** | `new`, `init`, `add` and `upgrade` write via temporary files and refuse to write through symlinks. |
+| **Atomic & symlink-safe writes** | `new`, `init`, `add` and `upgrade` write via temporary files and refuse to write through symlinks or, on Windows, junctions. |
 | **Read-only audit** | `forge doctor` never modifies any files. |
 | **Preview everything** | `--dry-run` prints the full plan and marks files that already exist. |
 | **No half-finished results** | Inputs are all checked first (name, type, license, component names), so a typo never leaves half a project behind. |
