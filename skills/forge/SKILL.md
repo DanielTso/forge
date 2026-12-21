@@ -20,7 +20,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - **Preview first**: Pass `--dry-run` on `new`, `init`, `add`, and `upgrade` before writing files when conflicts or updates are uncertain.
 - **Machine-readable audits**: Pass `--json` to `forge doctor`.
 - **Skip git init when needed**: Pass `--no-git` on `new`/`init` when scaffolding inside an existing repo or managed workspace.
-- **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict.
+- **Never pass `--force` without explicit user approval**: Without `--force`, `forge` refuses to overwrite existing files and writes nothing on conflict. A file where forge needs a folder (`docs exists and is not a directory`) stops it before any write, also with `--force`: ask the user to rename or move that file.
 - **Useful metadata flags**: `-m <module>` (Go module path, or `github.com/<user>/<repo>` for Java, Kotlin and PHP), `-d "<description>"`, `-a "<author>"`, `-l <MIT|Apache-2.0|BSD-3-Clause|none>`, `-o <parent-dir>` (`new` only).
 
 ## Project Types (32)

@@ -347,7 +347,7 @@ notes = {
  "odin": ("An Odin command and its library code in one package.", "`src/greeting.odin` holds the library code and `src/main.odin` the command, one package named after the snake_case name (an Odin package is a folder); the command is built to `bin/<name>`. `tests/greeting_test.odin` is a `core:testing` package of its own that imports `src` as `lib`. `make lint` runs `odin check -vet -strict-style` (an unused import or variable is an error) and compares every file with odinfmt's output. Odin has no package manager and tags a release every month (`dev-YYYY-MM`): CI installs the pinned release with `laytan/setup-odin`. `forge add dockerfile` downloads that release (checksum-verified), builds with clang on `debian:13-slim` and runs the binary as a non-root user.", "`make test`, `make run`, `make check`"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.20.0 supports 32 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.20.1 supports 32 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -607,7 +607,7 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.20.0 (32 project types, 13 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.20.1 (32 project types, 13 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
 ) + """## `forge list`
 
@@ -718,7 +718,7 @@ forge is designed so it's hard to lose work.
 
 | Guarantee | Details |
 |---|---|
-| **Never overwrites** | If any file it wants to write already exists, `new`, `init` and `add` stop **before writing anything** and list the conflicts. Use `--force` only when you mean it. |
+| **Never overwrites** | If any file it wants to write already exists, `new`, `init` and `add` stop **before writing anything** and list the conflicts. Use `--force` only when you mean it. They also stop before writing anything when a file sits where forge needs a folder. |
 | **Atomic & symlink-safe writes** | `new`, `init`, `add` and `upgrade` write via temporary files and refuse to write through symlinks. |
 | **Read-only audit** | `forge doctor` never modifies any files. |
 | **Preview everything** | `--dry-run` prints the full plan and marks files that already exist. |
@@ -743,6 +743,9 @@ Go installs programs into `~/go/bin`. Add it to your PATH (`export PATH="$PATH:$
 
 ### `Error: N file(s) already exist: … (use --force to overwrite)`
 forge refused to overwrite your files, and nothing was written. Either pick a new project name or folder, remove or rename those files, or re-run with `--force` if you really want forge's versions.
+
+### `Error: docs exists and is not a directory`
+forge needs a folder there (here `docs/`, for `docs/README.md`), but your project has a file with that name, so forge stopped before writing anything. Rename or move that file, or pick another folder. `--force` doesn't help: forge never replaces a file with a folder. On Windows the same message appears when that name is a junction (`mklink /J`), which forge won't write through.
 
 ### `invalid project name "…"`
 Names must start with a letter and use only letters, digits, `.`, `_`, `-`. Rust projects can't use `.`. With `forge init` or `forge add`, the folder name is used by default; pass `--name` if the folder name isn't valid (e.g. `001`).

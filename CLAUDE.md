@@ -79,6 +79,15 @@ those types.
 - Per-language unit tests live in `internal/scaffold/<lang>_test.go`; end-to-end in
   `cmd/integration_<lang>_test.go`.
 
+## Proving a change works
+
+- `/verify` (`.claude/skills/verify/`) builds forge from the working tree and drives the real CLI and
+  `forge mcp` in throwaway folders, recording each command, its output and the files it wrote. Use it
+  before claiming that a command, template, detection rule or MCP tool change works.
+- `/write-safety` (`.claude/skills/write-safety/`) checks `scaffold.Write` against every pre-existing
+  filesystem state in a bounded set. Run its `scripts/check.sh` after any change to `Write`, `Conflicts`,
+  `checkParentDirs`, `rejectSymlinksUnder` or `writeFileAtomic`. On Windows its Linux leg runs in WSL.
+
 ## Adding a project type
 
 The odin commit (`git show --stat 9687b63`) is the reference checklist. A new type touches: `types.go`,

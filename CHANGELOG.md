@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-20
+
 ### Fixed
 
 - `forge new`, `init` and `add` (and the MCP `new_project` and `add_components` tools) no longer write part of a
@@ -453,7 +455,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests run each generated project's own toolchain (golangci-lint; ruff, mypy and
   pytest; node --test; cargo fmt, clippy and test).
 
-[Unreleased]: https://github.com/DanielTso/forge/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/DanielTso/forge/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/DanielTso/forge/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/DanielTso/forge/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/DanielTso/forge/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/DanielTso/forge/compare/v0.17.0...v0.18.0
