@@ -166,6 +166,13 @@ brew install --cask DanielTso/forge/forge
 Use the full name `DanielTso/forge/forge`: Homebrew's own `forge` is an unrelated program. This also works with
 Homebrew on Linux.
 
+Homebrew 7 asks once before it loads a cask from a tap outside Homebrew: press `y`. In a script or CI job, where
+there is no one to answer and the install would stop, trust the cask first:
+
+```sh
+brew trust --cask DanielTso/forge/forge
+```
+
 ### Windows: Scoop
 
 ```powershell

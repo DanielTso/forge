@@ -26,6 +26,10 @@ Enter
 Wait
 Type "brew install --cask DanielTso/forge/forge"
 Enter
+# Homebrew 7 asks once before it loads a cask from a third-party tap; it reads a single key.
+Wait+Screen /\[y\/n\]/
+Sleep 1.5s
+Type "y"
 Wait
 Sleep 2s
 
