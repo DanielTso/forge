@@ -1141,7 +1141,8 @@ func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 }
 
 // Conflicts returns the paths in files that already exist under dir (KeepExisting files excepted).
-// It fails when a parent of a path exists and is not a directory (see checkParentDirs).
+// It fails on a path that Write would refuse: a non-directory parent or a symlink or junction on the
+// way (see rejectSymlinksUnder), so --dry-run reports what the real run does.
 func Conflicts(dir string, files []File) ([]string, error) {
 	var conflicts []string
 	for _, f := range files {
@@ -1151,9 +1152,9 @@ func Conflicts(dir string, files []File) ([]string, error) {
 		case err == nil:
 			conflicts = append(conflicts, f.Path)
 		default:
-			// Linux reports a file parent as ENOTDIR, Windows as not-exist; check the parents
+			// Linux reports a file parent as ENOTDIR, Windows as not-exist; check the path itself
 			// on both so the error is the same.
-			if perr := checkParentDirs(dir, f.Path); perr != nil {
+			if perr := rejectSymlinksUnder(dir, f.Path); perr != nil {
 				return nil, perr
 			}
 			if !errors.Is(err, fs.ErrNotExist) {
@@ -1164,10 +1165,14 @@ func Conflicts(dir string, files []File) ([]string, error) {
 	return conflicts, nil
 }
 
+// linkModes marks a path segment Write must not write through. Go reports Windows junctions (and other
+// name-surrogate reparse points) as ModeIrregular, not ModeSymlink. A junction is also refused without
+// it, as a non-directory parent or a non-regular target; listing it here makes the refusal name the link.
+const linkModes = os.ModeSymlink | os.ModeIrregular
+
 // checkParentDirs fails when a parent segment of rel under dir exists and is neither a
-// directory nor a symlink (a file, or on Windows a junction or other reparse point), so nothing
-// may be written beneath it. It stops at the first missing or symlinked segment; symlinks are
-// rejectSymlinksUnder's job.
+// directory nor a link (see linkModes), so nothing may be written beneath it. It stops at the
+// first missing or link segment; links are rejectSymlinksUnder's job.
 func checkParentDirs(dir, rel string) error {
 	segs := strings.Split(filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel))), "/")
 	cur := dir
@@ -1180,7 +1185,7 @@ func checkParentDirs(dir, rel string) error {
 			}
 			return err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
+		if info.Mode()&linkModes != 0 {
 			return nil
 		}
 		if !info.IsDir() {
@@ -1190,8 +1195,9 @@ func checkParentDirs(dir, rel string) error {
 	return nil
 }
 
-// rejectSymlinksUnder rejects any symlink along the path segments of rel under dir, and
-// any parent segment that is not a directory (checkParentDirs).
+// rejectSymlinksUnder rejects any symlink or junction along the path segments of rel under dir,
+// any parent segment that is not a directory (checkParentDirs), and anything but a regular file at rel
+// itself (a directory, FIFO, socket or device).
 func rejectSymlinksUnder(dir, rel string) error {
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if clean == "." || clean == "" || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
@@ -1201,21 +1207,26 @@ func rejectSymlinksUnder(dir, rel string) error {
 		return err
 	}
 	cur := dir
+	var info fs.FileInfo
 	for _, seg := range strings.Split(clean, string(filepath.Separator)) {
 		if seg == "" || seg == "." {
 			continue
 		}
 		cur = filepath.Join(cur, seg)
-		info, err := os.Lstat(cur)
+		var err error
+		info, err = os.Lstat(cur)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil
 			}
 			return err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("refusing to write through symlink %q", cur)
+		if info.Mode()&linkModes != 0 {
+			return fmt.Errorf("refusing to write through symlink or junction %q", cur)
 		}
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s exists and is not a regular file", filepath.ToSlash(clean))
 	}
 	return nil
 }
@@ -1257,8 +1268,11 @@ func writeFileAtomic(dir, rel string, content []byte, mode fs.FileMode) error {
 }
 
 // Write writes files beneath dir, creating directories as needed. Existing files are
-// never overwritten unless force is true; otherwise Write fails before touching anything.
-// Existing KeepExisting files are skipped, also when force is true.
+// never overwritten unless force is true. Existing KeepExisting files are skipped, also when
+// force is true. Every refusal (a conflict without force, a symlink or junction on a path, a
+// non-directory parent, a non-regular file at a target) happens before the first write, so a
+// refused Write leaves dir untouched, with or without force. An I/O error while writing (a
+// read-only or locked file, a full disk) can still leave earlier files written.
 func Write(dir string, files []File, force bool) error {
 	if !force {
 		conflicts, err := Conflicts(dir, files)
