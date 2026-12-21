@@ -1141,6 +1141,7 @@ func renderTemplate(name string, src []byte, opts Options) ([]byte, error) {
 }
 
 // Conflicts returns the paths in files that already exist under dir (KeepExisting files excepted).
+// It fails when a parent of a path exists and is not a directory (see checkParentDirs).
 func Conflicts(dir string, files []File) ([]string, error) {
 	var conflicts []string
 	for _, f := range files {
@@ -1149,19 +1150,55 @@ func Conflicts(dir string, files []File) ([]string, error) {
 		case err == nil && f.KeepExisting:
 		case err == nil:
 			conflicts = append(conflicts, f.Path)
-		case errors.Is(err, fs.ErrNotExist):
 		default:
-			return nil, err
+			// Linux reports a file parent as ENOTDIR, Windows as not-exist; check the parents
+			// on both so the error is the same.
+			if perr := checkParentDirs(dir, f.Path); perr != nil {
+				return nil, perr
+			}
+			if !errors.Is(err, fs.ErrNotExist) {
+				return nil, err
+			}
 		}
 	}
 	return conflicts, nil
 }
 
-// rejectSymlinksUnder rejects any symlink along the path segments of rel under dir.
+// checkParentDirs fails when a parent segment of rel under dir exists and is neither a
+// directory nor a symlink (a file, or on Windows a junction or other reparse point), so nothing
+// may be written beneath it. It stops at the first missing or symlinked segment; symlinks are
+// rejectSymlinksUnder's job.
+func checkParentDirs(dir, rel string) error {
+	segs := strings.Split(filepath.ToSlash(filepath.Clean(filepath.FromSlash(rel))), "/")
+	cur := dir
+	for i, seg := range segs[:len(segs)-1] {
+		cur = filepath.Join(cur, seg)
+		info, err := os.Lstat(cur)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("%s exists and is not a directory", strings.Join(segs[:i+1], "/"))
+		}
+	}
+	return nil
+}
+
+// rejectSymlinksUnder rejects any symlink along the path segments of rel under dir, and
+// any parent segment that is not a directory (checkParentDirs).
 func rejectSymlinksUnder(dir, rel string) error {
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if clean == "." || clean == "" || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return fmt.Errorf("invalid relative path %q", rel)
+	}
+	if err := checkParentDirs(dir, rel); err != nil {
+		return err
 	}
 	cur := dir
 	for _, seg := range strings.Split(clean, string(filepath.Separator)) {

@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `forge new`, `init` and `add` (and the MCP `new_project` and `add_components` tools) no longer write part of a
+  project when a file sits where forge needs a folder, for example a file named `docs` when the project needs
+  `docs/README.md`. On Windows forge wrote the files that came before that path and then failed with
+  `mkdir ...: The system cannot find the path specified`; on Linux and macOS it failed with a raw `lstat` error.
+  Now every OS refuses before writing anything, also with `--force` and `--dry-run`, with
+  `docs exists and is not a directory`.
+
 ## [0.20.0] - 2026-12-06
 
 ### Added
