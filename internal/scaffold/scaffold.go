@@ -959,25 +959,51 @@ func Render(opts Options) ([]File, error) {
 	return out, nil
 }
 
-// RenderExtra renders an optional extra (e.g. "dockerfile", "agents") for the language of opts,
-// falling back to the "common" variant when no language-specific template exists.
-// opts must already be normalized.
+// RenderExtra renders an optional extra (e.g. "dockerfile", "agents") for opts, which must already
+// be normalized. The extra's "common" set, if any, is laid down first, then the first set that
+// exists of the project type's and the language's; a file at the same path in the later set wins.
+// An extra with neither a common nor a matching set is not available for the type.
 func RenderExtra(opts Options, name string) ([]File, error) {
+	var sets []string
+	if common := path.Join("extras", name, "common"); templateSetExists(common) {
+		sets = append(sets, common)
+	}
 	// A type-specific set (e.g. extras/dockerfile/node-web) wins over the language's (extras/dockerfile/node).
 	for _, key := range []string{opts.Type, opts.Lang()} {
 		if key == "" {
 			continue
 		}
-		set := path.Join("extras", name, key)
-		if _, err := fs.Stat(templateFS, path.Join("templates", set)); err == nil {
-			return renderSet(set, opts)
+		if set := path.Join("extras", name, key); templateSetExists(set) {
+			sets = append(sets, set)
+			break
 		}
 	}
-	common := path.Join("extras", name, "common")
-	if _, err := fs.Stat(templateFS, path.Join("templates", common)); err != nil {
-		return nil, fmt.Errorf("extra %q is not available for project type %q: %w", name, opts.Type, err)
+	if len(sets) == 0 {
+		return nil, fmt.Errorf("extra %q is not available for project type %q", name, opts.Type)
 	}
-	return renderSet(common, opts)
+
+	var files []File
+	at := map[string]int{}
+	for _, set := range sets {
+		rendered, err := renderSet(set, opts)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range rendered {
+			if i, ok := at[f.Path]; ok {
+				files[i] = f
+				continue
+			}
+			at[f.Path] = len(files)
+			files = append(files, f)
+		}
+	}
+	return files, nil
+}
+
+func templateSetExists(set string) bool {
+	_, err := fs.Stat(templateFS, path.Join("templates", set))
+	return err == nil
 }
 
 func renderSet(set string, opts Options) ([]File, error) {

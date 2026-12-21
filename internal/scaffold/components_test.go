@@ -1,7 +1,10 @@
 package scaffold
 
 import (
+	"errors"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -383,5 +386,38 @@ func TestGoMainDefaultsAndPassThrough(t *testing.T) {
 	}
 	if o := newOpts(t, "python"); o.GoMain != "" {
 		t.Errorf("non-Go GoMain = %q, want empty", o.GoMain)
+	}
+}
+
+// renderExtraSingleSet is RenderExtra as it was before an extra's common set was layered under its
+// type or language set: the first set that exists, alone.
+func renderExtraSingleSet(opts Options, name string) ([]File, error) {
+	for _, key := range []string{opts.Type, opts.Lang(), "common"} {
+		if key == "" {
+			continue
+		}
+		set := path.Join("extras", name, key)
+		if _, err := fs.Stat(templateFS, path.Join("templates", set)); err == nil {
+			return renderSet(set, opts)
+		}
+	}
+	return nil, errors.New("not available")
+}
+
+func TestRenderExtraUnchangedForExistingExtras(t *testing.T) {
+	for _, extra := range []string{"dockerfile", "agents", "release"} {
+		for _, pt := range Types() {
+			t.Run(extra+"/"+pt.ID, func(t *testing.T) {
+				opts := newOpts(t, pt.ID)
+				want, wantErr := renderExtraSingleSet(opts, extra)
+				got, err := RenderExtra(opts, extra)
+				if (err != nil) != (wantErr != nil) {
+					t.Fatalf("error = %v, before the change: %v", err, wantErr)
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("rendered files differ from the single-set algorithm:\ngot  %d files\nwant %d files", len(got), len(want))
+				}
+			})
+		}
 	}
 }
