@@ -359,7 +359,7 @@ func TestReleaseComponent(t *testing.T) {
 			t.Fatalf("want only release.yml, got %v", got)
 		}
 		wf := string(got[".github/workflows/release.yml"].Content)
-		for _, want := range []string{"BIN: my-proj", "gh release create", "cargo build --release --locked --target", "${{ matrix.target }}"} {
+		for _, want := range []string{"BIN: my-proj", "gh release create", `locked="--locked"`, "cargo build --release $locked --target", "${{ matrix.target }}"} {
 			if !strings.Contains(wf, want) {
 				t.Errorf("release.yml missing %q:\n%s", want, wf)
 			}

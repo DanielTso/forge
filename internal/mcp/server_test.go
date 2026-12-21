@@ -506,7 +506,8 @@ func decodeToolResult(t *testing.T, r rpcResp) toolCallResult {
 	return tc
 }
 
-func callTool(name string, id int, args map[string]any, t *testing.T) string {
+func callTool(t *testing.T, name string, id int, args map[string]any) string {
+	t.Helper()
 	return mustJSON(t, map[string]any{
 		"jsonrpc": "2.0", "id": id, "method": "tools/call",
 		"params": map[string]any{"name": name, "arguments": args},
@@ -530,9 +531,9 @@ func TestReleaseComponentOverMCP(t *testing.T) {
 	}
 
 	resps := runSession(t,
-		callTool("list_types", 1, map[string]any{}, t),
-		callTool("add_components", 2, map[string]any{"dir": goDir, "components": []string{"release"}}, t),
-		callTool("add_components", 3, map[string]any{"dir": pyDir, "components": []string{"release"}}, t),
+		callTool(t, "list_types", 1, map[string]any{}),
+		callTool(t, "add_components", 2, map[string]any{"dir": goDir, "components": []string{"release"}}),
+		callTool(t, "add_components", 3, map[string]any{"dir": pyDir, "components": []string{"release"}}),
 	)
 	if len(resps) != 3 {
 		t.Fatalf("got %d responses, want 3", len(resps))

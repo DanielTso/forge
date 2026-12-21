@@ -42,8 +42,17 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
-      # --locked builds exactly what Cargo.lock says, so commit Cargo.lock.
-      - run: cargo build --release --locked --target ${{ matrix.target }}
+      # A new project has no Cargo.lock until you commit one. With it, the build uses exactly the
+      # locked versions; without it, cargo resolves fresh ones.
+      - name: Build
+        run: |
+          locked=""
+          if [ -f Cargo.lock ]; then
+            locked="--locked"
+          else
+            echo "::warning::Cargo.lock is not committed, so this build is not reproducible"
+          fi
+          cargo build --release $locked --target ${{ matrix.target }}
       - name: Package
         env:
           TARGET: ${{ matrix.target }}
