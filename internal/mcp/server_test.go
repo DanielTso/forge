@@ -581,3 +581,35 @@ func TestReleaseComponentOverMCP(t *testing.T) {
 		t.Error("refused add_components wrote files")
 	}
 }
+
+func TestAddComponentsRefusesReleaseWithOtherGoReleaserConfig(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"go.mod":          "module example.com/tool\n\ngo 1.24\n",
+		"main.go":         "package main\n\nfunc main() {}\n",
+		".goreleaser.yml": "version: 2\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resps := runSession(t,
+		callTool(t, "add_components", 1, map[string]any{"dir": dir, "components": []string{"release"}}),
+		callTool(t, "add_components", 2, map[string]any{"dir": dir, "components": []string{"release"}, "force": true}),
+		callTool(t, "add_components", 3, map[string]any{"dir": dir, "components": []string{"release"}, "dry_run": true}),
+	)
+	if len(resps) != 3 {
+		t.Fatalf("got %d responses, want 3", len(resps))
+	}
+	for i, r := range resps {
+		tc := decodeToolResult(t, r)
+		if !tc.IsError || !strings.Contains(tc.Content[0].Text, `component \"release\" is already set up here: .goreleaser.yml exists`) {
+			t.Errorf("call %d: want an already-set-up refusal, got isError=%v %s", i+1, tc.IsError, tc.Content[0].Text)
+		}
+	}
+	for _, p := range []string{".goreleaser.yaml", filepath.Join(".github", "workflows", "release.yml")} {
+		if _, err := os.Stat(filepath.Join(dir, p)); err == nil {
+			t.Errorf("refused add_components wrote %s", p)
+		}
+	}
+}

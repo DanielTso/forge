@@ -279,3 +279,84 @@ func TestDoctorReservedCSharpNameFallsBack(t *testing.T) {
 		t.Error("expected component checks in the report")
 	}
 }
+
+// newGoCLIProject writes a fresh go-cli project into a temp dir and returns the dir and its options.
+func newGoCLIProject(t *testing.T) (string, Options) {
+	t.Helper()
+	dir := t.TempDir()
+	opts := Options{Name: "demo", Type: "go-cli", Module: "example.com/demo"}
+	if err := opts.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Render(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, files, false); err != nil {
+		t.Fatal(err)
+	}
+	return dir, opts
+}
+
+func TestDoctorReleaseWorkflowDoesNotCountAsCI(t *testing.T) {
+	dir, opts := newGoCLIProject(t)
+	if err := os.Remove(filepath.Join(dir, ".github", "workflows", "ci.yml")); err != nil {
+		t.Fatal(err)
+	}
+	rel, err := LookupComponent("release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	relFiles, err := RenderComponent(opts, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(dir, relFiles, false); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if !slices.Contains(report.Missing, "ci") {
+		t.Errorf("ci should be missing when the only workflow is forge's release.yml: %v", report.Missing)
+	}
+	if slices.Contains(report.Missing, "release") {
+		t.Errorf("release should be present: %v", report.Missing)
+	}
+
+	// A workflow the user wrote under any other name still counts as CI.
+	if err := os.WriteFile(filepath.Join(dir, ".github", "workflows", "test.yml"), []byte("name: test\non: push\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report, err = Diagnose(dir, "")
+	if err != nil {
+		t.Fatalf("Diagnose with test.yml: %v", err)
+	}
+	if slices.Contains(report.Missing, "ci") {
+		t.Errorf("ci should be present once test.yml exists: %v", report.Missing)
+	}
+}
+
+func TestDoctorCountsGoReleaserConfigUnderAnotherName(t *testing.T) {
+	for _, name := range []string{".goreleaser.yml", ".config/goreleaser.yml", ".config/goreleaser.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			dir, _ := newGoCLIProject(t)
+			p := filepath.Join(dir, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte("version: 2\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			report, err := Diagnose(dir, "")
+			if err != nil {
+				t.Fatalf("Diagnose: %v", err)
+			}
+			if slices.Contains(report.Missing, "release") {
+				t.Errorf("release listed missing with %s present: %v", name, report.Missing)
+			}
+		})
+	}
+}

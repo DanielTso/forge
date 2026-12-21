@@ -997,3 +997,28 @@ func TestAddReleaseRefusedForPython(t *testing.T) {
 		t.Error("refused add wrote files")
 	}
 }
+
+func TestAddReleaseRefusedWithOtherGoReleaserConfig(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := run(t, "new", "relproj", "-t", "go-cli", "-o", dir, "--no-git", "-m", "example.com/relproj"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	t.Chdir(filepath.Join(dir, "relproj"))
+	if err := os.WriteFile(".goreleaser.yml", []byte("version: 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"add", "release"}, {"add", "release", "--force"}, {"add", "release", "--dry-run"}} {
+		out, err := run(t, args...)
+		if err == nil || !strings.Contains(err.Error(), `component "release" is already set up here: .goreleaser.yml exists`) {
+			t.Errorf("forge %s: want an already-set-up refusal, got %v\n%s", strings.Join(args, " "), err, out)
+		}
+		if strings.Contains(out, "Would add") {
+			t.Errorf("forge %s printed a dry-run plan:\n%s", strings.Join(args, " "), out)
+		}
+	}
+	for _, p := range []string{".goreleaser.yaml", filepath.Join(".github", "workflows", "release.yml")} {
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("refused add wrote %s", p)
+		}
+	}
+}
