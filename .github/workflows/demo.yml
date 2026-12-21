@@ -1,0 +1,78 @@
+name: Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit the recorded GIFs to the branch this runs on
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: record (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, runner: ubuntu-latest }
+          - { os: macos, runner: macos-latest }
+          - { os: windows, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # windows.tape installs forge with Scoop, which the runner does not ship.
+      - name: Install Scoop
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          irm get.scoop.sh -outfile install.ps1
+          .\install.ps1 -RunAsAdmin
+          Add-Content $env:GITHUB_PATH "$HOME\scoop\shims"
+
+      - uses: charmbracelet/vhs-action@v3
+        with:
+          path: docs/demo/${{ matrix.os }}.tape
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: demo-${{ matrix.os }}
+          path: docs/demo/${{ matrix.os }}.gif
+          if-no-files-found: error
+
+  publish:
+    needs: record
+    if: inputs.commit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: demo-*
+          merge-multiple: true
+          path: docs/demo
+      - name: Commit the GIFs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/demo/*.gif
+          if git diff --cached --quiet; then
+            echo "No GIF changed."
+            exit 0
+          fi
+          git commit -m "docs: re-record the per-OS demo GIFs"
+          git push origin "HEAD:${{ github.ref_name }}"
