@@ -56,6 +56,60 @@ func TestGeneratedGoProjectsBuildAndPass(t *testing.T) {
 	}
 }
 
+// TestGeneratedGoCLIReleasesWithGoReleaser proves `forge add release` writes a GoReleaser config
+// that validates and builds a binary carrying the version from the ldflags.
+func TestGeneratedGoCLIReleasesWithGoReleaser(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping slow integration test in -short mode")
+	}
+	goreleaser, err := exec.LookPath("goreleaser")
+	if err != nil {
+		missingTool(t, "goreleaser not installed")
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		missingTool(t, "git not installed")
+	}
+
+	parent := t.TempDir()
+	if out, err := run(t, "new", "sample-app", "-t", "go-cli", "-o", parent, "--no-git", "-m", "example.com/sample-app"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	proj := filepath.Join(parent, "sample-app")
+	t.Chdir(proj)
+	if out, err := run(t, "add", "release"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	sh := func(name string, args ...string) string {
+		t.Helper()
+		c := exec.Command(name, args...)
+		c.Dir = proj
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v failed: %v\n%s", name, args, err, out)
+		}
+		return string(out)
+	}
+	// GoReleaser reads the git history and needs a remote to name the release's repository.
+	sh(git, "init", "-q")
+	sh(git, "remote", "add", "origin", "https://github.com/example/sample-app.git")
+	sh(git, "add", "-A")
+	sh(git, "-c", "user.name=forge", "-c", "user.email=forge@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init")
+
+	sh(goreleaser, "check")
+	sh(goreleaser, "build", "--snapshot", "--clean", "--single-target")
+
+	bins, _ := filepath.Glob(filepath.Join(proj, "dist", "*", "sample-app*"))
+	if len(bins) == 0 {
+		t.Fatalf("goreleaser built no sample-app binary under dist/")
+	}
+	out := sh(bins[0], "-version")
+	if !strings.HasPrefix(out, "sample-app ") || strings.Contains(out, "dev") {
+		t.Errorf("-version = %q, want the snapshot version injected by GoReleaser's ldflags", out)
+	}
+}
+
 // TestGeneratedNonGoProjectsWork runs each language's own test runner against freshly generated
 // projects. Tools that are not installed cause that language's subtest to be skipped.
 func TestGeneratedNonGoProjectsWork(t *testing.T) {
