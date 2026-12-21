@@ -37,8 +37,8 @@ cask "forge" do
   fish_completion "completions/forge.fish"
 
   postflight_steps do
-    if OS.mac?
-      run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/forge"]
+    on_macos do
+      run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{staged_path}}/forge"]
     end
   end
 

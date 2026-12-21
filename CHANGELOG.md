@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Homebrew cask installs again on Homebrew 7, which refused to read it (`staged_path` is undefined).
+  Its quarantine step now uses the install-steps form GoReleaser documents. The README says Homebrew 7 asks
+  once to trust the cask, and that scripts should run `brew trust --cask DanielTso/forge/forge` first (#27).
 - `forge doctor` lists `ci` as missing when the only workflow is one another forge component writes, such as the
   `release.yml` from `forge add release`. Any other workflow, such as `test.yml`, still counts as CI (#26).
 - `forge add release` refuses when a GoReleaser config already exists as `.goreleaser.yml`,

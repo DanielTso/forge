@@ -152,7 +152,9 @@ homebrew_casks:
     hooks:
       post:
         # The binary is not notarized: clear macOS's quarantine flag so it runs.
+        # Homebrew 7 runs these as its install-steps DSL, not Ruby: `#{staged_path}` and `if OS.mac?`
+        # make the whole cask unreadable. GoReleaser renders {{ .StagedPath }} as Homebrew's {{staged_path}}.
         install_steps: |
-          if OS.mac?
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/forge"]
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/forge"]
           end
