@@ -46,6 +46,10 @@ func TestParseImportsJS(t *testing.T) {
 		{"in string", "const s = \"import a from './a'\"\nconst t = \"require('./t')\"\nconst u = `import('./u')`\n", nil},
 		{"template with expr skipped", "const m = await import(`./x/${n}`)\n", nil},
 		{"jsx apostrophe", "const x = <p>don't</p>\nimport a from './a'\n", []Import{{Line: 2, Spec: "./a"}}},
+		{"member and $ calls", "obj.require('./o')\n$import('./d')\nfoo_require('./f')\n", nil},
+		{"type-only import()", "type A = typeof import('./ty')\ntype X = import('./x').Y\nlet v: import('./v').V\n", nil},
+		{"real calls kept", "const m = await import('./real')\nconst r = require('./real')\nconst t: T = await import('./t')\n",
+			[]Import{{Line: 1, Spec: "./real"}, {Line: 2, Spec: "./real"}, {Line: 3, Spec: "./t"}}},
 		{"not an import", "const important = 1\nexport const from_x = 2\n", nil},
 	}
 	for _, c := range cases {
@@ -85,6 +89,7 @@ func TestParseImportsPython(t *testing.T) {
 		{"docstring", "\"\"\"\nimport a\nfrom b import c\n\"\"\"\nimport d\n", []Import{{Line: 5, Spec: "d"}}},
 		{"string", "s = 'import a'\nt = \"from a import b\"\n", nil},
 		{"indented", "def f():\n    import lazy\n", []Import{{Line: 2, Spec: "lazy"}}},
+		{"continuation", "import a, \\\n    b\n", []Import{{Line: 1, Spec: "a"}}},
 		{"not import", "importer = 1\n", nil},
 	}
 	for _, c := range cases {

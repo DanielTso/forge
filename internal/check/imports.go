@@ -149,7 +149,9 @@ func ifElse(c bool, a, b int) int {
 var (
 	jsStatic = regexp.MustCompile("(?m)(?:^|[;}])[ \\t]*(import|export)\\b(\\s+type\\b(?:\\s*from\\b)?)?" +
 		"(?:[\\w$\\s{},*]*?\\bfrom)?\\s*(['\"])(x*)['\"]")
-	jsCall = regexp.MustCompile("\\b(?:require|import)\\s*\\(\\s*(['\"`])(x*)['\"`]\\s*[,)]")
+	jsCall = regexp.MustCompile("(^|[^\\w$.])(?:require|import)\\s*\\(\\s*(['\"`])(x*)['\"`]\\s*[,)]")
+	// jsTypePos matches what precedes an import( on its line when it is a type, not a call.
+	jsTypePos = regexp.MustCompile(`(?:\btypeof|\bkeyof|\bextends|[:<|&])\s*$|^\s*(?:export\s+)?(?:declare\s+)?type\s+\w`)
 )
 
 func scanJS(s *scan) []Import {
@@ -163,10 +165,15 @@ func scanJS(s *scan) []Import {
 		hits = append(hits, hit{m[8], m[9]})
 	}
 	for _, m := range jsCall.FindAllSubmatchIndex(s.masked, -1) {
-		if s.masked[m[2]] == '`' && bytes.Contains(s.src[m[4]:m[5]], []byte("${")) {
+		// m[3] is where the keyword starts; m[4] the opening quote; m[6:7] the body.
+		if s.masked[m[4]] == '`' && bytes.Contains(s.src[m[6]:m[7]], []byte("${")) {
 			continue // computed specifier
 		}
-		hits = append(hits, hit{m[4], m[5]})
+		ls := s.starts[s.lineAt(m[0])-1]
+		if jsTypePos.Match(s.masked[ls:m[3]]) {
+			continue // type-only reference
+		}
+		hits = append(hits, hit{m[6], m[7]})
 	}
 	sort.Slice(hits, func(i, j int) bool { return hits[i].off < hits[j].off })
 	var out []Import
@@ -216,6 +223,7 @@ func scanGo(s *scan) []Import {
 
 var (
 	pyImport = regexp.MustCompile(`^[ \t]*import[ \t]+([^\n;]+)`)
+	pyName   = regexp.MustCompile(`^[\w.]+$`)
 	pyFrom   = regexp.MustCompile(`^[ \t]*from[ \t]+(\.*[\w.]*)[ \t]+import\b`)
 )
 
@@ -227,7 +235,7 @@ func scanPython(s *scan) []Import {
 			out = append(out, s.imp(i+1, m[1]))
 		} else if m := pyImport.FindStringSubmatch(line); m != nil {
 			for _, part := range strings.Split(m[1], ",") {
-				if f := strings.Fields(part); len(f) > 0 {
+				if f := strings.Fields(part); len(f) > 0 && pyName.MatchString(f[0]) {
 					out = append(out, s.imp(i+1, f[0]))
 				}
 			}
