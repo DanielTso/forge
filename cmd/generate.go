@@ -75,7 +75,7 @@ func generate(cmd *cobra.Command, name, dir string, g *generateFlags) error {
 		return err
 	}
 
-	files, err := scaffold.Render(opts)
+	files, err := scaffold.RenderNew(opts)
 	if err != nil {
 		return err
 	}

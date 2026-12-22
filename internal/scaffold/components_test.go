@@ -1,8 +1,10 @@
 package scaffold
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -622,5 +624,44 @@ func TestRenderExtraLayersCommonUnderTypeOrLanguageSet(t *testing.T) {
 	// An extra with common but no set for the type renders common alone, as agents does.
 	if _, err := RenderExtra(newOpts(t, "python"), "demo"); err != nil {
 		t.Errorf("RenderExtra(python, demo): %v (common alone should render; RenderComponent refuses the type)", err)
+	}
+}
+
+func TestCheckComponentRendersForEveryType(t *testing.T) {
+	c, err := LookupComponent("check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pt := range Types() {
+		t.Run(pt.ID, func(t *testing.T) {
+			files, err := RenderComponent(newOpts(t, pt.ID), c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := paths(files)
+			if len(got) != 2 {
+				t.Errorf("files = %v, want .forge/check.json and .github/workflows/forge-check.yml", slices.Collect(maps.Keys(got)))
+			}
+			rules, ok := got[".forge/check.json"]
+			if !ok {
+				t.Fatal("no .forge/check.json")
+			}
+			var parsed struct {
+				MaxLines int `json:"maxLines"`
+			}
+			if err := json.Unmarshal(rules.Content, &parsed); err != nil {
+				t.Fatalf(".forge/check.json is not JSON: %v\n%s", err, rules.Content)
+			}
+			if parsed.MaxLines != 1000 {
+				t.Errorf("maxLines = %d, want 1000", parsed.MaxLines)
+			}
+			wf, ok := got[".github/workflows/forge-check.yml"]
+			if !ok {
+				t.Fatal("no .github/workflows/forge-check.yml")
+			}
+			if want := "DanielTso/forge@v" + ForgeActionVersion + "\n"; !strings.Contains(string(wf.Content), want) {
+				t.Errorf("forge-check.yml does not pin %q:\n%s", want, wf.Content)
+			}
+		})
 	}
 }

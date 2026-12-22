@@ -22,6 +22,8 @@ import (
 	"text/template"
 	"time"
 	"unicode"
+
+	"github.com/DanielTso/forge/internal/check"
 )
 
 // Options holds everything templates may reference.
@@ -36,6 +38,9 @@ type Options struct {
 	License     string // license ID, or "none"
 	Type        string // project type ID
 	GoVersion   string // e.g. "1.27"
+	// ForgeVersion is the forge release the check component's workflow installs with forge's
+	// GitHub Action (default ForgeActionVersion).
+	ForgeVersion string
 	// DotnetVersion is the .NET major.minor a C# project targets, e.g. "10.0" (net10.0). forge add
 	// reads it from an existing project so a new Dockerfile uses a runtime the app can start on.
 	DotnetVersion string
@@ -803,6 +808,11 @@ func DefaultGoVersion() string {
 	return "1.24"
 }
 
+// ForgeActionVersion is the forge release that generated workflows install with forge's own GitHub
+// Action (DanielTso/forge@v<version>). Bump it when cutting a release, so new projects and forge
+// upgrade move to that release.
+const ForgeActionVersion = "0.22.0"
+
 // Normalize validates opts and fills in derived/default values.
 func (o *Options) Normalize() error {
 	if err := ValidateName(o.Name); err != nil {
@@ -906,6 +916,9 @@ func (o *Options) Normalize() error {
 	}
 	if o.GoVersion == "" {
 		o.GoVersion = DefaultGoVersion()
+	}
+	if o.ForgeVersion == "" {
+		o.ForgeVersion = ForgeActionVersion
 	}
 	if o.GoMain == "" && o.IsGo() {
 		o.GoMain = "./cmd/" + o.Name
@@ -1067,6 +1080,10 @@ var templateFuncs = template.FuncMap{
 	"opamstr": opamString,
 	// nimstr is a double-quoted one-line Nim string literal.
 	"nimstr": nimString,
+	// checkRules is the .forge/check.json forge check starts a project of the given type with.
+	"checkRules": func(projectType string) string {
+		return string(check.MarshalRules(check.DefaultRules(projectType)))
+	},
 	// xml escapes text for an XML element.
 	"xml": func(s string) string {
 		var b strings.Builder

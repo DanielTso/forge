@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1299,5 +1300,30 @@ func TestCheckHookCleanDoesNotExit(t *testing.T) {
 	codes, out, err := runCheckHook(t, hookEvent(t, dir, "main.go"))
 	if err != nil || len(codes) != 0 || out != "" {
 		t.Errorf("err %v, exit calls %v, output %q", err, codes, out)
+	}
+}
+
+// TestNewIncludesCheck: forge new writes the check component's rules, with the type's feature folders.
+func TestNewIncludesCheck(t *testing.T) {
+	dir := t.TempDir()
+	out, err := run(t, "new", "demo-app", "-t", "nextjs", "-o", dir, "--no-git")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "demo-app", ".forge", "check.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rules struct {
+		Features []string `json:"features"`
+	}
+	if err := json.Unmarshal(b, &rules); err != nil {
+		t.Fatalf("check.json: %v\n%s", err, b)
+	}
+	if !slices.Contains(rules.Features, "src/modules/*") {
+		t.Errorf("features = %v, want src/modules/*", rules.Features)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "demo-app", ".github", "workflows", "forge-check.yml")); err != nil {
+		t.Error(err)
 	}
 }

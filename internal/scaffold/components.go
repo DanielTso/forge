@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"syscall"
 )
@@ -66,6 +67,27 @@ var components = []Component{
 			"Add docs/demo/*.txt to .gitignore: VHS writes it when you record locally, and only the workflow reads it.",
 			"Edit docs/demo/expected when the output of the commands in docs/demo/body.tape changes.",
 		}},
+	{Name: "check", Description: "Structure inspector: .forge/check.json rules and a CI workflow (forge check)", Extra: "check",
+		NextSteps: []string{
+			"Install the Claude Code plugin once, so Claude hears about problems as it edits: /plugin marketplace add DanielTso/forge, then /plugin install forge@forge",
+			"Run forge check --all to see what is already over the rules (existing problems never block).",
+		}},
+}
+
+// RenderNew renders every file forge new and forge init write for opts (which must already be
+// normalized): the project, plus the check component, sorted by path.
+func RenderNew(opts Options) ([]File, error) {
+	files, err := Render(opts)
+	if err != nil {
+		return nil, err
+	}
+	checkFiles, err := RenderExtra(opts, "check")
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, checkFiles...)
+	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
+	return files, nil
 }
 
 // Components returns all components that can be added to a project.

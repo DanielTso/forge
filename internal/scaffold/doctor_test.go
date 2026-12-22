@@ -19,7 +19,7 @@ func TestDoctorFreshGoCLI(t *testing.T) {
 	if err := opts.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	files, err := Render(opts)
+	files, err := RenderNew(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -447,5 +447,42 @@ func TestDoctorListsDemoMissingForGoCLIAndRust(t *testing.T) {
 				t.Errorf("demo still missing after it was written: %v", report.Missing)
 			}
 		})
+	}
+}
+
+// TestDoctorListsMissingCheck: a project without .forge/check.json misses the check component, and
+// the forge-check.yml it writes is not a CI workflow.
+func TestDoctorListsMissingCheck(t *testing.T) {
+	dir := t.TempDir()
+	opts := newOpts(t, "go-cli")
+	files, err := Render(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var withoutCI []File
+	for _, f := range files {
+		if !strings.HasPrefix(f.Path, ".github/workflows/") {
+			withoutCI = append(withoutCI, f)
+		}
+	}
+	if err := Write(dir, withoutCI, false); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Diagnose(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(report.Missing, "check") {
+		t.Errorf("Missing = %v, want it to include check", report.Missing)
+	}
+
+	// The check workflow is not CI.
+	writeWorkflow(t, dir, "forge-check.yml", "name: forge check\n")
+	report, err = Diagnose(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(report.Missing, "ci") {
+		t.Errorf("forge-check.yml counted as CI: Missing = %v", report.Missing)
 	}
 }

@@ -315,6 +315,10 @@ func TestMCPSession(t *testing.T) {
 		if !payload.DryRun || payload.Written || len(payload.Files) == 0 {
 			t.Errorf("unexpected dry_run payload: %+v", payload)
 		}
+		// Like forge new, new_project writes the check component too.
+		if !slices.Contains(payload.Files, ".forge/check.json") || !slices.Contains(payload.Files, ".github/workflows/forge-check.yml") {
+			t.Errorf("new_project files lack the check component: %v", payload.Files)
+		}
 	}
 
 	// 6. new_project dry_run: false (files exist on disk)

@@ -13,8 +13,8 @@ import (
 	"strings"
 )
 
-// usesRe matches a workflow step's `uses: owner/repo[/path]@vN[.N...]` line. Only major-version
-// tags are matched: commit SHAs, branches and local actions (./) are never touched.
+// usesRe matches a workflow step's `uses: owner/repo[/path]@vN[.N...]` line. Only version tags are
+// matched: commit SHAs, branches and local actions (./) are never touched.
 var usesRe = regexp.MustCompile(`(?m)^(\s*-?\s*uses:\s*["']?)([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@(v(\d+)(?:\.\d+)*)(["']?)`)
 
 // ActionPin is the version forge's templates pin a GitHub Action to.
@@ -39,15 +39,25 @@ func ActionPins() (map[string]ActionPin, error) {
 		if err != nil {
 			return err
 		}
-		for _, m := range usesRe.FindAllStringSubmatch(string(b), -1) {
+		for _, m := range usesRe.FindAllStringSubmatch(templateVersionVars().Replace(string(b)), -1) {
 			major, _ := strconv.Atoi(m[4])
-			if cur, ok := pins[m[2]]; !ok || major > cur.Major {
+			if cur, ok := pins[m[2]]; !ok || olderRef(cur.Major, cur.Ref, major, m[3]) {
 				pins[m[2]] = ActionPin{Action: m[2], Ref: m[3], Major: major}
 			}
 		}
 		return nil
 	})
 	return pins, err
+}
+
+// olderRef reports whether the action ref aRef (major aMajor) is older than bRef (major bMajor). Refs
+// with the same major compare in full, so a full-release pin (v0.21.0 < v0.22.0) is older too.
+// Missing components count as 0: v7 equals v7.0.
+func olderRef(aMajor int, aRef string, bMajor int, bRef string) bool {
+	if aMajor != bMajor {
+		return aMajor < bMajor
+	}
+	return compareVersions(strings.TrimPrefix(aRef, "v"), strings.TrimPrefix(bRef, "v")) < 0
 }
 
 // ActionChange is one `uses:` pin that `forge upgrade` changes.
@@ -429,13 +439,14 @@ func leadingIndent(line string) int {
 }
 
 // templateVersionVars replaces the version variables templates use in pins (image tags, workflow
-// tool versions) with the versions a new project gets.
+// tool versions, forge's own action) with the versions a new project gets.
 func templateVersionVars() *strings.Replacer {
 	return strings.NewReplacer(
 		"<% .GoVersion %>", DefaultGoVersion(),
 		"<% .DotnetVersion %>", DefaultDotnetVersion,
 		"<% .RubyVersion %>", DefaultRubyVersion,
 		"<% .JavaVersion %>", DefaultJavaVersion,
+		"<% .ForgeVersion %>", ForgeActionVersion,
 	)
 }
 
@@ -584,7 +595,7 @@ func upgradeWorkflow(rel string, src []byte, pins map[string]ActionPin, tools ma
 			}
 			if um := usesRe.FindStringSubmatch(line); um != nil {
 				pin, ok := pins[um[2]]
-				if major, _ := strconv.Atoi(um[4]); ok && major < pin.Major {
+				if major, _ := strconv.Atoi(um[4]); ok && olderRef(major, um[3], pin.Major, pin.Ref) {
 					changes = append(changes, ActionChange{File: rel, Line: i + 1, Action: um[2], From: um[3], To: pin.Ref})
 					lines[i] = strings.Replace(line, um[2]+"@"+um[3], um[2]+"@"+pin.Ref, 1)
 					modified = true

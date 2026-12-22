@@ -846,3 +846,41 @@ func TestUpgradeReportsLuaVersions(t *testing.T) {
 		t.Errorf("want 2 advisories, got:\n%s", all)
 	}
 }
+
+// TestUpgradeBumpsForgeAction: forge's own action is pinned to a full release, so an older release
+// with the same major (v0.21.0 -> v0.22.0) is upgraded too.
+func TestUpgradeBumpsForgeAction(t *testing.T) {
+	dir := t.TempDir()
+	body := "jobs:\n  check:\n    steps:\n      - uses: actions/checkout@v7\n      - uses: DanielTso/forge@v0.21.0\n      - run: forge check\n"
+	p := writeWorkflow(t, dir, "forge-check.yml", body)
+	plan, err := PlanUpgrade(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "v" + ForgeActionVersion
+	if len(plan.Changes) != 1 {
+		t.Fatalf("want 1 change, got %+v", plan.Changes)
+	}
+	if c := plan.Changes[0]; c.Action != "DanielTso/forge" || c.From != "v0.21.0" || c.To != want || c.Line != 5 {
+		t.Errorf("change = %+v, want DanielTso/forge v0.21.0 -> %s on line 5", c, want)
+	}
+	if err := ApplyUpgrade(dir, plan); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(p)
+	if string(got) != strings.Replace(body, "@v0.21.0", "@"+want, 1) {
+		t.Errorf("upgraded workflow:\n%s", got)
+	}
+
+	// The current release, and a newer one, are left alone.
+	for _, ref := range []string{want, "v0.99.0", "v1.0.0"} {
+		writeWorkflow(t, dir, "forge-check.yml", "jobs:\n  check:\n    steps:\n      - uses: DanielTso/forge@"+ref+"\n")
+		plan, err := PlanUpgrade(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plan.Changes) != 0 {
+			t.Errorf("%s: unexpected changes %+v", ref, plan.Changes)
+		}
+	}
+}

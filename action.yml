@@ -1,0 +1,41 @@
+name: forge
+description: Install the forge release this action is pinned to (DanielTso/forge@vX.Y.Z) on a Linux runner.
+author: DanielTso
+runs:
+  using: composite
+  steps:
+    - name: Install forge
+      shell: bash
+      env:
+        FORGE_REF: ${{ github.action_ref }}
+        FORGE_OS: ${{ runner.os }}
+        FORGE_ARCH: ${{ runner.arch }}
+      run: |
+        set -euo pipefail
+        version="${FORGE_REF#v}"
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::forge's action installs the release it is pinned to: use DanielTso/forge@vX.Y.Z (got @${FORGE_REF})"
+          exit 1
+        fi
+        if [[ "$FORGE_OS" != "Linux" ]]; then
+          echo "::error::forge's action runs on Linux runners"
+          exit 1
+        fi
+        case "$FORGE_ARCH" in
+          X64) arch=amd64 ;;
+          ARM64) arch=arm64 ;;
+          *)
+            echo "::error::forge's action runs on X64 and ARM64 runners (this one is ${FORGE_ARCH})"
+            exit 1
+            ;;
+        esac
+        archive="forge_${version}_linux_${arch}.tar.gz"
+        base="https://github.com/DanielTso/forge/releases/download/v${version}"
+        dir="$RUNNER_TEMP/forge"
+        mkdir -p "$dir"
+        cd "$dir"
+        curl -fsSL --retry 3 -o "$archive" "$base/$archive"
+        curl -fsSL --retry 3 -o checksums.txt "$base/checksums.txt"
+        sha256sum --ignore-missing -c checksums.txt
+        tar -xzf "$archive"
+        echo "$dir" >> "$GITHUB_PATH"

@@ -365,7 +365,7 @@ func toolNewProject(rawArgs json.RawMessage) (any, error) {
 		return nil, err
 	}
 
-	files, err := scaffold.Render(opts)
+	files, err := scaffold.RenderNew(opts)
 	if err != nil {
 		return nil, err
 	}

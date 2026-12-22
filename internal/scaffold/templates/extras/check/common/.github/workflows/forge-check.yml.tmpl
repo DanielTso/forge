@@ -1,0 +1,16 @@
+name: forge check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: DanielTso/forge@v<% .ForgeVersion %>
+      - run: forge check --base "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}"
