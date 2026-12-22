@@ -18,8 +18,12 @@ const zeroSHA = "0000000000000000000000000000000000000000"
 func git(dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	return cmd.Output()
+	return runGit(ctx, dir, args...)
+}
+
+// runGit executes one git command; tests replace it to count or fake calls.
+var runGit = func(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
 }
 
 // Baseline returns the content of rel at ref. Not a repo, no git, an unknown

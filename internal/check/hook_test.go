@@ -2,6 +2,7 @@ package check
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -143,13 +144,27 @@ func TestRunHookExistingViolationIsQuiet(t *testing.T) {
 }
 
 func TestRunHookCleanEditSpawnsNoGit(t *testing.T) {
-	dir := hookProject(t, `{"maxLines":5}`, map[string]string{"a.ts": nLines(3), "b.ts": nLines(9)})
-	t.Setenv("PATH", t.TempDir()) // git cannot be found
-	if code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "a.ts"))); code != 0 || stderr != "" {
-		t.Errorf("clean: code %d, stderr %q", code, stderr)
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
 	}
-	// Without git a violating file has no baseline, so it is new.
-	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "b.ts"))); code != 2 {
-		t.Errorf("violating without git: code %d, want 2", code)
+	dir := hookProject(t, `{"maxLines":5}`, map[string]string{"a.ts": nLines(3), "b.ts": nLines(6)})
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	writeFiles(t, dir, map[string]string{"b.ts": nLines(7)})
+
+	calls := 0
+	real := runGit
+	runGit = func(ctx context.Context, d string, args ...string) ([]byte, error) {
+		calls++
+		return real(ctx, d, args...)
+	}
+	t.Cleanup(func() { runGit = real })
+
+	if code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "a.ts"))); code != 0 || stderr != "" || calls != 0 {
+		t.Errorf("clean: code %d, stderr %q, git calls %d; want 0, empty, 0", code, stderr, calls)
+	}
+	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "b.ts"))); code != 2 || calls == 0 {
+		t.Errorf("violating: code %d, git calls %d; want 2 and at least 1", code, calls)
 	}
 }
