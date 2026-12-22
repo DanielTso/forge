@@ -29,7 +29,7 @@ func Baseline(dir, ref, rel string) (content []byte, found bool, err error) {
 	if ref == "" || strings.HasPrefix(ref, "-") || rel == "" {
 		return nil, false, nil
 	}
-	out, gerr := git(dir, "show", ref+":"+rel)
+	out, gerr := git(dir, "show", ref+":./"+rel)
 	if gerr != nil {
 		return nil, false, nil
 	}
@@ -68,13 +68,14 @@ func ResolveBase(dir, ref string) string {
 
 // ChangedFiles lists the files under dir that differ from base in the working
 // tree, plus untracked files that are not git-ignored, as slash paths relative
-// to dir. It reports false when git cannot answer; the caller then checks every file.
+// to dir (not to the repo root). It reports false when git cannot answer; the
+// caller then checks every file.
 func ChangedFiles(dir, base string) ([]string, bool) {
 	if base == "" || strings.HasPrefix(base, "-") {
 		return nil, false
 	}
-	diff, err := git(dir, "diff", "--name-only", "-z", "--relative", base, "--")
-	if err != nil {
+	changes, ok := diffNames(dir, base)
+	if !ok {
 		return nil, false
 	}
 	others, err := git(dir, "ls-files", "--others", "--exclude-standard", "-z")
@@ -83,13 +84,76 @@ func ChangedFiles(dir, base string) ([]string, bool) {
 	}
 	seen := map[string]bool{}
 	var files []string
-	for _, chunk := range [][]byte{diff, others} {
-		for _, name := range bytes.Split(chunk, []byte{0}) {
-			if s := string(name); s != "" && !seen[s] {
-				seen[s] = true
-				files = append(files, s)
-			}
+	add := func(s string) {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			files = append(files, s)
 		}
 	}
+	for _, c := range changes {
+		add(c.path)
+	}
+	for _, name := range bytes.Split(others, []byte{0}) {
+		add(string(name))
+	}
 	return files, true
+}
+
+// change is one entry of `git diff --name-status`: path is the current name,
+// from the old name when the file was renamed.
+type change struct{ path, from string }
+
+// diffNames lists what differs from base under dir, with renames detected.
+func diffNames(dir, base string) ([]change, bool) {
+	out, err := git(dir, "diff", "--name-status", "-M", "-z", "--relative", base, "--")
+	if err != nil {
+		return nil, false
+	}
+	tok := strings.Split(string(out), "\x00")
+	var cs []change
+	for i := 0; i < len(tok); i++ {
+		status := tok[i]
+		if status == "" {
+			continue
+		}
+		if status[0] == 'R' || status[0] == 'C' {
+			if i+2 >= len(tok) {
+				break
+			}
+			cs = append(cs, change{path: tok[i+2], from: tok[i+1]})
+			i += 2
+			continue
+		}
+		if i+1 >= len(tok) {
+			break
+		}
+		cs = append(cs, change{path: tok[i+1]})
+		i++
+	}
+	return cs, true
+}
+
+// BaselineFor returns the content at ref of rel, or, when rel is not there, of
+// the path git says rel was renamed from, so a moved file keeps its history
+// and its old debt stays existing. A rename is only seen once git knows both
+// sides: `git mv` or a staged change. A plain `mv` (a delete plus an
+// untracked file) stays unmatched and reads as a new file.
+func BaselineFor(dir, ref, rel string) (content []byte, found bool) {
+	if c, ok, _ := Baseline(dir, ref, rel); ok {
+		return c, true
+	}
+	if ref == "" || strings.HasPrefix(ref, "-") {
+		return nil, false
+	}
+	changes, ok := diffNames(dir, ref)
+	if !ok {
+		return nil, false
+	}
+	for _, c := range changes {
+		if c.path == rel && c.from != "" {
+			c, ok, _ := Baseline(dir, ref, c.from)
+			return c, ok
+		}
+	}
+	return nil, false
 }

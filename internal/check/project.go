@@ -97,7 +97,7 @@ func CheckProject(dir string, opts Options) (Report, error) {
 		vs := p.CheckFile(rel, now, nil, false)
 		if len(vs) > 0 {
 			// Only a file with something to report needs its baseline.
-			old, found, _ := Baseline(p.Dir, base, rel)
+			old, found := BaselineFor(p.Dir, base, rel)
 			vs = p.CheckFile(rel, now, old, found)
 		}
 		report.Violations = append(report.Violations, vs...)

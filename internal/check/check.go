@@ -122,6 +122,13 @@ func (p *Project) importViolations(rel string, now, base []byte, baseFound bool)
 // importChecks evaluates every import of src against the rules.
 func (p *Project) importChecks(rel, lang string, src []byte) []Violation {
 	var out []Violation
+	seen := map[[2]string]bool{} // (rule, target): report an import once, at its first line
+	add := func(v Violation) {
+		if k := [2]string{v.Rule, v.Target}; !seen[k] {
+			seen[k] = true
+			out = append(out, v)
+		}
+	}
 	for _, imp := range ParseImports(lang, src) {
 		target, ok := p.Resolver.Resolve(rel, imp.Spec)
 		if !ok {
@@ -129,7 +136,7 @@ func (p *Project) importChecks(rel, lang string, src []byte) []Violation {
 		}
 		at := Violation{File: rel, Line: imp.Line, Text: imp.Text, Target: target}
 		if v, bad := p.frontDoor(at, lang, imp.Spec); bad {
-			out = append(out, v)
+			add(v)
 		}
 		for _, f := range p.Rules.Forbid {
 			if Match(f.From, rel) && Match(f.To, target) {
@@ -141,7 +148,7 @@ func (p *Project) importChecks(rel, lang string, src []byte) []Violation {
 				if v.Why == "" {
 					v.Why = "this import is forbidden by " + RulesPath
 				}
-				out = append(out, v)
+				add(v)
 			}
 		}
 	}
@@ -174,7 +181,7 @@ func (p *Project) frontDoor(at Violation, lang, spec string) (Violation, bool) {
 	}
 	at.Rule = "front-door"
 	at.Problem = "imports another feature's internals"
-	at.Fix = p.frontDoorFix(at.File, dir, lang, spec)
+	at.Fix = p.frontDoorFix(dir, lang, spec)
 	at.Why = "features talk through a front door, so one can change inside without breaking the others"
 	return at, true
 }
@@ -190,19 +197,22 @@ func isFrontDoor(target, dir string) bool {
 
 // frontDoorFix words the fix, spelling the front door the way the import was
 // written (the spec cut right after the feature folder) when that resolves to it.
-func (p *Project) frontDoorFix(from, dir, lang, spec string) string {
+func (p *Project) frontDoorFix(dir, lang, spec string) string {
 	switch lang {
 	case "go":
 		return fmt.Sprintf("move what you need into package %s", dir)
 	case "python":
-		return fmt.Sprintf(`import from "%s" and export what you need from %s/__init__.py`, p.spelled(from, dir, spec, "."), dir)
+		return fmt.Sprintf(`import from "%s" and export what you need from %s/__init__.py`, spelled(dir, spec, "."), dir)
 	}
-	return fmt.Sprintf(`import from "%s" and export what you need from %s/index.ts`, p.spelled(from, dir, spec, "/"), dir)
+	return fmt.Sprintf(`import from "%s" and export what you need from %s/index.ts`, spelled(dir, spec, "/"), dir)
 }
 
-// spelled cuts spec right after the feature folder's own name. If the cut does
-// not resolve to the front door it falls back to the project-relative folder.
-func (p *Project) spelled(from, dir, spec, sep string) string {
+// spelled cuts spec right after the feature folder's own name, so the fix
+// reads the way the import was written (an alias stays an alias). The cut is
+// used even when the folder has no index file yet, which is the usual case
+// when someone reaches inside. It falls back to the project path only when
+// the folder's name is not in the spec (a Go-style or unusual specifier).
+func spelled(dir, spec, sep string) string {
 	name := path.Base(dir)
 	for i := 0; i+len(name) <= len(spec); i++ {
 		if spec[i:i+len(name)] != name || (i > 0 && !strings.HasSuffix(spec[:i], sep)) {
@@ -212,10 +222,7 @@ func (p *Project) spelled(from, dir, spec, sep string) string {
 		if end < len(spec) && !strings.HasPrefix(spec[end:], sep) {
 			continue
 		}
-		cut := spec[:end]
-		if got, ok := p.Resolver.Resolve(from, cut); ok && isFrontDoor(got, dir) {
-			return cut
-		}
+		return spec[:end]
 	}
 	return dir
 }

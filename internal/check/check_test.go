@@ -257,3 +257,66 @@ func TestFormat(t *testing.T) {
 		t.Errorf("size message has a line row: %s", Format(v))
 	}
 }
+
+func TestFrontDoorFixWithoutIndexFile(t *testing.T) {
+	files := frontDoorFiles()
+	delete(files, "src/modules/trips/index.ts")
+	p := openWith(t, files, Rules{MaxLines: 1000, Features: []string{"src/modules/*"}})
+	got := p.CheckFile("app/garage.tsx", []byte(`import { quote } from "@/src/modules/trips/logic"`+"\n"), nil, false)
+	if len(got) != 1 || !strings.Contains(got[0].Fix, `import from "@/src/modules/trips" and export`) {
+		t.Errorf("got %+v, want the alias spelling in the fix", got)
+	}
+}
+
+func TestSameImportTwiceReportedOnce(t *testing.T) {
+	p := openWith(t, frontDoorFiles(), Rules{MaxLines: 1000, Features: []string{"src/modules/*"}})
+	src := "import { a } from \"@/src/modules/trips/logic\"\nimport { b } from \"@/src/modules/trips/logic\"\n"
+	got := p.CheckFile("app/garage.tsx", []byte(src), nil, false)
+	if len(got) != 1 || got[0].Line != 1 {
+		t.Errorf("got %+v, want one violation at line 1", got)
+	}
+}
+
+func TestProjectInGitSubfolderAndRenames(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	repo := t.TempDir()
+	dir := filepath.Join(repo, "sub")
+	gitIn(t, repo, "init", "-q")
+	writeFiles(t, dir, map[string]string{"big.ts": nLines(1200), "other.ts": "x\n"})
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "init")
+
+	if c, found, _ := Baseline(dir, "HEAD", "big.ts"); !found || lines(c) != 1200 {
+		t.Fatalf("Baseline from subfolder: found %v, %d lines", found, lines(c))
+	}
+	// Edit one line (same length) and rename another file in; paths are relative to dir.
+	writeFiles(t, dir, map[string]string{"big.ts": "y\n" + nLines(1199), "new.ts": "x\n"})
+	r, err := CheckProject(dir, Options{Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Violations) != 1 || r.Violations[0].File != "big.ts" || !r.Violations[0].Existing {
+		t.Fatalf("report = %+v, want big.ts as existing debt", r.Violations)
+	}
+
+	gitIn(t, repo, "mv", "sub/big.ts", "sub/moved.ts")
+	r, err = CheckProject(dir, Options{Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.New()) != 0 {
+		t.Errorf("renamed file reported as new: %+v", r.Violations)
+	}
+	found := false
+	for _, v := range r.Violations {
+		found = found || v.File == "moved.ts"
+	}
+	if !found {
+		t.Errorf("moved.ts not reported at all: %+v", r.Violations)
+	}
+	if c, ok := BaselineFor(dir, "HEAD", "moved.ts"); !ok || lines(c) != 1200 {
+		t.Errorf("BaselineFor(moved.ts) = %d lines, %v", lines(c), ok)
+	}
+}
