@@ -1,0 +1,63 @@
+package check
+
+import (
+	"os/exec"
+	"testing"
+)
+
+func TestBaselineNoCommits(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{"a.go": "package x\n"})
+	c, found, err := Baseline(dir, "HEAD", "a.go")
+	if c != nil || found || err != nil {
+		t.Errorf("Baseline = %q, %v, %v", c, found, err)
+	}
+	if got := ResolveBase(dir, "0000000000000000000000000000000000000000"); got != "" {
+		t.Errorf("ResolveBase(zero) = %q, want empty", got)
+	}
+}
+
+func TestBaselineAndResolveBase(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{"a.go": "one\n"})
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "1")
+	writeFiles(t, dir, map[string]string{"a.go": "two\n"})
+	gitIn(t, dir, "commit", "-q", "-am", "2")
+
+	c, found, err := Baseline(dir, "HEAD~1", "a.go")
+	if string(c) != "one\n" || !found || err != nil {
+		t.Errorf("Baseline = %q, %v, %v", c, found, err)
+	}
+	if _, found, _ := Baseline(dir, "HEAD", "missing.go"); found {
+		t.Error("missing path reported as found")
+	}
+	if _, found, _ := Baseline(dir, "nope", "a.go"); found {
+		t.Error("unknown ref reported as found")
+	}
+	if got := ResolveBase(dir, ""); got != "HEAD" {
+		t.Errorf("ResolveBase(\"\") = %q", got)
+	}
+	if got := ResolveBase(dir, "0000000000000000000000000000000000000000"); got != "HEAD~1" {
+		t.Errorf("ResolveBase(zero) = %q, want HEAD~1", got)
+	}
+	if got := ResolveBase(dir, "HEAD~1"); got == "" || got == "HEAD~1" {
+		t.Errorf("ResolveBase(HEAD~1) = %q, want a merge-base sha", got)
+	}
+	if got := ResolveBase(dir, "nope"); got != "nope" {
+		t.Errorf("ResolveBase(nope) = %q, want fallback to ref", got)
+	}
+	writeFiles(t, dir, map[string]string{"b.go": "x\n"})
+	files, ok := ChangedFiles(dir, "HEAD~1")
+	if !ok || len(files) != 2 {
+		t.Errorf("ChangedFiles = %v, %v, want a.go and b.go", files, ok)
+	}
+}

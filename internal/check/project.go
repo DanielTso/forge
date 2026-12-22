@@ -1,0 +1,125 @@
+package check
+
+import (
+	"cmp"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// OpenProject opens dir as a project and loads its rules. Close it when done.
+func OpenProject(dir string) (*Project, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(abs)
+	if err != nil {
+		return nil, err
+	}
+	rules, found, err := LoadRules(root)
+	if err != nil {
+		root.Close()
+		return nil, err
+	}
+	return &Project{Dir: abs, Root: root, Rules: rules, RulesFound: found, Resolver: NewResolver(root)}, nil
+}
+
+// Close releases the project's root.
+func (p *Project) Close() error { return p.Root.Close() }
+
+// Report is the result of checking a project.
+type Report struct {
+	Root       string      `json:"root"`
+	Base       string      `json:"base"`
+	RulesFound bool        `json:"rulesFound"`
+	Violations []Violation `json:"violations"`
+}
+
+// New returns the violations that are not existing debt.
+func (r Report) New() []Violation {
+	var out []Violation
+	for _, v := range r.Violations {
+		if !v.Existing {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// Options tunes CheckProject.
+type Options struct {
+	// Base is the git ref to compare against; "" means HEAD.
+	Base string
+	// All checks every file instead of only the changed ones.
+	All bool
+	// Defaults replaces the rules when the project has no .forge/check.json.
+	Defaults *Rules
+}
+
+// CheckProject checks dir against its rules. Without All it reads only the
+// files git reports as changed since Options.Base (every file when git cannot
+// say); existing debt is reported but marked, never new.
+func CheckProject(dir string, opts Options) (Report, error) {
+	p, err := OpenProject(dir)
+	if err != nil {
+		return Report{}, err
+	}
+	defer p.Close()
+	if !p.RulesFound && opts.Defaults != nil {
+		p.Rules = *opts.Defaults
+		if p.Rules.MaxLines <= 0 {
+			p.Rules.MaxLines = defaultMaxLines
+		}
+	}
+	base := cmp.Or(opts.Base, "HEAD")
+	report := Report{Root: p.Dir, Base: base, RulesFound: p.RulesFound, Violations: []Violation{}}
+
+	var files []string
+	if changed, ok := ChangedFiles(p.Dir, base); ok && !opts.All {
+		files = changed
+	} else if files, err = p.walk(); err != nil {
+		return Report{}, err
+	}
+	for _, rel := range files {
+		if p.Rules.Ignored(rel) || !IsSource(rel) {
+			continue
+		}
+		now, err := readRegular(p.Root, rel)
+		if err != nil {
+			continue // deleted, not a regular file, or over 1 MiB
+		}
+		vs := p.CheckFile(rel, now, nil, false)
+		if len(vs) > 0 {
+			// Only a file with something to report needs its baseline.
+			old, found, _ := Baseline(p.Dir, base, rel)
+			vs = p.CheckFile(rel, now, old, found)
+		}
+		report.Violations = append(report.Violations, vs...)
+	}
+	slices.SortStableFunc(report.Violations, func(a, b Violation) int {
+		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
+	})
+	return report, nil
+}
+
+// walk lists every non-ignored file in the project as slash paths.
+func (p *Project) walk() ([]string, error) {
+	var files []string
+	err := fs.WalkDir(p.Root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return nil // unreadable entries are skipped, never fatal
+		case d.IsDir():
+			if rel == ".git" || (rel != "." && p.Rules.Ignored(rel)) {
+				return fs.SkipDir
+			}
+		case !strings.HasPrefix(rel, ".git/"):
+			files = append(files, rel)
+		}
+		return nil
+	})
+	return files, err
+}
