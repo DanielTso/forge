@@ -13,7 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   violations, existing ones included, and they never block. `--json` prints the report as JSON. The rules:
   `maxLines` (default 1000; a file already over it may not grow), `features` (each feature folder has one front door, its `index.ts`, `__init__.py` or Go package; code outside
   the folder imports only that), `forbid` (`from`, `to`,
-  `why`) and `ignore`. Import rules cover TypeScript, JavaScript, Go and Python; the size rule covers source files
+  `why`) and `ignore`. Files git ignores are skipped, and so are dependency, build and generated
+  paths (`node_modules`, `vendor`, `.venv`, `target`, `deps`, `_build`, `Pods`, `coverage`, `*.pb.go`, ...)
+  even without git. Import rules cover TypeScript, JavaScript, Go and Python; the size rule covers source files
   (about 45 common code and markup extensions). Test files may reach into the features they test. The MCP server has a matching `check` tool.
 - The 1000-line rule comes from [pstack](https://github.com/michael-denyer/pstack-claude)'s thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael
   Denyer). Thank you.

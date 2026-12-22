@@ -117,6 +117,25 @@ func ChangedFiles(dir, base string) (files []string, renamedFrom map[string]stri
 	return files, renamedFrom, true
 }
 
+// gitFiles lists the files under dir that git tracks or that are untracked
+// and not git-ignored, as slash paths relative to dir. It reports false when
+// git cannot answer (no git, not a repo); the caller then walks the disk.
+func gitFiles(dir string) ([]string, bool) {
+	out, err := git(dir, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, false
+	}
+	var files []string
+	seen := map[string]bool{}
+	for _, name := range strings.Split(string(out), "\x00") {
+		if name != "" && !seen[name] {
+			seen[name] = true
+			files = append(files, name)
+		}
+	}
+	return files, true
+}
+
 // change is one entry of `git diff --name-status`: path is the current name,
 // from the old name when the file was renamed.
 type change struct{ path, from string }

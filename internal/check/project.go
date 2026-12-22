@@ -63,8 +63,9 @@ type Options struct {
 }
 
 // CheckProject checks dir against its rules. Without All it reads only the
-// files git reports as changed since Options.Base (every file when git cannot
-// say, or when Base is empty); existing debt is reported but marked, never new.
+// files git reports as changed since Options.Base; with All, or when Base is
+// empty or git cannot say what changed, every file git does not ignore (every
+// file on disk without git). Existing debt is reported but marked, never new.
 func CheckProject(dir string, opts Options) (Report, error) {
 	p, err := OpenProject(dir)
 	if err != nil {
@@ -82,10 +83,18 @@ func CheckProject(dir string, opts Options) (Report, error) {
 
 	var files []string
 	changed, renamedFrom, ok := ChangedFiles(p.Dir, base)
-	if ok && !opts.All {
+	switch {
+	case ok && !opts.All:
 		files = changed
-	} else if files, err = p.walk(); err != nil {
-		return Report{}, err
+	default:
+		// Every file git does not ignore; walk only when git cannot say,
+		// so an ignored .venv or target/ never reads as new debt.
+		var listed bool
+		if files, listed = gitFiles(p.Dir); !listed {
+			if files, err = p.walk(); err != nil {
+				return Report{}, err
+			}
+		}
 	}
 	for _, rel := range files {
 		if p.Rules.Ignored(rel) || !IsSource(rel) {
@@ -113,7 +122,8 @@ func CheckProject(dir string, opts Options) (Report, error) {
 	return report, nil
 }
 
-// walk lists every non-ignored file in the project as slash paths.
+// walk lists every file in the project that the rules do not ignore, as
+// slash paths. It is the fallback when git cannot list the files.
 func (p *Project) walk() ([]string, error) {
 	var files []string
 	err := fs.WalkDir(p.Root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {

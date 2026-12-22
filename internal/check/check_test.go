@@ -301,6 +301,14 @@ func TestProjectInGitSubfolderAndRenames(t *testing.T) {
 		t.Fatalf("report = %+v, want big.ts as existing debt", r.Violations)
 	}
 
+	r, err = CheckProject(dir, Options{Base: "HEAD", All: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Violations) != 1 || r.Violations[0].File != "big.ts" {
+		t.Fatalf("--all from a subfolder = %+v, want big.ts relative to dir", r.Violations)
+	}
+
 	gitIn(t, repo, "mv", "sub/big.ts", "sub/moved.ts")
 	r, err = CheckProject(dir, Options{Base: "HEAD"})
 	if err != nil {
@@ -364,5 +372,34 @@ func TestFrontDoorSkipsTestFiles(t *testing.T) {
 	p.Rules.MaxLines = 5
 	if got := p.CheckFile("tests/t.test.ts", []byte(nLines(6)), nil, false); len(got) != 1 || got[0].Rule != "size" {
 		t.Errorf("size on a test file: got %+v, want one size violation", got)
+	}
+}
+
+// TestCheckProjectAllSkipsGitIgnored: --all lists files through git, so an
+// ignored folder (a virtualenv, a build output) never reads as new debt.
+func TestCheckProjectAllSkipsGitIgnored(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{
+		".gitignore": ".venv/\ngenerated/\n",
+		"app.py":     "x = 1\n",
+	})
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	writeFiles(t, dir, map[string]string{
+		".venv/lib/site-packages/big/mod.py": nLines(1500),
+		"generated/schema.py":                nLines(1500),
+		"fresh.py":                           nLines(1500),
+	})
+	rules := Rules{MaxLines: 1000}
+	r, err := CheckProject(dir, Options{Base: "HEAD", All: true, Defaults: &rules})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Violations) != 1 || r.Violations[0].File != "fresh.py" {
+		t.Errorf("violations = %+v, want only fresh.py (ignored files skipped)", r.Violations)
 	}
 }

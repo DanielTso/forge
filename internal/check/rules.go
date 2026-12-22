@@ -22,9 +22,13 @@ const maxRulesSize = 1 << 20
 // defaultMaxLines is the file-size limit used when the rules leave it unset.
 const defaultMaxLines = 1000
 
-// DefaultIgnore lists the paths every project skips by default.
+// DefaultIgnore lists the paths every project skips by default: dependency
+// and build folders that toolchains fill (also skipped through .gitignore
+// when git can list the files) and generated code.
 var DefaultIgnore = []string{
 	"**/node_modules/**", "**/vendor/**", "**/dist/**", "**/build/**", "**/.next/**",
+	"**/.venv/**", "**/venv/**", "**/target/**", "**/deps/**", "**/_build/**", "**/.build/**",
+	"**/Pods/**", "**/.expo/**", "**/coverage/**", "**/dist-newstyle/**", "**/.zig-cache/**", "**/zig-cache/**",
 	"**/*.min.js", "**/*.generated.*", "**/*_gen.go", "**/*.pb.go",
 }
 

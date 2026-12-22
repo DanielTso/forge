@@ -162,3 +162,23 @@ func TestMarshalRulesRoundTrip(t *testing.T) {
 		t.Errorf("round trip: got %+v found=%v err=%v", got, found, err)
 	}
 }
+
+// TestDefaultIgnoreCoversToolchainFolders: the folders toolchains fill with
+// code nobody writes by hand are skipped even where git cannot list files.
+func TestDefaultIgnoreCoversToolchainFolders(t *testing.T) {
+	r := DefaultRules("")
+	for _, rel := range []string{
+		".venv/lib/site-packages/big/mod.py", "venv/lib/x.py", "target/debug/build/x.rs",
+		"deps/plug/lib/plug.ex", "_build/dev/lib/x.ex", ".build/checkouts/x.swift",
+		"ios/Pods/x/y.m", ".expo/web/x.js", "coverage/lcov-report/x.js",
+		"dist-newstyle/build/x.hs", ".zig-cache/o/x.zig", "zig-cache/o/x.zig",
+		"web/node_modules/x/y.js",
+	} {
+		if !r.Ignored(rel) {
+			t.Errorf("%s is not ignored by default", rel)
+		}
+	}
+	if r.Ignored("src/target.py") || r.Ignored("app/deps.ts") {
+		t.Error("a file merely named like an ignored folder is ignored")
+	}
+}
