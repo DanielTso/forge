@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -153,5 +154,25 @@ func TestResolverRefusesAbsolute(t *testing.T) {
 		{"app/a.ts", "src/x", "src/x.ts"},
 		{"app/a.ts", "/src/x", ""},
 		{"app/a.ts", "#abs/y", ""},
+	})
+}
+
+// TestResolverSkipsAbsolutePathsTargets: a tsconfig "paths" target that is
+// absolute (or a Windows drive path) is outside the project's control, so it
+// is skipped even when stripping the root would name a real project file.
+func TestResolverSkipsAbsolutePathsTargets(t *testing.T) {
+	files := map[string]string{
+		"tsconfig.json": `{"compilerOptions":{"paths":{"@abs/*":["/abs/*"],"@drv/*":["C:/x/*"],"@ok/*":["./abs/*"]}}}`,
+		"abs/y.ts":      "",
+		"app/a.ts":      "",
+	}
+	if runtime.GOOS != "windows" {
+		files["C:/x/y.ts"] = "" // a folder named "C:", which only a non-Windows disk can hold
+	}
+	r := fixture(t, files)
+	runCases(t, r, []resolveCase{
+		{"app/a.ts", "@ok/y", "abs/y.ts"},
+		{"app/a.ts", "@abs/y", ""},
+		{"app/a.ts", "@drv/y", ""},
 	})
 }

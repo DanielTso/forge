@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the folder imports only that), `forbid` (`from`, `to`,
   `why`) and `ignore`. Files git ignores are skipped, and so are dependency, build and generated
   paths (`node_modules`, `vendor`, `.venv`, `target`, `deps`, `_build`, `Pods`, `coverage`, `*.pb.go`, ...)
-  even without git. Import rules cover TypeScript, JavaScript, Go and Python; the size rule covers source files
+  even without git. A top-level `"$schema"` key is allowed; any other unknown key is an error. Import rules cover TypeScript, JavaScript, Go and Python; the size rule covers source files
   (about 45 common code and markup extensions). Test files may reach into the features they test. The MCP server has a matching `check` tool.
 - The 1000-line rule comes from [pstack](https://github.com/michael-denyer/pstack-claude)'s thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael
   Denyer). Thank you.

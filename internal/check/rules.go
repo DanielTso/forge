@@ -83,11 +83,18 @@ func LoadRules(root *os.Root) (r Rules, found bool, err error) {
 	if err != nil {
 		return Rules{}, false, fmt.Errorf("%s: %w", RulesPath, err)
 	}
+	// A top-level "$schema" (for editors) is read and dropped; any other
+	// unknown key is an error, so a misspelt rule never passes silently.
+	var file struct {
+		Schema string `json:"$schema"`
+		Rules
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&r); err != nil {
+	if err := dec.Decode(&file); err != nil {
 		return Rules{}, false, fmt.Errorf("%s: %w", RulesPath, err)
 	}
+	r = file.Rules
 	if r.MaxLines <= 0 {
 		r.MaxLines = defaultMaxLines
 	}

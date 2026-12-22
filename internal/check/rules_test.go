@@ -67,7 +67,15 @@ func TestLoadRules(t *testing.T) {
 				t.Errorf("Ignore = %v, want DefaultIgnore", r.Ignore)
 			}
 		}},
+		{"top-level $schema is allowed", s(`{"$schema":"https://example.com/check.schema.json","maxLines":500}`), true, "", func(t *testing.T, r Rules) {
+			if r.MaxLines != 500 || !reflect.DeepEqual(r.Ignore, DefaultIgnore) {
+				t.Errorf("got %+v", r)
+			}
+		}},
 		{"unknown field", s(`{"maxline":5}`), false, ".forge/check.json", nil},
+		{"unknown field next to $schema", s(`{"$schema":"x","maxline":5}`), false, ".forge/check.json", nil},
+		{"$schema that is not a string", s(`{"$schema":5}`), false, ".forge/check.json", nil},
+		{"nested $schema", s(`{"forbid":[{"$schema":"x","from":"a","to":"b"}]}`), false, ".forge/check.json", nil},
 		{"bad json", s(`{`), false, ".forge/check.json", nil},
 	}
 	for _, c := range cases {

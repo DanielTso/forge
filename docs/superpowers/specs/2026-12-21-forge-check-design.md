@@ -228,3 +228,15 @@ the plugin's marketplace wiring, how `--hook` locates the forge binary on Window
   less. Measured on Windows (median of 20): clean edit 65 to 115 ms, violating edit about 155 ms.
 - Default features are static per language.
 - The hook reads its baseline with one `git cat-file --batch` call and follows `git mv` and staged renames.
+- `--all` (and a check with no usable base) lists files with `git ls-files --cached --others
+  --exclude-standard`, so git-ignored files are never checked; it walks the disk only without git.
+  `DefaultIgnore` also covers common dependency and build folders (`.venv`, `target`, `deps`, `_build`,
+  `.build`, `Pods`, `.expo`, `coverage`, `dist-newstyle`, zig caches).
+- `ResolveBase` returns an error for a `--base` git does not know, instead of checking with no baseline.
+  A full SHA missing from the clone (a force-pushed `github.event.before`) falls back to `HEAD~1`, or no
+  baseline, with a note on stderr and in the report's `note`.
+- The plugin hook exits 2 only when `forge check --hook` does and 0 otherwise, so an older forge on `PATH`
+  (no `check` command) is silent.
+- The action reads its version from `github.action_ref`, or from the folder the runner checked it out to.
+- `.forge/check.json` may hold a top-level `"$schema"` string, which is ignored (ruling M); any other
+  unknown key is still an error.
