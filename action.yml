@@ -12,6 +12,11 @@ runs:
         FORGE_ARCH: ${{ runner.arch }}
       run: |
         set -euo pipefail
+        # github.action_ref can be empty in a composite action; the runner
+        # checks the action out to _actions/<owner>/<repo>/<ref>.
+        if [[ -z "$FORGE_REF" && -n "${GITHUB_ACTION_PATH:-}" ]]; then
+          FORGE_REF="$(basename "$GITHUB_ACTION_PATH")"
+        fi
         version="${FORGE_REF#v}"
         if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
           echo "::error::forge's action installs the release it is pinned to: use DanielTso/forge@vX.Y.Z (got @${FORGE_REF})"
