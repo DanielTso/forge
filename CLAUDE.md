@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `forge` is a Go CLI (cobra, Go 1.27+) that scaffolds projects in 32 project types from embedded templates,
 adds standard components (CI, Dockerfile, lint config, AGENTS.md, ...) to existing repos, audits them
-(`doctor`), bumps CI/Dockerfile pins (`upgrade`), and serves the same operations over MCP (`forge mcp`).
+(`doctor`), checks structure rules (`check`), bumps CI/Dockerfile pins (`upgrade`), and serves the same operations over MCP (`forge mcp`).
 
 ## Commands
 
@@ -36,12 +36,23 @@ those types.
 
 ## Architecture
 
-- `main.go` → `cmd/` (cobra commands: `new`, `init`, `add`, `doctor`, `upgrade`, `list`, `mcp`). `cmd/` is
+- `main.go` → `cmd/` (cobra commands: `new`, `init`, `add`, `doctor`, `check`, `upgrade`, `list`, `mcp`). `cmd/` is
   thin: flag parsing, interactive prompts (`prompt.go`), the `--guide` walkthrough (`guide.go`), and output.
   `generate.go` holds the flags shared by `new` and `init`.
 - `internal/scaffold/` is the engine; `internal/mcp/server.go` exposes the same operations as MCP tools
-  (`list_types`, `doctor`, `new_project`, `add_components`, `upgrade`). Behaviour changes usually need both
-  the CLI and the MCP path checked.
+  (`list_types`, `doctor`, `new_project`, `add_components`, `upgrade`, `check`). Behaviour changes usually
+  need both the CLI and the MCP path checked.
+- `internal/check/` is the structure inspector behind `forge check` (`cmd/check.go`). `rules.go` reads
+  `.forge/check.json` (`maxLines`, `features`, `forbid`, `ignore`); `imports.go` reads TypeScript/JavaScript,
+  Go and Python imports and `resolve.go` maps each to a file; `baseline.go` reads the git base (`--base`) so
+  only new violations fail and every rule ratchets (a `Base` of "" means no baseline, callers use
+  `ResolveBase`); `hook.go` is `--hook`, the Claude Code PostToolUse entry (exit 2 feeds the message to
+  Claude; one `git cat-file --batch` call for the baseline, follows `git mv`).
+- The Claude Code plugin is `plugins/forge` (a PostToolUse hook running `forge check --hook`), listed by
+  `.claude-plugin/marketplace.json`. `action.yml` at the repo root is the composite GitHub Action
+  `DanielTso/forge` that the `check` component's workflow uses. At each release bump `ForgeActionVersion`,
+  the `version` in `plugins/forge/.claude-plugin/plugin.json` and the template pin together;
+  `TestPluginFilesAgree` ties the plugin to the constant.
 
 ### Rendering pipeline (`internal/scaffold`)
 

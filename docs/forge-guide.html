@@ -320,7 +320,7 @@ Hello from todo-app!</pre></div>
 Choose components (comma-separated numbers, "all", or blank to cancel): <span class="in">1</span>
 <span class="ok">Added agents to this go-cli project:</span>
   AGENTS.md</pre></div>
-      <p class="note">Type <code>forge add</code> on its own to see all 15 pieces: ci, dockerfile, license, gitignore, editorconfig, changelog, contributing, dependabot, github, docs, makefile, lint, agents, release, demo.</p>
+      <p class="note">Type <code>forge add</code> on its own to see all 16 pieces: ci, dockerfile, license, gitignore, editorconfig, changelog, contributing, dependabot, github, docs, makefile, lint, agents, release, demo, check.</p>
       <p class="note">Not sure what is missing or out of date in an existing folder? Run <code>forge doctor</code> for a read-only audit — it lists missing components with an exact <code>forge add</code> command and flags outdated GitHub Actions or Dockerfile base images.</p>
     </div></li>
   </ol>
@@ -348,7 +348,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
 <section>
   <span class="eyebrow">Working with AI</span>
   <h2>Give your AI assistant forge directly</h2>
-  <p>Run <code>forge add agents</code> to generate a project-tailored <code>AGENTS.md</code> with the exact build, test, and lint commands for your repo, plus a <code>CLAUDE.md</code> that points Claude Code at it (an existing <code>CLAUDE.md</code> is kept). Connect <code>forge mcp</code> so your AI agent can call <code>list_types</code>, <code>doctor</code>, <code>new_project</code>, <code>add_components</code>, and <code>upgrade</code> itself. In Claude Code that is one command: <code>claude mcp add --scope project forge -- forge mcp</code>. Codex, OpenCode, Antigravity, Gemini CLI and Copilot have a similar <code>mcp add</code> command, and Cursor takes the JSON below in <code>.cursor/mcp.json</code>. The README's <a href="https://github.com/DanielTso/forge#using-forge-with-ai-coding-agents">AI agents section</a> lists each one.</p>
+  <p>Run <code>forge add agents</code> to generate a project-tailored <code>AGENTS.md</code> with the exact build, test, and lint commands for your repo, plus a <code>CLAUDE.md</code> that points Claude Code at it (an existing <code>CLAUDE.md</code> is kept). Connect <code>forge mcp</code> so your AI agent can call <code>list_types</code>, <code>doctor</code>, <code>new_project</code>, <code>add_components</code>, <code>upgrade</code>, and <code>check</code> itself. In Claude Code that is one command: <code>claude mcp add --scope project forge -- forge mcp</code>. Codex, OpenCode, Antigravity, Gemini CLI and Copilot have a similar <code>mcp add</code> command, and Cursor takes the JSON below in <code>.cursor/mcp.json</code>. The README's <a href="https://github.com/DanielTso/forge#using-forge-with-ai-coding-agents">AI agents section</a> lists each one.</p>
   <div class="term"><div class="term-bar"><span>MCP config</span><button class="copy" data-copy='{"mcpServers":{"forge":{"command":"forge","args":["mcp"]}}}' type="button">Copy</button></div>
 <pre>{
   "mcpServers": {
@@ -384,10 +384,11 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
       <tr><td><code>forge new my-app -t python</code></td><td>Builds a Python project in <code>./my-app</code> right away</td></tr>
       <tr><td><code>forge new my-app --dry-run</code></td><td>Shows what would be created; writes nothing</td></tr>
       <tr><td><code>forge init</code></td><td>Same as <code>new</code>, but fills the folder you're already in</td></tr>
-      <tr><td><code>forge add</code></td><td>Lists all 15 pieces you can add to an existing project</td></tr>
+      <tr><td><code>forge add</code></td><td>Lists all 16 pieces you can add to an existing project</td></tr>
       <tr><td><code>forge add -i</code></td><td>Interactive menu to pick missing pieces to add</td></tr>
       <tr><td><code>forge add ci agents</code></td><td>Adds those pieces (CI, <code>AGENTS.md</code>, etc.), matched to the project's language</td></tr>
       <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
+      <tr><td><code>forge check</code></td><td>Checks the project against <code>.forge/check.json</code> (file size, feature front doors, forbidden imports) and fails only on new problems; <code>--all</code> lists old ones too</td></tr>
       <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
       <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
       <tr><td><code>forge list</code></td><td>Shows all 32 project types and licenses</td></tr>

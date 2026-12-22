@@ -1,6 +1,6 @@
 # `forge check`: the structure inspector — design
 
-Date: 2026-12-21. Status: approved by Daniel ("yes, approved, write the plan").
+Date: 2026-12-21. Status: implemented (unreleased). Approved by Daniel ("yes, approved, write the plan").
 
 ## Intent
 
@@ -218,3 +218,13 @@ the plugin's marketplace wiring, how `--hook` locates the forge binary on Window
   existing project notice it (via `Detect`) instead of nesting a new project or stopping on conflicts,
   and offer to bring it up to forge standard: show the `doctor` report, add the missing components, and
   turn on `forge check`. Next project after this one.
+
+## Changes during implementation
+
+- Test files (`internal/check` `TestFilePatterns`) are exempt from the front-door rule (ruling K). Forbid and
+  size rules still apply to them.
+- Every rule ratchets. `Base` is a literal: "" means no baseline, and callers use `ResolveBase` to pick a ref.
+- Hook budget: 200 ms applies to the typical (clean) edit. An edit with a new violation targets 250 ms or
+  less. Measured on Windows (median of 20): clean edit 65 to 115 ms, violating edit about 155 ms.
+- Default features are static per language.
+- The hook reads its baseline with one `git cat-file --batch` call and follows `git mv` and staged renames.

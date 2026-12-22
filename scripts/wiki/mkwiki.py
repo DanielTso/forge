@@ -27,6 +27,7 @@ ok   github.com/you/todo-app/internal/app   coverage: 100.0% of statements
 | Make your first project in 5 minutes | [Quick Start](Quick-Start) |
 | Choose between 32 project types (Go, Go web apps with htmx, Python, FastAPI, Django, TypeScript, Next.js, Node web apps, Deno, Bun, Java, Rust, Gleam, Zig, Shell, Elixir, C#, C++, Ruby, PHP, Kotlin, Swift, Haskell, OCaml, Nim, Odin, Lua, OpenTofu…) | [Project Types](Project-Types) |
 | Add CI, Dockerfile, `AGENTS.md` or a license to an existing project | [Adding Components](Adding-Components) |
+| Check structure rules (`forge check`) or the Claude Code plugin | [Using forge with AI](Using-forge-with-AI) |
 | Audit a project (`forge doctor`) or update CI and Dockerfiles (`forge upgrade`) | [Upgrading Projects](Upgrading-Projects) |
 | Build with Claude Code, Codex, OpenCode, Antigravity, Gemini CLI, Copilot or Cursor (`forge mcp`, `AGENTS.md`) | [Using forge with AI](Using-forge-with-AI) |
 | Look up a flag | [Command Reference](Command-Reference) |
@@ -373,7 +374,7 @@ P["Project-Types"] = "".join(pt)
 
 P["Adding-Components"] = """# Adding Components
 
-`forge add` drops any of 15 individual pieces into a project that **already exists**, whether forge made it or not. Run it from the project folder.
+`forge add` drops any of 16 individual pieces into a project that **already exists**, whether forge made it or not. Run it from the project folder.
 
 ```console
 $ forge add
@@ -607,8 +608,8 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.21.0 (32 project types, 15 components).\n\n" + "".join(
-    f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "mcp"]
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.21.0 (32 project types, 16 components).\n\n" + "".join(
+    f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "check", "mcp"]
 ) + """## `forge list`
 
 Prints all 32 project types and supported licenses. No flags.
@@ -640,15 +641,16 @@ Run `forge add agents` inside any project to write a project-tailored `AGENTS.md
 
 ## Run as an MCP server (`forge mcp`)
 
-`forge mcp` runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server (JSON-RPC 2.0) exposing five native tools:
+`forge mcp` runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server (JSON-RPC 2.0) exposing six native tools:
 
 | Tool | What it does |
 |---|---|
 | `list_types` | Lists all 32 project types, descriptions, and supported licenses |
 | `doctor` | Audits a project directory for missing components and outdated CI/Docker pins |
 | `new_project` | Scaffolds a new project with the same validation and safety checks as `forge new` |
-| `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`, `release`, `demo`) to an existing directory |
+| `add_components` | Adds components (e.g. `ci`, `dockerfile`, `agents`, `release`, `demo`, `check`) to an existing directory |
 | `upgrade` | Checks or upgrades GitHub Actions, workflow tool versions, and Dockerfile base images |
+| `check` | Runs the `.forge/check.json` structure rules and reports new violations (`dir`, `base`, `all`) |
 
 Register it once in your agent:
 
@@ -703,6 +705,19 @@ Replace the words in CAPITALS.
 **Ship it**
 
 > Run make check. If anything fails, fix it. Then update CHANGELOG.md under "Unreleased" with what we built, commit everything, and show me the command to push to GitHub.
+
+## Keep it clean while you build
+
+`forge check` reads `.forge/check.json` and fails only on new problems: a file over 1000 lines that grew, code that reaches past a feature's front door, or an import you forbade. Old problems are listed with `forge check --all` and never block. `forge add check` adds the rules and a CI workflow.
+
+In Claude Code, a plugin runs the check after every edit, so Claude hears about a new problem while it is small:
+
+```text
+/plugin marketplace add DanielTso/forge
+/plugin install forge@forge
+```
+
+On Windows the hook runs in Git Bash, so `forge` must be on Git Bash's `PATH`. For a winget install, add `%LOCALAPPDATA%\\Microsoft\\WinGet\\Links` to `PATH`. The 1000-line rule comes from pstack's thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael Denyer).
 
 ## Tips
 
@@ -801,7 +816,7 @@ internal/scaffold/
 │   │   └── dockerfile/<lang>/   # optional Dockerfiles rendered on demand
 │   └── licenses/          # MIT, Apache-2.0, BSD-3-Clause
 ├── types.go               # registry of all 32 project types
-├── components.go          # registry of all 15 `forge add` components
+├── components.go          # registry of all 16 `forge add` components
 ├── detect.go              # language detection for `forge add` / `forge doctor`
 ├── doctor.go              # read-only project health diagnostics
 ├── upgrade.go             # GitHub Actions, workflow tool, and Dockerfile upgrades

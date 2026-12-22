@@ -1,5 +1,6 @@
 {
   "name": "forge",
+  "description": "forge: scaffold projects and keep their structure clean while you build.",
   "owner": { "name": "DanielTso" },
   "plugins": [
     {

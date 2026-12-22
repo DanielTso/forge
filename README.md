@@ -227,6 +227,7 @@ forge add                                    # list components
 forge add ci dockerfile                      # add pieces to an existing project
 forge upgrade --dry-run                      # update GitHub Actions and Dockerfile base image versions
 forge doctor                                 # audit missing components and outdated versions
+forge check --all                            # list every structure problem (new ones fail, old ones never block)
 forge mcp                                    # run as a stdio MCP server for AI coding assistants
 ```
 
@@ -286,6 +287,7 @@ A `composer.json`, a gemspec, or a `Gemfile` with a `Rakefile` or `config.ru` be
 | `lint` | `.golangci.yml`, `rustfmt.toml`, `eslint.config.js`/`.mjs`, `.shellcheckrc`, `.clang-format`, `.rubocop.yml`, `phpstan.dist.neon`, `.swift-format`, `.luacheckrc`, `.stylua.toml` or `.hlint.yaml`, `.ocamlformat` |
 | `agents` | `AGENTS.md` guide tailored to the project for AI coding agents, plus a `CLAUDE.md` that imports it (an existing `CLAUDE.md` is kept, also with `--force`) |
 | `release` | tag-triggered release workflow: `.github/workflows/release.yml` plus a `.goreleaser.yaml` for `go-cli`, `go-service` and `go-web` (archives and checksums for Linux, macOS and Windows), or a build matrix that uploads archives and checksums for `rust`. Refused for other types, and also with `--force` when a GoReleaser config already exists as `.goreleaser.yml`, `.config/goreleaser.yml` or `.config/goreleaser.yaml`, since GoReleaser would keep reading that one. Push a `v*` tag to run it |
+| `check` | structure rules for `forge check`: `.forge/check.json` and a `.github/workflows/forge-check.yml` that fails a PR on new violations |
 | `demo` | per-OS demo reels: `docs/demo/{linux,macos,windows}.tape` (Windows/pwsh, macOS/zsh, Linux/bash), a `body.tape` that runs the project's own commands, an `expected` list of strings every reel must show, and a hand-started `.github/workflows/demo.yml` that records the reels with VHS, fails a reel that lacks an expected string, and commits the GIFs. Only for `go-cli` and `rust`. `forge add` prints the lines you add yourself (a README image, `docs/demo/*.txt` in `.gitignore`). Record with `gh workflow run demo.yml` |
 
 Pass `-i, --interactive` to pick from the missing compatible components interactively (accepts comma- or space-separated numbers, `all`, or blank to cancel). All components are validated before anything is written, and `--dry-run` / `--force` behave as above.
@@ -316,7 +318,20 @@ Audits the current project directory without modifying any files:
 
 Runs `forge` as a zero-dependency stdio [Model Context Protocol](https://modelcontextprotocol.io) server, so AI
 coding agents can scaffold, audit, and upgrade projects with `forge`'s tested templates instead of improvising
-shell commands. Tools: `list_types`, `doctor`, `new_project`, `add_components`, `upgrade`.
+shell commands. Tools: `list_types`, `doctor`, `new_project`, `add_components`, `upgrade`, `check`.
+
+## Keep it clean while you build
+
+`forge check` reads the rules in `.forge/check.json` and fails on new problems only: a file over 1000 lines that grew, code that reaches past a feature's front door, or an import you forbade. Old problems are listed, never blocking. `forge add check` adds the rules and a CI workflow, and `forge new` includes both.
+
+In Claude Code, a plugin runs the check after every edit, so Claude hears about a new problem while it is small:
+
+```text
+/plugin marketplace add DanielTso/forge
+/plugin install forge@forge
+```
+
+Run `forge check --all` to see what is already over the rules. On Windows the hook runs in Git Bash, so `forge` must be on Git Bash's `PATH`. For a winget install, add `%LOCALAPPDATA%\Microsoft\WinGet\Links` to `PATH`. The 1000-line rule comes from pstack's thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael Denyer).
 
 ## Using forge with AI coding agents
 
