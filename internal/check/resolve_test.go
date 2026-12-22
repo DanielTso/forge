@@ -94,9 +94,6 @@ func TestResolverTSConfigJSONC(t *testing.T) {
 func TestStripJSONC(t *testing.T) {
 	in := `{"a":"// not a comment, /* nor this */","b":[1,2,], // c
 /* x */ "c":{"d":1,}}`
-	want := `{"a":"// not a comment, /* nor this */","b":[1,2] 
- "c":{"d":1}}`
-	_ = want
 	var v map[string]any
 	if err := json.Unmarshal(stripJSONC([]byte(in)), &v); err != nil {
 		t.Fatalf("strip result not valid JSON: %v\n%s", err, stripJSONC([]byte(in)))
@@ -128,6 +125,8 @@ func TestResolverPython(t *testing.T) {
 		"src/app/trips/x.py":          "",
 		"src/app/trips/__init__.py":   "",
 		"top.py":                      "",
+		"src/app/dual.py":             "",
+		"src/app/dual/__init__.py":    "",
 	})
 	runCases(t, r, []resolveCase{
 		{"src/app/trips/x.py", "app.billing.store", "src/app/billing/store.py"},
@@ -139,5 +138,20 @@ func TestResolverPython(t *testing.T) {
 		{"src/app/trips/x.py", "os.path", ""},
 		{"src/app/trips/x.py", "top", "top.py"},
 		{"top.py", "..x", ""},
+		{"src/app/trips/x.py", "app.dual", "src/app/dual/__init__.py"},
+	})
+}
+
+func TestResolverRefusesAbsolute(t *testing.T) {
+	r := fixture(t, map[string]string{
+		"tsconfig.json": `{"compilerOptions":{"baseUrl":".","paths":{"#abs/*":["/abs/*"]}}}`,
+		"src/x.ts":      "",
+		"abs/y.ts":      "",
+		"app/a.ts":      "",
+	})
+	runCases(t, r, []resolveCase{
+		{"app/a.ts", "src/x", "src/x.ts"},
+		{"app/a.ts", "/src/x", ""},
+		{"app/a.ts", "#abs/y", ""},
 	})
 }

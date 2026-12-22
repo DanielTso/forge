@@ -68,6 +68,9 @@ var (
 )
 
 func (r *Resolver) resolveJS(from, spec string) (string, bool) {
+	if strings.HasPrefix(spec, "/") {
+		return "", false // absolute path: never project-relative
+	}
 	if strings.ContainsAny(spec, "?#") {
 		return "", false // bundler query or fragment: not a plain file reference
 	}
@@ -205,6 +208,9 @@ func (a tsAliases) candidates(spec string) []string {
 	})
 	for _, m := range ms {
 		for _, t := range a.paths[m.pat] {
+			if strings.HasPrefix(t, "/") || (len(t) > 1 && t[1] == ':') {
+				continue // absolute target: outside the project's control
+			}
 			out = append(out, path.Join(a.pathsAt, strings.Replace(t, "*", m.star, 1)))
 		}
 		break
@@ -287,9 +293,9 @@ func (r *Resolver) resolvePython(from, spec string) (string, bool) {
 	return r.pyModule(path.Join(dir, path.Join(parts...)))
 }
 
-// pyModule resolves base to base.py or base/__init__.py.
+// pyModule resolves base to base/__init__.py or base.py; a package wins, as in Python.
 func (r *Resolver) pyModule(base string) (string, bool) {
-	for _, p := range []string{base + ".py", path.Join(base, "__init__.py")} {
+	for _, p := range []string{path.Join(base, "__init__.py"), base + ".py"} {
 		if isRegular(r.root, p) {
 			return p, true
 		}
