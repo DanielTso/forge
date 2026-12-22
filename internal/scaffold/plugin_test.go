@@ -24,7 +24,7 @@ func readJSON(t *testing.T, path string, v any) {
 func TestPluginFilesAgree(t *testing.T) {
 	root := filepath.Join("..", "..")
 	var market struct {
-		Plugins []struct{ Name, Source string } `json:"plugins"`
+		Plugins []struct{ Name, Source, Description string } `json:"plugins"`
 	}
 	readJSON(t, filepath.Join(root, ".claude-plugin", "marketplace.json"), &market)
 	if len(market.Plugins) != 1 || market.Plugins[0].Name != "forge" {
@@ -35,10 +35,16 @@ func TestPluginFilesAgree(t *testing.T) {
 		t.Fatalf("marketplace source %q is not a directory: %v", market.Plugins[0].Source, err)
 	}
 
-	var manifest struct{ Name, Version string }
+	var manifest struct{ Name, Version, Description string }
 	readJSON(t, filepath.Join(pluginDir, ".claude-plugin", "plugin.json"), &manifest)
 	if manifest.Name != market.Plugins[0].Name {
 		t.Errorf("plugin.json name %q != marketplace name %q", manifest.Name, market.Plugins[0].Name)
+	}
+	// The hook runs on Edit, Write and MultiEdit, not on every edit a person makes.
+	for _, d := range []string{manifest.Description, market.Plugins[0].Description} {
+		if !strings.HasPrefix(d, "forge check after each file edit Claude makes") {
+			t.Errorf("description %q does not say when the hook runs", d)
+		}
 	}
 	if manifest.Version != ForgeActionVersion {
 		t.Errorf("plugin.json version %q != ForgeActionVersion %q", manifest.Version, ForgeActionVersion)
@@ -46,17 +52,23 @@ func TestPluginFilesAgree(t *testing.T) {
 
 	var hooks struct {
 		Hooks map[string][]struct {
-			Hooks []struct{ Command string } `json:"hooks"`
+			Matcher string `json:"matcher"`
+			Hooks   []struct{ Type, Shell, Command string } `json:"hooks"`
 		} `json:"hooks"`
 	}
 	readJSON(t, filepath.Join(pluginDir, "hooks", "hooks.json"), &hooks)
-	found := false
-	for _, group := range hooks.Hooks["PostToolUse"] {
-		for _, h := range group.Hooks {
-			found = found || strings.Contains(h.Command, "forge check --hook")
-		}
+	// An older forge on PATH answers `check --hook` with "unknown command" and
+	// exit 1, which Claude Code would show as a hook error on every edit, so
+	// the command passes on only RunHook's exit 2 and otherwise exits 0.
+	const wantCommand = "command -v forge >/dev/null 2>&1 || exit 0; forge check --hook; [ $? -eq 2 ] && exit 2; exit 0"
+	groups := hooks.Hooks["PostToolUse"]
+	if len(hooks.Hooks) != 1 || len(groups) != 1 || len(groups[0].Hooks) != 1 {
+		t.Fatalf("hooks.json = %+v, want one PostToolUse group with one hook", hooks.Hooks)
 	}
-	if !found {
-		t.Error("hooks.json has no PostToolUse command containing \"forge check --hook\"")
+	if groups[0].Matcher != "Edit|Write|MultiEdit" {
+		t.Errorf("matcher = %q, want %q", groups[0].Matcher, "Edit|Write|MultiEdit")
+	}
+	if h := groups[0].Hooks[0]; h.Type != "command" || h.Shell != "bash" || h.Command != wantCommand {
+		t.Errorf("hook = %+v, want a bash command %q", h, wantCommand)
 	}
 }

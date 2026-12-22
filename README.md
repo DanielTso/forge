@@ -331,7 +331,7 @@ In Claude Code, a plugin runs the check after each file edit Claude makes (Edit,
 /plugin install forge@forge
 ```
 
-Run `forge check --all` to see what is already over the rules. On Windows the hook runs in Git Bash, so `forge` must be on Git Bash's `PATH`. For a winget install, add `%LOCALAPPDATA%\Microsoft\WinGet\Links` to your Windows user `PATH` (Settings, then "Edit environment variables for your account"), then reopen Git Bash. If forge is not on Git Bash's `PATH`, the hook does nothing and says nothing. The 1000-line rule comes from [pstack](https://github.com/michael-denyer/pstack-claude)'s thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael Denyer).
+Run `forge check --all` to see what is already over the rules. On Windows the hook runs in Git Bash, so `forge` must be on Git Bash's `PATH`. For a winget install, add `%LOCALAPPDATA%\Microsoft\WinGet\Links` to your Windows user `PATH` (Settings, then "Edit environment variables for your account"), then reopen Git Bash. If forge is not on Git Bash's `PATH`, or is a release older than `forge check`, the hook does nothing and says nothing. The 1000-line rule comes from [pstack](https://github.com/michael-denyer/pstack-claude)'s thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael Denyer).
 
 ## Using forge with AI coding agents
 

@@ -6,7 +6,7 @@
     {
       "name": "forge",
       "source": "./plugins/forge",
-      "description": "forge check after every edit: Claude hears about new structure problems while the change is small."
+      "description": "forge check after each file edit Claude makes: Claude hears about new structure problems while the change is small."
     }
   ]
 }

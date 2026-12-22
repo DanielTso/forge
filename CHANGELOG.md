@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base, or the commit before a push. `forge upgrade` moves its pin.
 - A Claude Code plugin in `plugins/forge`, with a marketplace in `.claude-plugin/marketplace.json`. A
   PostToolUse hook on `Edit`, `Write` and `MultiEdit` runs `forge check --hook`, so Claude hears about a new
-  violation while the change is small. It stays silent when forge is not on `PATH`. Install it with
+  violation while the change is small. It stays silent when forge is not on `PATH`, and when the forge on
+  `PATH` is too old to have `check`. Install it with
   `/plugin marketplace add DanielTso/forge`, then `/plugin install forge@forge`.
 - `DanielTso/forge`, a composite GitHub Action (`action.yml`). It downloads the pinned Linux release,
   verifies it against `checksums.txt` and puts `forge` on `PATH`. The `check` workflow uses it.

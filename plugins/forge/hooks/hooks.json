@@ -7,7 +7,7 @@
           {
             "type": "command",
             "shell": "bash",
-            "command": "command -v forge >/dev/null 2>&1 || exit 0; exec forge check --hook"
+            "command": "command -v forge >/dev/null 2>&1 || exit 0; forge check --hook; [ $? -eq 2 ] && exit 2; exit 0"
           }
         ]
       }
