@@ -81,7 +81,8 @@ func CheckProject(dir string, opts Options) (Report, error) {
 	report := Report{Root: p.Dir, Base: base, RulesFound: p.RulesFound, Violations: []Violation{}}
 
 	var files []string
-	if changed, ok := ChangedFiles(p.Dir, base); ok && !opts.All {
+	changed, renamedFrom, ok := ChangedFiles(p.Dir, base)
+	if ok && !opts.All {
 		files = changed
 	} else if files, err = p.walk(); err != nil {
 		return Report{}, err
@@ -96,8 +97,12 @@ func CheckProject(dir string, opts Options) (Report, error) {
 		}
 		vs := p.CheckFile(rel, now, nil, false)
 		if len(vs) > 0 {
-			// Only a file with something to report needs its baseline.
-			old, found := BaselineFor(p.Dir, base, rel)
+			// Only a file with something to report needs its baseline: its
+			// own content at base, or that of the path it was renamed from.
+			old, found, _ := Baseline(p.Dir, base, rel)
+			if from := renamedFrom[rel]; !found && from != "" {
+				old, found, _ = Baseline(p.Dir, base, from)
+			}
 			vs = p.CheckFile(rel, now, old, found)
 		}
 		report.Violations = append(report.Violations, vs...)

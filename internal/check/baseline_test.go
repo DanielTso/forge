@@ -59,8 +59,45 @@ func TestBaselineAndResolveBase(t *testing.T) {
 		t.Errorf("ResolveBase(nope) = %q, want fallback to ref", got)
 	}
 	writeFiles(t, dir, map[string]string{"b.go": "x\n"})
-	files, ok := ChangedFiles(dir, "HEAD~1")
+	files, _, ok := ChangedFiles(dir, "HEAD~1")
 	if !ok || len(files) != 2 {
 		t.Errorf("ChangedFiles = %v, %v, want a.go and b.go", files, ok)
+	}
+}
+
+func TestBaselineForPathWithSpaceAndNoRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	if c, found := BaselineFor(dir, "HEAD", "a.go"); c != nil || found {
+		t.Errorf("not a repo: %q, %v", c, found)
+	}
+	gitIn(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{"a b/c d.go": "one\n"})
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "1")
+	if c, found := BaselineFor(dir, "HEAD", "a b/c d.go"); string(c) != "one\n" || !found {
+		t.Errorf("BaselineFor = %q, %v", c, found)
+	}
+	if c, found := BaselineFor(dir, "HEAD", "a b"); c != nil || found {
+		t.Errorf("a directory at HEAD: %q, %v", c, found)
+	}
+}
+
+func TestNextBlob(t *testing.T) {
+	out := []byte("HEAD:./x missing\n" + "0123 blob 3\nabc\n" + "4567 blob 9\nshort\n")
+	b, found, rest := nextBlob(out)
+	if b != nil || found {
+		t.Errorf("missing: %q, %v", b, found)
+	}
+	if b, found, rest = nextBlob(rest); string(b) != "abc" || !found {
+		t.Errorf("blob: %q, %v", b, found)
+	}
+	if b, found, rest = nextBlob(rest); b != nil || found || rest != nil {
+		t.Errorf("truncated: %q, %v, %q", b, found, rest)
+	}
+	if b, found, _ := nextBlob(nil); b != nil || found {
+		t.Errorf("empty: %q, %v", b, found)
 	}
 }

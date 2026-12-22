@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,14 +18,23 @@ const zeroSHA = "0000000000000000000000000000000000000000"
 // git runs git in dir and returns its stdout. Any failure (git missing, not a
 // repo, bad ref, timeout) is an error the callers read as "no baseline".
 func git(dir string, args ...string) ([]byte, error) {
+	return gitWithInput(dir, nil, args...)
+}
+
+// gitWithInput is git with stdin.
+func gitWithInput(dir string, stdin []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	return runGit(ctx, dir, args...)
+	return runGit(ctx, dir, stdin, args...)
 }
 
 // runGit executes one git command; tests replace it to count or fake calls.
-var runGit = func(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
+var runGit = func(ctx context.Context, dir string, stdin []byte, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
+	}
+	return cmd.Output()
 }
 
 // Baseline returns the content of rel at ref. Not a repo, no git, an unknown
@@ -72,22 +83,23 @@ func ResolveBase(dir, ref string) string {
 
 // ChangedFiles lists the files under dir that differ from base in the working
 // tree, plus untracked files that are not git-ignored, as slash paths relative
-// to dir (not to the repo root). It reports false when git cannot answer; the
-// caller then checks every file.
-func ChangedFiles(dir, base string) ([]string, bool) {
+// to dir (not to the repo root), and maps each renamed file to the path it had
+// at base. It reports false when git cannot answer; the caller then checks
+// every file.
+func ChangedFiles(dir, base string) (files []string, renamedFrom map[string]string, ok bool) {
 	if base == "" || strings.HasPrefix(base, "-") {
-		return nil, false
+		return nil, nil, false
 	}
-	changes, ok := diffNames(dir, base)
+	changes, ok := diffNames(dir, base, false)
 	if !ok {
-		return nil, false
+		return nil, nil, false
 	}
 	others, err := git(dir, "ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil {
-		return nil, false
+		return nil, nil, false
 	}
 	seen := map[string]bool{}
-	var files []string
+	renamedFrom = map[string]string{}
 	add := func(s string) {
 		if s != "" && !seen[s] {
 			seen[s] = true
@@ -96,20 +108,29 @@ func ChangedFiles(dir, base string) ([]string, bool) {
 	}
 	for _, c := range changes {
 		add(c.path)
+		if c.from != "" {
+			renamedFrom[c.path] = c.from
+		}
 	}
 	for _, name := range bytes.Split(others, []byte{0}) {
 		add(string(name))
 	}
-	return files, true
+	return files, renamedFrom, true
 }
 
 // change is one entry of `git diff --name-status`: path is the current name,
 // from the old name when the file was renamed.
 type change struct{ path, from string }
 
-// diffNames lists what differs from base under dir, with renames detected.
-func diffNames(dir, base string) ([]change, bool) {
-	out, err := git(dir, "diff", "--name-status", "-M", "-z", "--relative", base, "--")
+// diffNames lists what differs from base under dir, with renames detected:
+// the working tree against base, or with cached only the index, which skips
+// the scan of the working tree.
+func diffNames(dir, base string, cached bool) ([]change, bool) {
+	args := []string{"diff", "--name-status", "-M", "-z", "--relative", base, "--"}
+	if cached {
+		args = slices.Insert(args, 1, "--cached")
+	}
+	out, err := git(dir, args...)
 	if err != nil {
 		return nil, false
 	}
@@ -137,19 +158,32 @@ func diffNames(dir, base string) ([]change, bool) {
 	return cs, true
 }
 
-// BaselineFor returns the content at ref of rel, or, when rel is not there, of
-// the path git says rel was renamed from, so a moved file keeps its history
-// and its old debt stays existing. A rename is only seen once git knows both
-// sides: `git mv` or a staged change. A plain `mv` (a delete plus an
-// untracked file) stays unmatched and reads as a new file.
+// BaselineFor returns the content at ref of rel, or, when rel is a staged
+// rename, of the path it was renamed from, so a moved file keeps its history
+// and its old debt stays existing. One git process answers the usual cases
+// (rel is at ref, or rel is not staged); only a file that is staged but not at
+// ref pays for rename detection, and that reads the index, not the working
+// tree. A rename is seen once both sides are staged (`git mv`, `git add -A`);
+// a plain `mv` leaves an untracked file that reads as new.
 func BaselineFor(dir, ref, rel string) (content []byte, found bool) {
-	if c, ok, _ := Baseline(dir, ref, rel); ok {
-		return c, true
-	}
-	if ref == "" || strings.HasPrefix(ref, "-") {
+	if ref == "" || strings.HasPrefix(ref, "-") || rel == "" || strings.ContainsAny(ref+rel, "\r\n") {
 		return nil, false
 	}
-	changes, ok := diffNames(dir, ref)
+	out, err := gitWithInput(dir, []byte(ref+":./"+rel+"\n:./"+rel+"\n"), "cat-file", "--batch")
+	if err != nil {
+		return nil, false
+	}
+	atRef, found, rest := nextBlob(out)
+	if found {
+		if len(atRef) > maxRulesSize {
+			atRef = atRef[:maxRulesSize]
+		}
+		return atRef, true
+	}
+	if _, staged, _ := nextBlob(rest); !staged {
+		return nil, false // untracked: git knows of no rename
+	}
+	changes, ok := diffNames(dir, ref, true)
 	if !ok {
 		return nil, false
 	}
@@ -160,4 +194,23 @@ func BaselineFor(dir, ref, rel string) (content []byte, found bool) {
 		}
 	}
 	return nil, false
+}
+
+// nextBlob reads one answer of `git cat-file --batch` from out: the object's
+// content when it is a blob, and the output after it. A missing object's
+// answer is the one line "<name> missing".
+func nextBlob(out []byte) (blob []byte, found bool, rest []byte) {
+	header, rest, ok := bytes.Cut(out, []byte{'\n'})
+	if !ok {
+		return nil, false, nil
+	}
+	f := strings.Fields(string(header))
+	if len(f) != 3 {
+		return nil, false, rest
+	}
+	size, err := strconv.Atoi(f[2])
+	if err != nil || size < 0 || size >= len(rest) {
+		return nil, false, nil
+	}
+	return rest[:size], f[1] == "blob", rest[size+1:]
 }

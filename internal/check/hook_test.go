@@ -153,18 +153,64 @@ func TestRunHookCleanEditSpawnsNoGit(t *testing.T) {
 	gitIn(t, dir, "commit", "-q", "-m", "init")
 	writeFiles(t, dir, map[string]string{"b.ts": nLines(7)})
 
+	calls := spyGit(t)
+
+	if code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "a.ts"))); code != 0 || stderr != "" || *calls != 0 {
+		t.Errorf("clean: code %d, stderr %q, git calls %d; want 0, empty, 0", code, stderr, *calls)
+	}
+	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "b.ts"))); code != 2 || *calls == 0 {
+		t.Errorf("violating: code %d, git calls %d; want 2 and at least 1", code, *calls)
+	}
+}
+
+// spyGit counts the git processes started until the test ends.
+func spyGit(t *testing.T) *int {
+	t.Helper()
 	calls := 0
 	real := runGit
-	runGit = func(ctx context.Context, d string, args ...string) ([]byte, error) {
+	runGit = func(ctx context.Context, d string, stdin []byte, args ...string) ([]byte, error) {
 		calls++
-		return real(ctx, d, args...)
+		return real(ctx, d, stdin, args...)
 	}
 	t.Cleanup(func() { runGit = real })
+	return &calls
+}
 
-	if code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "a.ts"))); code != 0 || stderr != "" || calls != 0 {
-		t.Errorf("clean: code %d, stderr %q, git calls %d; want 0, empty, 0", code, stderr, calls)
+func TestRunHookViolatingEditGitCalls(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
 	}
-	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "b.ts"))); code != 2 || calls == 0 {
-		t.Errorf("violating: code %d, git calls %d; want 2 and at least 1", code, calls)
+	repo := t.TempDir()
+	dir := filepath.Join(repo, "sub")
+	writeFiles(t, dir, map[string]string{".forge/check.json": `{"maxLines":5}`, "old.ts": nLines(6), "big.ts": nLines(6)})
+	gitIn(t, repo, "init", "-q")
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "init")
+	writeFiles(t, dir, map[string]string{"new.ts": strings.Repeat("new\n", 6)})
+	gitIn(t, repo, "mv", "sub/big.ts", "sub/moved.ts")
+	calls := spyGit(t)
+
+	for _, c := range []struct {
+		file      string
+		wantCode  int
+		wantCalls int
+	}{
+		{"new.ts", 2, 1},   // untracked: one probe, no rename lookup
+		{"old.ts", 0, 1},   // debt already at HEAD: one probe
+		{"moved.ts", 0, 3}, // git mv: probe, staged rename lookup, old content
+	} {
+		*calls = 0
+		code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, c.file)))
+		if code != c.wantCode || *calls != c.wantCalls {
+			t.Errorf("%s: code %d, git calls %d, stderr %q; want %d and %d", c.file, code, *calls, stderr, c.wantCode, c.wantCalls)
+		}
+	}
+	writeFiles(t, dir, map[string]string{"moved.ts": nLines(7)})
+	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "moved.ts"))); code != 2 {
+		t.Errorf("grown moved file: code %d, want 2", code)
+	}
+	gitIn(t, repo, "add", "sub/new.ts")
+	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "new.ts"))); code != 2 {
+		t.Errorf("staged new file: code %d, want 2", code)
 	}
 }
