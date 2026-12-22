@@ -257,7 +257,7 @@ func TestMCPSession(t *testing.T) {
 		if err := json.Unmarshal(r.Result, &listRes); err != nil {
 			t.Fatalf("unmarshal tools/list: %v", err)
 		}
-		wantTools := []string{"list_types", "doctor", "new_project", "add_components", "upgrade"}
+		wantTools := []string{"list_types", "doctor", "check", "new_project", "add_components", "upgrade"}
 		if len(listRes.Tools) != len(wantTools) {
 			t.Fatalf("tools/list count = %d, want %d", len(listRes.Tools), len(wantTools))
 		}
@@ -717,5 +717,44 @@ func TestAddComponentsOmitsNextStepsWhenNone(t *testing.T) {
 	}
 	if strings.Contains(tc.Content[0].Text, "next_steps") {
 		t.Errorf("a component without next steps should not return the field: %s", tc.Content[0].Text)
+	}
+}
+
+func TestMCPCheckTool(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".forge"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".forge", "check.json"), []byte(`{"maxLines":3}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resp := runSession(t,
+		mustJSON(t, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+		callTool(t, "check", 2, map[string]any{"dir": dir}),
+		callTool(t, "check", 3, map[string]any{}),
+	)
+	if !strings.Contains(string(resp[0].Result), `"name":"check"`) {
+		t.Errorf("tools/list lacks check: %s", resp[0].Result)
+	}
+	tc := decodeToolResult(t, resp[1])
+	if tc.IsError {
+		t.Fatalf("check errored: %s", tc.Content[0].Text)
+	}
+	var rep struct {
+		Violations []struct {
+			Rule string `json:"rule"`
+		} `json:"violations"`
+	}
+	if err := json.Unmarshal([]byte(tc.Content[0].Text), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Violations) != 1 || rep.Violations[0].Rule != "size" {
+		t.Errorf("want one size violation, got %s", tc.Content[0].Text)
+	}
+	if !decodeToolResult(t, resp[2]).IsError {
+		t.Error("missing dir should be an error")
 	}
 }

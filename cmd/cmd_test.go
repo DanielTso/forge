@@ -1146,3 +1146,75 @@ func TestAddDemoRefusedForPython(t *testing.T) {
 		t.Error("refused add wrote files")
 	}
 }
+
+func checkProject(t *testing.T, rules string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if rules != "" {
+		if err := os.MkdirAll(filepath.Join(dir, ".forge"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".forge", "check.json"), []byte(rules), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestCheckCommandReportsNewViolation(t *testing.T) {
+	dir := checkProject(t, `{"maxLines":3}`)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "check", dir)
+	if err == nil {
+		t.Fatalf("want an error for a new violation, got none\n%s", out)
+	}
+	for _, want := range []string{"forge check: main.go", "1 new, 0 existing"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "Error:") {
+		t.Errorf("violations must not print an Error: line:\n%s", out)
+	}
+}
+
+func TestCheckCommandClean(t *testing.T) {
+	dir := checkProject(t, `{"maxLines":3}`)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "check", dir)
+	if err != nil {
+		t.Fatalf("check: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "0 new, 0 existing") {
+		t.Errorf("output missing summary:\n%s", out)
+	}
+}
+
+func TestCheckCommandNoRulesUsesDefaults(t *testing.T) {
+	dir := checkProject(t, "")
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t, "check", dir)
+	if err != nil {
+		t.Fatalf("check: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "No .forge/check.json here") {
+		t.Errorf("output missing the defaults notice:\n%s", out)
+	}
+}
+
+func TestCheckCommandJSON(t *testing.T) {
+	dir := checkProject(t, `{"maxLines":3}`)
+	out, err := run(t, "check", "--json", dir)
+	if err != nil {
+		t.Fatalf("check --json: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, `"violations": []`) {
+		t.Errorf("want an empty violations array:\n%s", out)
+	}
+}

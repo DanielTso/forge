@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/DanielTso/forge/internal/check"
 	"github.com/DanielTso/forge/internal/scaffold"
 )
 
@@ -221,6 +222,8 @@ func (s *Server) dispatchTool(name string, rawArgs json.RawMessage) callToolResu
 		payload, err = toolListTypes()
 	case "doctor":
 		payload, err = toolDoctor(rawArgs)
+	case "check":
+		payload, err = toolCheck(rawArgs)
 	case "new_project":
 		payload, err = toolNewProject(rawArgs)
 	case "add_components":
@@ -557,6 +560,29 @@ func nonNil(s []string) []string {
 	return s
 }
 
+func toolCheck(rawArgs json.RawMessage) (any, error) {
+	var args struct {
+		Dir  string `json:"dir"`
+		Base string `json:"base"`
+		All  bool   `json:"all"`
+	}
+	if err := decodeArgs(rawArgs, &args); err != nil {
+		return nil, err
+	}
+	if args.Dir == "" {
+		return nil, errors.New("dir is required")
+	}
+	rules := check.DefaultRules("")
+	if det, err := scaffold.Detect(args.Dir); err == nil {
+		rules = check.DefaultRules(det.Type)
+	}
+	return check.CheckProject(args.Dir, check.Options{
+		Base:     check.ResolveBase(args.Dir, args.Base),
+		All:      args.All,
+		Defaults: &rules,
+	})
+}
+
 func toolUpgrade(rawArgs json.RawMessage) (any, error) {
 	var args struct {
 		Dir    string `json:"dir"`
@@ -654,6 +680,28 @@ func toolDefinitions() []toolDefinition {
 					"type": map[string]any{
 						"type":        "string",
 						"description": "Optional project type ID override (e.g. go-cli, python, rust).",
+					},
+				},
+				"required": []string{"dir"},
+			},
+		},
+		{
+			Name:        "check",
+			Description: "Report new file-size and import-rule violations in a project against its .forge/check.json rules (read-only). Existing debt is marked existing and never counts as new.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"dir": map[string]any{
+						"type":        "string",
+						"description": "Path to the project directory to check.",
+					},
+					"base": map[string]any{
+						"type":        "string",
+						"description": "Optional git ref to compare against (default HEAD).",
+					},
+					"all": map[string]any{
+						"type":        "boolean",
+						"description": "If true, check every file instead of only the changed ones.",
 					},
 				},
 				"required": []string{"dir"},
