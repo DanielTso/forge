@@ -86,11 +86,18 @@ func TestBaselineForPathWithSpaceAndNoRepo(t *testing.T) {
 }
 
 func TestNextBlob(t *testing.T) {
-	out := []byte("HEAD:./x missing\n" + "0123 blob 3\nabc\n" + "4567 blob 9\nshort\n")
-	b, found, rest := nextBlob(out)
-	if b != nil || found {
-		t.Errorf("missing: %q, %v", b, found)
+	out := []byte("HEAD:./x missing\n" + "HEAD:./a b missing\n" + "HEAD:./c  d e 7 missing\n" +
+		"0123 blob 3\nabc\n" + "4567 blob 9\nshort\n")
+	rest := out
+	for _, name := range []string{"x", "a b", "c  d e 7"} {
+		var b []byte
+		var found bool
+		if b, found, rest = nextBlob(rest); b != nil || found || rest == nil {
+			t.Fatalf("missing %q: %q, %v, rest %q", name, b, found, rest)
+		}
 	}
+	var b []byte
+	var found bool
 	if b, found, rest = nextBlob(rest); string(b) != "abc" || !found {
 		t.Errorf("blob: %q, %v", b, found)
 	}

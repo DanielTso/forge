@@ -86,8 +86,8 @@ all three rule kinds, not only size. *(Builder-check answer; my call.)*
   something is new. This is the report-only view for a project like motorlog.
 - Reading one file at `HEAD` is one `git` call; it counts against the 200 ms hook budget. The hook asks
   that one call (`git cat-file --batch`) for the file at `HEAD` and in the index, so a new untracked file
-  also costs one call (ruling L); only a staged file absent at `HEAD` adds a rename lookup, against the
-  index (`git diff --cached`), not the working tree. A clean edit runs no git at all.
+  also costs one call (ruling L); only a staged file absent at `HEAD` adds a rename lookup (the same
+  work-tree `git diff -M` that `forge check` uses, so the two agree). A clean edit runs no git at all.
 
 ### Rule kinds (v1)
 

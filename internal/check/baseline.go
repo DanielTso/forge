@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -90,7 +89,7 @@ func ChangedFiles(dir, base string) (files []string, renamedFrom map[string]stri
 	if base == "" || strings.HasPrefix(base, "-") {
 		return nil, nil, false
 	}
-	changes, ok := diffNames(dir, base, false)
+	changes, ok := diffNames(dir, base)
 	if !ok {
 		return nil, nil, false
 	}
@@ -122,15 +121,10 @@ func ChangedFiles(dir, base string) (files []string, renamedFrom map[string]stri
 // from the old name when the file was renamed.
 type change struct{ path, from string }
 
-// diffNames lists what differs from base under dir, with renames detected:
-// the working tree against base, or with cached only the index, which skips
-// the scan of the working tree.
-func diffNames(dir, base string, cached bool) ([]change, bool) {
-	args := []string{"diff", "--name-status", "-M", "-z", "--relative", base, "--"}
-	if cached {
-		args = slices.Insert(args, 1, "--cached")
-	}
-	out, err := git(dir, args...)
+// diffNames lists what differs from base under dir in the working tree, with
+// renames detected.
+func diffNames(dir, base string) ([]change, bool) {
+	out, err := git(dir, "diff", "--name-status", "-M", "-z", "--relative", base, "--")
 	if err != nil {
 		return nil, false
 	}
@@ -162,9 +156,9 @@ func diffNames(dir, base string, cached bool) ([]change, bool) {
 // rename, of the path it was renamed from, so a moved file keeps its history
 // and its old debt stays existing. One git process answers the usual cases
 // (rel is at ref, or rel is not staged); only a file that is staged but not at
-// ref pays for rename detection, and that reads the index, not the working
-// tree. A rename is seen once both sides are staged (`git mv`, `git add -A`);
-// a plain `mv` leaves an untracked file that reads as new.
+// ref pays for rename detection, the same work-tree diff CheckProject uses, so
+// the two agree. A rename is seen once git tracks the new name (`git mv`, or
+// `git add` of it); a plain `mv` leaves an untracked file that reads as new.
 func BaselineFor(dir, ref, rel string) (content []byte, found bool) {
 	if ref == "" || strings.HasPrefix(ref, "-") || rel == "" || strings.ContainsAny(ref+rel, "\r\n") {
 		return nil, false
@@ -183,7 +177,7 @@ func BaselineFor(dir, ref, rel string) (content []byte, found bool) {
 	if _, staged, _ := nextBlob(rest); !staged {
 		return nil, false // untracked: git knows of no rename
 	}
-	changes, ok := diffNames(dir, ref, true)
+	changes, ok := diffNames(dir, ref)
 	if !ok {
 		return nil, false
 	}
@@ -204,13 +198,17 @@ func nextBlob(out []byte) (blob []byte, found bool, rest []byte) {
 	if !ok {
 		return nil, false, nil
 	}
-	f := strings.Fields(string(header))
-	if len(f) != 3 {
+	// Parse from the right: a found object's header ends "<type> <size>"; a
+	// missing one ends "missing", after a name that may hold any spaces.
+	h := string(header)
+	i := strings.LastIndexByte(h, ' ')
+	size, err := strconv.Atoi(h[i+1:])
+	if i < 0 || err != nil {
 		return nil, false, rest
 	}
-	size, err := strconv.Atoi(f[2])
-	if err != nil || size < 0 || size >= len(rest) {
+	if size < 0 || size >= len(rest) {
 		return nil, false, nil
 	}
-	return rest[:size], f[1] == "blob", rest[size+1:]
+	typ := h[strings.LastIndexByte(h[:i], ' ')+1 : i]
+	return rest[:size], typ == "blob", rest[size+1:]
 }

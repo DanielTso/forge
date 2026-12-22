@@ -214,3 +214,40 @@ func TestRunHookViolatingEditGitCalls(t *testing.T) {
 		t.Errorf("staged new file: code %d, want 2", code)
 	}
 }
+
+func TestRunHookRenamedDebtIsQuiet(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	repo := t.TempDir()
+	dir := filepath.Join(repo, "sub")
+	writeFiles(t, dir, map[string]string{
+		".forge/check.json": `{"maxLines":5}`,
+		"a b.ts":            nLines(6),
+		"old.ts":            strings.Repeat("old\n", 6),
+	})
+	gitIn(t, repo, "init", "-q")
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "init")
+
+	// git mv to a name with spaces: the "missing" answer's header has spaces too.
+	gitIn(t, repo, "mv", "sub/a b.ts", "sub/c d.ts")
+	// A plain mv with only the new side staged: the deletion is in the work tree.
+	if err := os.Rename(filepath.Join(dir, "old.ts"), filepath.Join(dir, "new.ts")); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, repo, "add", "sub/new.ts")
+
+	for _, f := range []string{"c d.ts", "new.ts"} {
+		if code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, f))); code != 0 || stderr != "" {
+			t.Errorf("%s: code %d, stderr %q; want old debt quiet", f, code, stderr)
+		}
+	}
+	r, err := CheckProject(dir, Options{Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.New()) != 0 {
+		t.Errorf("CheckProject disagrees: %+v", r.Violations)
+	}
+}
