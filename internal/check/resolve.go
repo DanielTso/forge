@@ -21,6 +21,26 @@ type Resolver struct {
 
 	goOnce sync.Once
 	goMod  string
+
+	// regular caches isRegular: checking a project resolves the same
+	// candidates from many files, and each Lstat is slow on Windows.
+	mu      sync.Mutex
+	regular map[string]bool
+}
+
+// isRegular is isRegular(r.root, p), asked of the disk once per path.
+func (r *Resolver) isRegular(p string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ok, seen := r.regular[p]
+	if !seen {
+		if r.regular == nil {
+			r.regular = map[string]bool{}
+		}
+		ok = isRegular(r.root, p)
+		r.regular[p] = ok
+	}
+	return ok
 }
 
 // NewResolver returns a Resolver for the project at root.
@@ -94,22 +114,22 @@ func (r *Resolver) resolveJS(from, spec string) (string, bool) {
 
 // jsCandidate tries P, P with each extension, then P/index.*.
 func (r *Resolver) jsCandidate(p string) (string, bool) {
-	if isRegular(r.root, p) {
+	if r.isRegular(p) {
 		return p, true
 	}
 	ext := path.Ext(p)
 	for _, e := range jsSwap[ext] {
-		if q := strings.TrimSuffix(p, ext) + e; isRegular(r.root, q) {
+		if q := strings.TrimSuffix(p, ext) + e; r.isRegular(q) {
 			return q, true
 		}
 	}
 	for _, e := range jsExts {
-		if isRegular(r.root, p+e) {
+		if r.isRegular(p + e) {
 			return p + e, true
 		}
 	}
 	for _, e := range jsIndexExts {
-		if q := path.Join(p, "index"+e); isRegular(r.root, q) {
+		if q := path.Join(p, "index"+e); r.isRegular(q) {
 			return q, true
 		}
 	}
@@ -285,7 +305,7 @@ func (r *Resolver) resolvePython(from, spec string) (string, bool) {
 		dir = path.Dir(dir)
 	}
 	if len(parts) == 0 {
-		if p := path.Join(dir, "__init__.py"); isRegular(r.root, p) {
+		if p := path.Join(dir, "__init__.py"); r.isRegular(p) {
 			return p, true
 		}
 		return "", false
@@ -296,7 +316,7 @@ func (r *Resolver) resolvePython(from, spec string) (string, bool) {
 // pyModule resolves base to base/__init__.py or base.py; a package wins, as in Python.
 func (r *Resolver) pyModule(base string) (string, bool) {
 	for _, p := range []string{path.Join(base, "__init__.py"), base + ".py"} {
-		if isRegular(r.root, p) {
+		if r.isRegular(p) {
 			return p, true
 		}
 	}

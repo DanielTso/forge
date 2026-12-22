@@ -53,6 +53,7 @@ func TestParseImportsJS(t *testing.T) {
 		{"call starts line after type", "type A = string\nrequire('./a')\n", []Import{{Line: 2, Spec: "./a"}}},
 		{"call starts line after colon", "case 'a':\nrequire('./b')\n", []Import{{Line: 2, Spec: "./b"}}},
 		{"call at file start", "require('dotenv').config()\n", []Import{{Line: 1, Spec: "dotenv"}}},
+		{"space before paren", "import x from './x'\nconst a = require \n ('./a')\n", []Import{{Line: 1, Spec: "./x"}, {Line: 3, Spec: "./a"}}},
 		{"not an import", "const important = 1\nexport const from_x = 2\n", nil},
 	}
 	for _, c := range cases {

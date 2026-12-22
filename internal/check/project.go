@@ -99,6 +99,15 @@ func CheckProject(dir string, opts Options) (Report, error) {
 			}
 		}
 	}
+	// Only a file with something to report needs its baseline: its own
+	// content at base, or that of the path it was renamed from. They are all
+	// read at once, as a git process per file is slow on Windows.
+	type violating struct {
+		rel string
+		now []byte
+	}
+	var todo []violating
+	var paths []string
 	for _, rel := range files {
 		if p.Rules.Ignored(rel) || !IsSource(rel) {
 			continue
@@ -107,17 +116,21 @@ func CheckProject(dir string, opts Options) (Report, error) {
 		if err != nil {
 			continue // deleted, not a regular file, or over 1 MiB
 		}
-		vs := p.CheckFile(rel, now, nil, false)
-		if len(vs) > 0 {
-			// Only a file with something to report needs its baseline: its
-			// own content at base, or that of the path it was renamed from.
-			old, found, _ := Baseline(p.Dir, base, rel)
-			if from := renamedFrom[rel]; !found && from != "" {
-				old, found, _ = Baseline(p.Dir, base, from)
+		if len(p.CheckFile(rel, now, nil, false)) > 0 {
+			todo = append(todo, violating{rel, now})
+			paths = append(paths, rel)
+			if from := renamedFrom[rel]; from != "" {
+				paths = append(paths, from)
 			}
-			vs = p.CheckFile(rel, now, old, found)
 		}
-		report.Violations = append(report.Violations, vs...)
+	}
+	olds := Baselines(p.Dir, base, paths)
+	for _, f := range todo {
+		old, found := olds[f.rel]
+		if from := renamedFrom[f.rel]; !found && from != "" {
+			old, found = olds[from]
+		}
+		report.Violations = append(report.Violations, p.CheckFile(f.rel, f.now, old, found)...)
 	}
 	slices.SortStableFunc(report.Violations, func(a, b Violation) int {
 		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))

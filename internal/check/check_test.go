@@ -406,3 +406,39 @@ func TestCheckProjectAllSkipsGitIgnored(t *testing.T) {
 		t.Errorf("violations = %+v, want only fresh.py (ignored files skipped)", r.Violations)
 	}
 }
+
+func TestCheckProjectAllReadsBaselinesInOneGitCall(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	repo := t.TempDir()
+	dir := filepath.Join(repo, "sub")
+	files := map[string]string{".forge/check.json": `{"maxLines":5}`, "ok.ts": "x\n"}
+	for _, name := range []string{"a.ts", "b c.ts", "d.ts", "e.ts", "f.ts", "g.ts"} {
+		files[name] = strings.Repeat(name+"\n", 6)
+	}
+	writeFiles(t, dir, files)
+	gitIn(t, repo, "init", "-q")
+	gitIn(t, repo, "add", "-A")
+	gitIn(t, repo, "commit", "-q", "-m", "init")
+	gitIn(t, repo, "mv", "sub/b c.ts", "sub/moved b.ts")
+	writeFiles(t, dir, map[string]string{"g.ts": nLines(7), "new.ts": nLines(6)})
+	calls := spyGit(t)
+
+	r, err := CheckProject(dir, Options{Base: "HEAD", All: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fresh []string
+	for _, v := range r.New() {
+		fresh = append(fresh, v.File)
+	}
+	if len(r.Violations) != 7 || strings.Join(fresh, ",") != "g.ts,new.ts" {
+		t.Errorf("violations = %+v, want 7 with only g.ts and new.ts new", r.Violations)
+	}
+	// diff + ls-files for the changes, ls-files for every file, one cat-file
+	// for all baselines: a constant, not one process per violating file.
+	if *calls > 4 {
+		t.Errorf("git calls = %d, want at most 4", *calls)
+	}
+}

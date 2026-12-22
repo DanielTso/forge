@@ -54,6 +54,53 @@ func Baseline(dir, ref, rel string) (content []byte, found bool, err error) {
 	return out, true, nil
 }
 
+// Baselines is Baseline for many paths with one git process: it maps each
+// path that is at ref to its content, capped at 1 MiB. A path git cannot
+// read (or the whole call failing) is simply absent.
+func Baselines(dir, ref string, paths []string) map[string][]byte {
+	out := map[string][]byte{}
+	if ref == "" || strings.HasPrefix(ref, "-") {
+		return out
+	}
+	var in bytes.Buffer
+	var asked []string
+	seen := map[string]bool{}
+	for _, rel := range paths {
+		if rel == "" || seen[rel] {
+			continue
+		}
+		seen[rel] = true
+		if strings.ContainsAny(ref+rel, "\r\n") {
+			// cat-file --batch reads one name per line; such a path takes
+			// its own process.
+			if c, found, _ := Baseline(dir, ref, rel); found {
+				out[rel] = c
+			}
+			continue
+		}
+		asked = append(asked, rel)
+		in.WriteString(ref + ":./" + rel + "\n")
+	}
+	if len(asked) == 0 {
+		return out
+	}
+	answers, err := gitWithInput(dir, in.Bytes(), "cat-file", "--batch")
+	if err != nil {
+		return out
+	}
+	for _, rel := range asked {
+		blob, found, rest := nextBlob(answers)
+		if found {
+			if len(blob) > maxRulesSize {
+				blob = blob[:maxRulesSize]
+			}
+			out[rel] = blob
+		}
+		answers = rest
+	}
+	return out
+}
+
 // ResolveBase turns a user-supplied ref into the commit to compare against.
 //
 //   - "" means HEAD, or "" (no baseline) when there is no git or no commit.

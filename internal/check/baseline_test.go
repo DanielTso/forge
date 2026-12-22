@@ -147,3 +147,29 @@ func TestResolveBaseUnknownRef(t *testing.T) {
 		t.Errorf("no base outside a repo = %q, %v; want no baseline", got, err)
 	}
 }
+
+func TestBaselines(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	big := strings.Repeat("x", maxRulesSize+10)
+	writeFiles(t, dir, map[string]string{"a.go": "one\n", "b c/d e.go": "two\n", "big.go": big, "empty.go": ""})
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+
+	got := Baselines(dir, "HEAD", []string{"a.go", "missing.go", "b c/d e.go", "a.go", "big.go", "empty.go", "b c", ""})
+	if len(got) != 4 || string(got["a.go"]) != "one\n" || string(got["b c/d e.go"]) != "two\n" ||
+		len(got["big.go"]) != maxRulesSize {
+		t.Errorf("Baselines = %d entries, a.go %q, d e.go %q, big.go %d bytes", len(got), got["a.go"], got["b c/d e.go"], len(got["big.go"]))
+	}
+	if _, ok := got["empty.go"]; !ok {
+		t.Error("empty file at base not found")
+	}
+	for _, ref := range []string{"", "-x", "nope"} {
+		if got := Baselines(dir, ref, []string{"a.go"}); len(got) != 0 {
+			t.Errorf("Baselines(%q) = %v, want none", ref, got)
+		}
+	}
+}

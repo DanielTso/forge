@@ -164,7 +164,11 @@ func scanJS(s *scan) []Import {
 		}
 		hits = append(hits, hit{m[8], m[9]})
 	}
-	for _, m := range jsCall.FindAllSubmatchIndex(s.masked, -1) {
+	var calls [][]int
+	if mayCall(s.masked) {
+		calls = jsCall.FindAllSubmatchIndex(s.masked, -1)
+	}
+	for _, m := range calls {
 		// m[3] is where the keyword starts; m[4] the opening quote; m[6:7] the body.
 		if s.masked[m[4]] == '`' && bytes.Contains(s.src[m[6]:m[7]], []byte("${")) {
 			continue // computed specifier
@@ -181,6 +185,25 @@ func scanJS(s *scan) []Import {
 		out = append(out, s.imp(s.lineAt(h.off), string(s.src[h.off:h.end])))
 	}
 	return out
+}
+
+// mayCall reports whether src has "require" or "import" followed by "(",
+// which every jsCall match needs. Most files have none, and that regexp,
+// with no literal prefix to search for, was the slowest part of the scan.
+func mayCall(src []byte) bool {
+	for _, kw := range []string{"require", "import"} {
+		for rest := src; ; {
+			i := bytes.Index(rest, []byte(kw))
+			if i < 0 {
+				break
+			}
+			rest = bytes.TrimLeft(rest[i+len(kw):], " \t\n\f\r\v")
+			if len(rest) > 0 && rest[0] == '(' {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var (
