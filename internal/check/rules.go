@@ -92,15 +92,24 @@ func LoadRules(root *os.Root) (r Rules, found bool, err error) {
 }
 
 // readRulesFile reads the rules file if it is a regular file of at most maxRulesSize bytes.
-func readRulesFile(root *os.Root) ([]byte, error) {
-	info, err := root.Lstat(RulesPath)
+func readRulesFile(root *os.Root) ([]byte, error) { return readRegular(root, RulesPath) }
+
+// isRegular reports whether rel under root is a regular file (not a symlink, directory or device).
+func isRegular(root *os.Root, rel string) bool {
+	info, err := root.Lstat(rel)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// readRegular reads rel under root if it is a regular file of at most maxRulesSize bytes.
+func readRegular(root *os.Root, rel string) ([]byte, error) {
+	info, err := root.Lstat(rel)
 	if err != nil {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("not a regular file")
 	}
-	f, err := root.Open(RulesPath)
+	f, err := root.Open(rel)
 	if err != nil {
 		return nil, err
 	}
