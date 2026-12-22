@@ -388,7 +388,7 @@ Choose components (comma-separated numbers, "all", or blank to cancel): <span cl
       <tr><td><code>forge add -i</code></td><td>Interactive menu to pick missing pieces to add</td></tr>
       <tr><td><code>forge add ci agents</code></td><td>Adds those pieces (CI, <code>AGENTS.md</code>, etc.), matched to the project's language</td></tr>
       <tr><td><code>forge doctor</code></td><td>Read-only audit: reports missing pieces and outdated Action or Dockerfile versions</td></tr>
-      <tr><td><code>forge check</code></td><td>Checks the project against <code>.forge/check.json</code> (file size, feature front doors, forbidden imports) and fails only on new problems; <code>--all</code> lists old ones too</td></tr>
+      <tr><td><code>forge check</code></td><td>Checks the project against <code>.forge/check.json</code> (file size, feature folders imported only through their <code>index.ts</code> or <code>__init__.py</code>, forbidden imports) and fails only on new problems; <code>--all</code> lists old ones too</td></tr>
       <tr><td><code>forge upgrade --dry-run</code></td><td>Shows outdated GitHub Actions pins and Dockerfile base images; drop <code>--dry-run</code> to update them</td></tr>
       <tr><td><code>forge mcp</code></td><td>Runs forge as a stdio MCP server for AI coding assistants</td></tr>
       <tr><td><code>forge list</code></td><td>Shows all 32 project types and licenses</td></tr>

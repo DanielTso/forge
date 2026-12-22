@@ -322,16 +322,16 @@ shell commands. Tools: `list_types`, `doctor`, `new_project`, `add_components`, 
 
 ## Keep it clean while you build
 
-`forge check` reads the rules in `.forge/check.json` and fails on new problems only: a file over 1000 lines that grew, code that reaches past a feature's front door, or an import you forbade. Old problems are listed, never blocking. `forge add check` adds the rules and a CI workflow, and `forge new` includes both.
+`forge check` reads the rules in `.forge/check.json` and fails on new problems only: a file over 1000 lines that grew, code that imports a feature by a side door, or an import you forbade. Each feature folder (like `src/modules/trips`) exposes one entry file (`index.ts`, or `__init__.py` in Python), and code outside the folder should import only that file. By default only the files you changed are checked, and old problems show only with `--all` and never block. `forge add check` adds the rules and a CI workflow, and `forge new` includes both.
 
-In Claude Code, a plugin runs the check after every edit, so Claude hears about a new problem while it is small:
+In Claude Code, a plugin runs the check after each file edit Claude makes (Edit, Write, MultiEdit), so Claude hears about a new problem while it is small:
 
 ```text
 /plugin marketplace add DanielTso/forge
 /plugin install forge@forge
 ```
 
-Run `forge check --all` to see what is already over the rules. On Windows the hook runs in Git Bash, so `forge` must be on Git Bash's `PATH`. For a winget install, add `%LOCALAPPDATA%\Microsoft\WinGet\Links` to `PATH`. The 1000-line rule comes from pstack's thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael Denyer).
+Run `forge check --all` to see what is already over the rules. On Windows the hook runs in Git Bash, so `forge` must be on Git Bash's `PATH`. For a winget install, add `%LOCALAPPDATA%\Microsoft\WinGet\Links` to your Windows user `PATH` (Settings, then "Edit environment variables for your account"), then reopen Git Bash. If forge is not on Git Bash's `PATH`, the hook does nothing and says nothing. The 1000-line rule comes from [pstack](https://github.com/michael-denyer/pstack-claude)'s thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael Denyer).
 
 ## Using forge with AI coding agents
 

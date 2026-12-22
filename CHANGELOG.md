@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `forge check [dir]` inspects a project's structure against the rules in `.forge/check.json` and reports
   only violations that are new since a git ref (`--base`, default `HEAD`). `--all` lists every file's
   violations, existing ones included, and they never block. `--json` prints the report as JSON. The rules:
-  `maxLines` (default 1000; a file already over it may not grow), `features` (front doors: code outside a
-  feature imports it only through its `index.ts`, `__init__.py` or Go package), `forbid` (`from`, `to`,
-  `why`) and `ignore`. Import rules cover TypeScript, JavaScript, Go and Python; size covers source files of
-  every type. Test files may reach into the features they test. The MCP server has a matching `check` tool.
-- The 1000-line rule comes from pstack's thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael
+  `maxLines` (default 1000; a file already over it may not grow), `features` (each feature folder has one front door, its `index.ts`, `__init__.py` or Go package; code outside
+  the folder imports only that), `forbid` (`from`, `to`,
+  `why`) and `ignore`. Import rules cover TypeScript, JavaScript, Go and Python; the size rule covers source files
+  (about 45 common code and markup extensions). Test files may reach into the features they test. The MCP server has a matching `check` tool.
+- The 1000-line rule comes from [pstack](https://github.com/michael-denyer/pstack-claude)'s thermo-nuclear code-quality rubric (MIT, Lauren Tan and Michael
   Denyer). Thank you.
 - `forge add check` writes `.forge/check.json` and `.github/workflows/forge-check.yml`. It is the 16th
   component, and `forge new` and `forge init` include it. The workflow runs `forge check` against the PR
