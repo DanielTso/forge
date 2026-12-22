@@ -52,7 +52,7 @@ func TestPluginFilesAgree(t *testing.T) {
 
 	var hooks struct {
 		Hooks map[string][]struct {
-			Matcher string `json:"matcher"`
+			Matcher string                                  `json:"matcher"`
 			Hooks   []struct{ Type, Shell, Command string } `json:"hooks"`
 		} `json:"hooks"`
 	}
