@@ -320,3 +320,49 @@ func TestProjectInGitSubfolderAndRenames(t *testing.T) {
 		t.Errorf("BaselineFor(moved.ts) = %d lines, %v", lines(c), ok)
 	}
 }
+
+func TestFrontDoorSkipsTestFiles(t *testing.T) {
+	files := frontDoorFiles()
+	files["go.mod"] = "module example.com/app\n\ngo 1.27\n"
+	files["internal/billing/store/store.go"] = "package store"
+	files["src/app/billing/__init__.py"] = ""
+	files["src/app/billing/store.py"] = ""
+	rules := Rules{MaxLines: 1000, Features: []string{"src/modules/*", "internal/*", "src/app/*"}}
+	p := openWith(t, files, rules)
+	ts := `import { quote } from "@/src/modules/trips/logic"` + "\n"
+	goSrc := "package foo\n\nimport \"example.com/app/internal/billing/store\"\n"
+	py := "from app.billing.store import save\n"
+	for _, c := range []struct{ file, src string }{
+		{"tests/t.test.ts", ts},
+		{"src/app/__tests__/x.tsx", ts},
+		{"app/garage.spec.ts", ts},
+		{"test/helpers.ts", ts},
+		{"pkg/foo_test.go", goSrc},
+		{"tests/test_x.py", py},
+		{"src/billing_test.py", py},
+	} {
+		if got := p.CheckFile(c.file, []byte(c.src), nil, false); len(got) != 0 {
+			t.Errorf("%s: test file flagged: %+v", c.file, got)
+		}
+	}
+	for _, c := range []struct{ file, src string }{
+		{"app/garage.tsx", ts},
+		{"app/testing.tsx", ts},
+		{"pkg/foo.go", goSrc},
+		{"scripts/x.py", py},
+	} {
+		if got := p.CheckFile(c.file, []byte(c.src), nil, false); len(got) != 1 || got[0].Rule != "front-door" {
+			t.Errorf("%s: got %+v, want one front-door violation", c.file, got)
+		}
+	}
+
+	p.Rules.Forbid = []Forbid{{From: "tests/**", To: "src/modules/trips/ui.tsx", Why: "tests never import screens"}}
+	got := p.CheckFile("tests/t.test.ts", []byte(`import { Screen } from "@/src/modules/trips/ui"`+"\n"), nil, false)
+	if len(got) != 1 || got[0].Rule != "forbid" {
+		t.Errorf("forbid on a test file: got %+v, want one forbid violation", got)
+	}
+	p.Rules.MaxLines = 5
+	if got := p.CheckFile("tests/t.test.ts", []byte(nLines(6)), nil, false); len(got) != 1 || got[0].Rule != "size" {
+		t.Errorf("size on a test file: got %+v, want one size violation", got)
+	}
+}

@@ -98,6 +98,10 @@ all three rule kinds, not only size. *(Builder-check answer; my call.)*
    `__init__.py`). Code inside a feature imports its own files freely. Importing `modules/trips/logic` from
    `modules/payments/ui.tsx` or from `app/garage.tsx` is a violation; importing `modules/trips` is not.
    *(Builder-check answer, my call: motorlog's screens in `app/` are part of the motivating case.)*
+   Test files are exempt (ruling K): a file matching `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`,
+   `**/tests/**`, `**/test/**`, `**/*_test.go`, `**/test_*.py` or `**/*_test.py` may import a feature's
+   internals, since unit tests reach into what they test and motorlog keeps them in `tests/<module>.test.ts`.
+   Forbid rules and the size rule still apply to test files.
 3. **Forbidden imports.** `from` glob must not import `to` glob, e.g. `**/logic.ts` must not import
    `**/ui.tsx` ("business rules never import screens"), or `src/db/**` imported only from `src/server/**`.
 

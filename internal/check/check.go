@@ -173,8 +173,26 @@ func (p *Project) featureDir(target, lang string) (string, bool) {
 	return "", false
 }
 
+// TestFilePatterns match the test files the front-door rule leaves alone: a
+// unit test reaches into the internals of the feature it tests, wherever it
+// lives (next to the code, in __tests__, or in a top-level tests/ folder).
+// Forbid rules and the size rule still apply to them.
+var TestFilePatterns = []string{
+	"**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/tests/**", "**/test/**",
+	"**/*_test.go", "**/test_*.py", "**/*_test.py",
+}
+
+// IsTestFile reports whether rel matches one of TestFilePatterns.
+func IsTestFile(rel string) bool {
+	return slices.ContainsFunc(TestFilePatterns, func(p string) bool { return Match(p, rel) })
+}
+
 // frontDoor flags an import that reaches past a feature folder's front door.
+// Test files may reach in (see TestFilePatterns).
 func (p *Project) frontDoor(at Violation, lang, spec string) (Violation, bool) {
+	if IsTestFile(at.File) {
+		return Violation{}, false
+	}
 	dir, ok := p.featureDir(at.Target, lang)
 	if !ok || strings.HasPrefix(at.File, dir+"/") || isFrontDoor(at.Target, dir) {
 		return Violation{}, false
