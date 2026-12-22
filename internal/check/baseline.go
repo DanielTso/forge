@@ -40,13 +40,16 @@ func Baseline(dir, ref, rel string) (content []byte, found bool, err error) {
 }
 
 // ResolveBase turns a user-supplied ref into the commit to compare against.
-// "" means HEAD. An all-zero SHA (a branch's first push) means HEAD~1, or ""
+// "" means HEAD, or "" (no baseline) when there is no git or no commit. An all-zero SHA (a branch's first push) means HEAD~1, or ""
 // (an empty baseline) when that does not exist. Anything else becomes the
 // merge-base with HEAD, falling back to the ref itself.
 func ResolveBase(dir, ref string) string {
 	switch {
 	case ref == "":
-		return "HEAD"
+		if _, err := git(dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err == nil {
+			return "HEAD"
+		}
+		return ""
 	case ref == zeroSHA:
 		if _, err := git(dir, "rev-parse", "--verify", "--quiet", "HEAD~1^{commit}"); err == nil {
 			return "HEAD~1"

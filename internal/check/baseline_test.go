@@ -16,6 +16,9 @@ func TestBaselineNoCommits(t *testing.T) {
 	if c != nil || found || err != nil {
 		t.Errorf("Baseline = %q, %v, %v", c, found, err)
 	}
+	if got := ResolveBase(dir, ""); got != "" {
+		t.Errorf("ResolveBase(\"\") without commits = %q, want empty", got)
+	}
 	if got := ResolveBase(dir, "0000000000000000000000000000000000000000"); got != "" {
 		t.Errorf("ResolveBase(zero) = %q, want empty", got)
 	}

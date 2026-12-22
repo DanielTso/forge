@@ -185,14 +185,15 @@ func TestCheckProjectOnlyChangedFiles(t *testing.T) {
 	gitIn(t, dir, "commit", "-q", "-m", "init")
 	writeFiles(t, dir, map[string]string{"new.go": "package x\n" + nLines(1100)})
 
-	r, err := CheckProject(dir, Options{})
+	base := ResolveBase(dir, "")
+	r, err := CheckProject(dir, Options{Base: base})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Violations) != 1 || r.Violations[0].File != "new.go" || r.Violations[0].Existing {
 		t.Errorf("default report = %+v", r.Violations)
 	}
-	r, err = CheckProject(dir, Options{All: true})
+	r, err = CheckProject(dir, Options{Base: base, All: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +204,24 @@ func TestCheckProjectOnlyChangedFiles(t *testing.T) {
 		if (v.File == "old.go") != v.Existing {
 			t.Errorf("%s existing = %v", v.File, v.Existing)
 		}
+	}
+}
+
+func TestCheckProjectEmptyBaseIsNoBaseline(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{"old.go": "package x\n" + nLines(1200)})
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	r, err := CheckProject(dir, Options{Base: ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.New()) != 1 || r.New()[0].File != "old.go" {
+		t.Errorf("empty base: %+v, want old.go as new", r.Violations)
 	}
 }
 

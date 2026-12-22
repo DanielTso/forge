@@ -51,7 +51,10 @@ func (r Report) New() []Violation {
 
 // Options tunes CheckProject.
 type Options struct {
-	// Base is the git ref to compare against; "" means HEAD.
+	// Base is the git ref to compare against, taken literally: "" means no
+	// baseline, so every file and violation is new. Callers pass
+	// ResolveBase(dir, flagValue), which returns "HEAD" for an empty flag and
+	// "" only when there is nothing to compare with.
 	Base string
 	// All checks every file instead of only the changed ones.
 	All bool
@@ -61,7 +64,7 @@ type Options struct {
 
 // CheckProject checks dir against its rules. Without All it reads only the
 // files git reports as changed since Options.Base (every file when git cannot
-// say); existing debt is reported but marked, never new.
+// say, or when Base is empty); existing debt is reported but marked, never new.
 func CheckProject(dir string, opts Options) (Report, error) {
 	p, err := OpenProject(dir)
 	if err != nil {
@@ -74,7 +77,7 @@ func CheckProject(dir string, opts Options) (Report, error) {
 			p.Rules.MaxLines = defaultMaxLines
 		}
 	}
-	base := cmp.Or(opts.Base, "HEAD")
+	base := opts.Base
 	report := Report{Root: p.Dir, Base: base, RulesFound: p.RulesFound, Violations: []Violation{}}
 
 	var files []string
