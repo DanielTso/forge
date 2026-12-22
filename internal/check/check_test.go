@@ -29,7 +29,7 @@ func openWith(t *testing.T, files map[string]string, rules Rules) *Project {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { p.Close() })
+	t.Cleanup(func() { _ = p.Close() })
 	p.Rules = rules
 	return p
 }
@@ -142,7 +142,7 @@ func TestSizeRuleSkipsNonSourceAndHugeFiles(t *testing.T) {
 		"big.ts":            strings.Repeat("x\n", 1<<20),
 		"ok.ts":             "x\n",
 	})
-	r, err := CheckProject(dir, Options{All: true})
+	r, err := Run(dir, Options{All: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestCheckFileWithoutGit(t *testing.T) {
 	if _, found, err := Baseline(dir, "HEAD", "big.go"); found || err != nil {
 		t.Fatalf("Baseline = found %v, err %v", found, err)
 	}
-	r, err := CheckProject(dir, Options{})
+	r, err := Run(dir, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,14 +189,14 @@ func TestCheckProjectOnlyChangedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := CheckProject(dir, Options{Base: base})
+	r, err := Run(dir, Options{Base: base})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Violations) != 1 || r.Violations[0].File != "new.go" || r.Violations[0].Existing {
 		t.Errorf("default report = %+v", r.Violations)
 	}
-	r, err = CheckProject(dir, Options{Base: base, All: true})
+	r, err = Run(dir, Options{Base: base, All: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestCheckProjectEmptyBaseIsNoBaseline(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"old.go": "package x\n" + nLines(1200)})
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-q", "-m", "init")
-	r, err := CheckProject(dir, Options{Base: ""})
+	r, err := Run(dir, Options{Base: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestCheckProjectEmptyBaseIsNoBaseline(t *testing.T) {
 func TestOptionsDefaultsUsedWithoutRulesFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"a.go": "package x\n" + nLines(20)})
-	r, err := CheckProject(dir, Options{All: true, Defaults: &Rules{MaxLines: 10}})
+	r, err := Run(dir, Options{All: true, Defaults: &Rules{MaxLines: 10}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestProjectInGitSubfolderAndRenames(t *testing.T) {
 	}
 	// Edit one line (same length) and rename another file in; paths are relative to dir.
 	writeFiles(t, dir, map[string]string{"big.ts": "y\n" + nLines(1199), "new.ts": "x\n"})
-	r, err := CheckProject(dir, Options{Base: "HEAD"})
+	r, err := Run(dir, Options{Base: "HEAD"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestProjectInGitSubfolderAndRenames(t *testing.T) {
 		t.Fatalf("report = %+v, want big.ts as existing debt", r.Violations)
 	}
 
-	r, err = CheckProject(dir, Options{Base: "HEAD", All: true})
+	r, err = Run(dir, Options{Base: "HEAD", All: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestProjectInGitSubfolderAndRenames(t *testing.T) {
 	}
 
 	gitIn(t, repo, "mv", "sub/big.ts", "sub/moved.ts")
-	r, err = CheckProject(dir, Options{Base: "HEAD"})
+	r, err = Run(dir, Options{Base: "HEAD"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +398,7 @@ func TestCheckProjectAllSkipsGitIgnored(t *testing.T) {
 		"fresh.py":                           nLines(1500),
 	})
 	rules := Rules{MaxLines: 1000}
-	r, err := CheckProject(dir, Options{Base: "HEAD", All: true, Defaults: &rules})
+	r, err := Run(dir, Options{Base: "HEAD", All: true, Defaults: &rules})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +425,7 @@ func TestCheckProjectAllReadsBaselinesInOneGitCall(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"g.ts": nLines(7), "new.ts": nLines(6)})
 	calls := spyGit(t)
 
-	r, err := CheckProject(dir, Options{Base: "HEAD", All: true})
+	r, err := Run(dir, Options{Base: "HEAD", All: true})
 	if err != nil {
 		t.Fatal(err)
 	}

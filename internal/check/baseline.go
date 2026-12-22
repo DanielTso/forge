@@ -256,7 +256,7 @@ func diffNames(dir, base string) ([]change, bool) {
 // rename, of the path it was renamed from, so a moved file keeps its history
 // and its old debt stays existing. One git process answers the usual cases
 // (rel is at ref, or rel is not staged); only a file that is staged but not at
-// ref pays for rename detection, the same work-tree diff CheckProject uses, so
+// ref pays for rename detection, the same work-tree diff Run uses, so
 // the two agree. A rename is seen once git tracks the new name (`git mv`, or
 // `git add` of it); a plain `mv` leaves an untracked file that reads as new.
 func BaselineFor(dir, ref, rel string) (content []byte, found bool) {

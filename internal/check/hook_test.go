@@ -167,12 +167,12 @@ func TestRunHookCleanEditSpawnsNoGit(t *testing.T) {
 func spyGit(t *testing.T) *int {
 	t.Helper()
 	calls := 0
-	real := runGit
+	orig := runGit
 	runGit = func(ctx context.Context, d string, stdin []byte, args ...string) ([]byte, error) {
 		calls++
-		return real(ctx, d, stdin, args...)
+		return orig(ctx, d, stdin, args...)
 	}
-	t.Cleanup(func() { runGit = real })
+	t.Cleanup(func() { runGit = orig })
 	return &calls
 }
 
@@ -243,11 +243,11 @@ func TestRunHookRenamedDebtIsQuiet(t *testing.T) {
 			t.Errorf("%s: code %d, stderr %q; want old debt quiet", f, code, stderr)
 		}
 	}
-	r, err := CheckProject(dir, Options{Base: "HEAD"})
+	r, err := Run(dir, Options{Base: "HEAD"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(r.New()) != 0 {
-		t.Errorf("CheckProject disagrees: %+v", r.Violations)
+		t.Errorf("Run disagrees: %+v", r.Violations)
 	}
 }

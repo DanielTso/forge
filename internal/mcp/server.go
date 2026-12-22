@@ -580,7 +580,7 @@ func toolCheck(rawArgs json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	report, err := check.CheckProject(args.Dir, check.Options{
+	report, err := check.Run(args.Dir, check.Options{
 		Base:     base,
 		All:      args.All,
 		Defaults: &rules,

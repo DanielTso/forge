@@ -21,7 +21,7 @@ func OpenProject(dir string) (*Project, error) {
 	}
 	rules, found, err := LoadRules(root)
 	if err != nil {
-		root.Close()
+		_ = root.Close()
 		return nil, err
 	}
 	return &Project{Dir: abs, Root: root, Rules: rules, RulesFound: found, Resolver: NewResolver(root)}, nil
@@ -52,7 +52,7 @@ func (r Report) New() []Violation {
 	return out
 }
 
-// Options tunes CheckProject.
+// Options tunes Run.
 type Options struct {
 	// Base is the git ref to compare against, taken literally: "" means no
 	// baseline, so every file and violation is new. Callers pass the base
@@ -65,16 +65,16 @@ type Options struct {
 	Defaults *Rules
 }
 
-// CheckProject checks dir against its rules. Without All it reads only the
+// Run checks dir against its rules. Without All it reads only the
 // files git reports as changed since Options.Base; with All, or when Base is
 // empty or git cannot say what changed, every file git does not ignore (every
 // file on disk without git). Existing debt is reported but marked, never new.
-func CheckProject(dir string, opts Options) (Report, error) {
+func Run(dir string, opts Options) (Report, error) {
 	p, err := OpenProject(dir)
 	if err != nil {
 		return Report{}, err
 	}
-	defer p.Close()
+	defer func() { _ = p.Close() }()
 	if !p.RulesFound && opts.Defaults != nil {
 		p.Rules = *opts.Defaults
 		if p.Rules.MaxLines <= 0 {

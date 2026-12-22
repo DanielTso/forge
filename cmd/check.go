@@ -69,7 +69,7 @@ exits 2 with the message on stderr when the edit introduced a violation.`,
 			if note != "" {
 				fmt.Fprintln(cmd.ErrOrStderr(), note)
 			}
-			report, err := check.CheckProject(dir, check.Options{
+			report, err := check.Run(dir, check.Options{
 				Base:     resolved,
 				All:      all,
 				Defaults: &rules,

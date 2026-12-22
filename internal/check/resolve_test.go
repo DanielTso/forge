@@ -24,7 +24,7 @@ func fixture(t *testing.T, files map[string]string) *Resolver {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { root.Close() })
+	t.Cleanup(func() { _ = root.Close() })
 	return NewResolver(root)
 }
 

@@ -58,7 +58,7 @@ func RunHook(stdin io.Reader, stderr io.Writer) (code int) {
 		fmt.Fprintf(stderr, "forge check: %v\n", err)
 		return 2
 	}
-	defer p.Close()
+	defer func() { _ = p.Close() }()
 	if p.Rules.Ignored(rel) || !IsSource(rel) {
 		return 0
 	}

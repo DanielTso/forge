@@ -124,7 +124,7 @@ func readRegular(root *os.Root, rel string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // read-only: nothing to flush
 	data, err := io.ReadAll(io.LimitReader(f, maxRulesSize+1))
 	if err != nil {
 		return nil, err

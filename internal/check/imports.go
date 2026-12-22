@@ -209,7 +209,7 @@ func mayCall(src []byte) bool {
 var (
 	goSpec  = regexp.MustCompile("^\\s*(?:[\\w.]+\\s+)?([\"`])(x*)[\"`]")
 	goOne   = regexp.MustCompile("^\\s*import\\s+(?:[\\w.]+\\s+)?([\"`])(x*)[\"`]")
-	goBlock = regexp.MustCompile("^\\s*import\\s*\\(")
+	goBlock = regexp.MustCompile(`^\s*import\s*\(`)
 )
 
 func scanGo(s *scan) []Import {

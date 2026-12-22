@@ -22,7 +22,7 @@ func rootWith(t *testing.T, content *string) *os.Root {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { root.Close() })
+	t.Cleanup(func() { _ = root.Close() })
 	return root
 }
 
@@ -111,7 +111,7 @@ func TestLoadRulesRefusesOversizedAndNonRegular(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if _, _, err := LoadRules(root); err == nil || !strings.Contains(err.Error(), RulesPath) {
 		t.Errorf("directory: err = %v", err)
 	}
