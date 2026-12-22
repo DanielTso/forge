@@ -41,7 +41,7 @@ func TestLoadRules(t *testing.T) {
 			}
 		}},
 		{"valid file", s(`{"maxLines":300,"features":["a/*"],"forbid":[{"from":"x/**","to":"y/**","why":"w"}],"ignore":["z"]}`), true, "", func(t *testing.T, r Rules) {
-			want := Rules{MaxLines: 300, Features: []string{"a/*"}, Forbid: []Forbid{{From: "x/**", To: "y/**", Why: "w"}}, Ignore: []string{"z"}}
+			want := Rules{MaxLines: 300, Features: []string{"a/*"}, Forbid: []Forbid{{From: "x/**", To: "y/**", Why: "w"}}, Ignore: append(append([]string{}, DefaultIgnore...), "z")}
 			if !reflect.DeepEqual(r, want) {
 				t.Errorf("got %+v, want %+v", r, want)
 			}
@@ -49,6 +49,22 @@ func TestLoadRules(t *testing.T) {
 		{"zero maxLines becomes 1000", s(`{"maxLines":0}`), true, "", func(t *testing.T, r Rules) {
 			if r.MaxLines != 1000 {
 				t.Errorf("MaxLines = %d", r.MaxLines)
+			}
+		}},
+		{"minimal file keeps default ignores", s(`{"maxLines":500}`), true, "", func(t *testing.T, r Rules) {
+			if !reflect.DeepEqual(r.Ignore, DefaultIgnore) {
+				t.Errorf("Ignore = %v, want DefaultIgnore", r.Ignore)
+			}
+		}},
+		{"own ignore is appended to defaults", s(`{"ignore":["drizzle/**"]}`), true, "", func(t *testing.T, r Rules) {
+			want := append(append([]string{}, DefaultIgnore...), "drizzle/**")
+			if !reflect.DeepEqual(r.Ignore, want) {
+				t.Errorf("Ignore = %v, want %v", r.Ignore, want)
+			}
+		}},
+		{"listed defaults are not duplicated", s(string(MarshalRules(DefaultRules("")))), true, "", func(t *testing.T, r Rules) {
+			if !reflect.DeepEqual(r.Ignore, DefaultIgnore) {
+				t.Errorf("Ignore = %v, want DefaultIgnore", r.Ignore)
 			}
 		}},
 		{"unknown field", s(`{"maxline":5}`), false, ".forge/check.json", nil},

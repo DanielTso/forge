@@ -87,6 +87,7 @@ func LoadRules(root *os.Root) (r Rules, found bool, err error) {
 	if r.MaxLines <= 0 {
 		r.MaxLines = defaultMaxLines
 	}
+	r.Ignore = withDefaultIgnore(r.Ignore)
 	return r, true, nil
 }
 
@@ -112,4 +113,16 @@ func readRulesFile(root *os.Root) ([]byte, error) {
 		return nil, fmt.Errorf("larger than %d bytes", maxRulesSize)
 	}
 	return data, nil
+}
+
+// withDefaultIgnore returns DefaultIgnore followed by the entries of own that
+// it does not already hold, so a rules file adds to the defaults.
+func withDefaultIgnore(own []string) []string {
+	out := slices.Clone(DefaultIgnore)
+	for _, p := range own {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
