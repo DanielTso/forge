@@ -1,0 +1,13 @@
+{
+  "session_id": "abc123",
+  "transcript_path": "/home/u/.claude/projects/x/abc123.jsonl",
+  "cwd": "{{CWD}}",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "{{FILE}}",
+    "content": "ignored"
+  },
+  "tool_response": {"filePath": "{{FILE}}", "success": true},
+  "tool_use_id": "toolu_01"
+}

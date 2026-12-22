@@ -1,0 +1,13 @@
+{
+  "session_id": "abc123",
+  "cwd": "{{CWD}}",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "{{FILE}}",
+    "old_string": "a",
+    "new_string": "b",
+    "replace_all": false
+  },
+  "tool_response": {"filePath": "{{FILE}}", "success": true}
+}
