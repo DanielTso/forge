@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// hookEvent renders a testdata event with cwd and file substituted (JSON-escaped).
+// eventJSON renders a testdata event with cwd and file substituted (JSON-escaped).
 func eventJSON(t *testing.T, fixture, cwd, file string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", fixture))
@@ -139,5 +139,17 @@ func TestRunHookExistingViolationIsQuiet(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"a.ts": nLines(7)})
 	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "a.ts"))); code != 2 {
 		t.Errorf("grown file: code %d, want 2", code)
+	}
+}
+
+func TestRunHookCleanEditSpawnsNoGit(t *testing.T) {
+	dir := hookProject(t, `{"maxLines":5}`, map[string]string{"a.ts": nLines(3), "b.ts": nLines(9)})
+	t.Setenv("PATH", t.TempDir()) // git cannot be found
+	if code, stderr := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "a.ts"))); code != 0 || stderr != "" {
+		t.Errorf("clean: code %d, stderr %q", code, stderr)
+	}
+	// Without git a violating file has no baseline, so it is new.
+	if code, _ := runHook(eventJSON(t, "hook-write.json", dir, filepath.Join(dir, "b.ts"))); code != 2 {
+		t.Errorf("violating without git: code %d, want 2", code)
 	}
 }

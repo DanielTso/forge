@@ -66,6 +66,10 @@ func RunHook(stdin io.Reader, stderr io.Writer) (code int) {
 	if err != nil {
 		return 0
 	}
+	vs := p.CheckFile(rel, now, nil, false)
+	if len(vs) == 0 {
+		return 0 // a clean file needs no baseline, so no git process
+	}
 	base, found := BaselineFor(dir, "HEAD", rel)
 	var msgs []string
 	for _, v := range p.CheckFile(rel, now, base, found) {
