@@ -13,6 +13,9 @@ import (
 	"github.com/DanielTso/forge/internal/scaffold"
 )
 
+// exitFunc ends the process for --hook; tests replace it.
+var exitFunc = os.Exit
+
 // errViolations makes main exit 1 after check has already printed its report.
 var errViolations = errors.New("new structure violations found")
 
@@ -42,8 +45,8 @@ exits 2 with the message on stderr when the edit introduced a violation.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if hook {
-				if code := check.RunHook(os.Stdin, os.Stderr); code != 0 {
-					os.Exit(code)
+				if code := check.RunHook(cmd.InOrStdin(), cmd.ErrOrStderr()); code != 0 {
+					exitFunc(code)
 				}
 				return nil
 			}

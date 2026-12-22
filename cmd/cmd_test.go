@@ -1218,3 +1218,86 @@ func TestCheckCommandJSON(t *testing.T) {
 		t.Errorf("want an empty violations array:\n%s", out)
 	}
 }
+
+func TestCheckCommandExistingDebtDoesNotBlock(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := checkProject(t, `{"maxLines":3}`)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"add", "-A"},
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"},
+	} {
+		c := exec.Command("git", args...)
+		c.Dir = dir
+		if b, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+	}
+	for _, args := range [][]string{{"check", "--all", dir}, {"check", dir}} {
+		out, err := run(t, args...)
+		if err != nil {
+			t.Fatalf("%v: want exit 0, got %v\n%s", args, err, out)
+		}
+		if !strings.Contains(out, "0 new") {
+			t.Errorf("%v: output missing 0 new:\n%s", args, out)
+		}
+	}
+	out, _ := run(t, "check", "--all", dir)
+	if !strings.Contains(out, "0 new, 1 existing") || !strings.Contains(out, "Existing (not blocking):") {
+		t.Errorf("--all output:\n%s", out)
+	}
+}
+
+func runCheckHook(t *testing.T, event string) (codes []int, out string, err error) {
+	t.Helper()
+	old := exitFunc
+	exitFunc = func(code int) { codes = append(codes, code) }
+	t.Cleanup(func() { exitFunc = old })
+	out, err = runWithInput(t, event, "check", "--hook")
+	return codes, out, err
+}
+
+func hookEvent(t *testing.T, dir, file string) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{
+		"cwd":        dir,
+		"tool_input": map[string]string{"file_path": filepath.Join(dir, file)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestCheckHookExitsTwoOnViolation(t *testing.T) {
+	dir := checkProject(t, `{"maxLines":3}`)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	codes, out, err := runCheckHook(t, hookEvent(t, dir, "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(codes) != 1 || codes[0] != 2 {
+		t.Errorf("exit calls = %v, want [2]", codes)
+	}
+	if !strings.Contains(out, "forge check:") {
+		t.Errorf("stderr missing message:\n%s", out)
+	}
+}
+
+func TestCheckHookCleanDoesNotExit(t *testing.T) {
+	dir := checkProject(t, `{"maxLines":3}`)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	codes, out, err := runCheckHook(t, hookEvent(t, dir, "main.go"))
+	if err != nil || len(codes) != 0 || out != "" {
+		t.Errorf("err %v, exit calls %v, output %q", err, codes, out)
+	}
+}
