@@ -348,7 +348,7 @@ notes = {
  "odin": ("An Odin command and its library code in one package.", "`src/greeting.odin` holds the library code and `src/main.odin` the command, one package named after the snake_case name (an Odin package is a folder); the command is built to `bin/<name>`. `tests/greeting_test.odin` is a `core:testing` package of its own that imports `src` as `lib`. `make lint` runs `odin check -vet -strict-style` (an unused import or variable is an error) and compares every file with odinfmt's output. Odin has no package manager and tags a release every month (`dev-YYYY-MM`): CI installs the pinned release with `laytan/setup-odin`. `forge add dockerfile` downloads that release (checksum-verified), builds with clang on `debian:13-slim` and runs the binary as a non-root user.", "`make test`, `make run`, `make check`"),
  "generic": ("Any language, or docs-only projects.", "Only the shared, language-neutral files. Use it for documentation repos, or languages forge has no template for yet.", "(no Makefile)"),
 }
-pt = ["# Project Types\n\nforge v0.21.0 supports 32 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
+pt = ["# Project Types\n\nforge v0.22.0 supports 32 project types. Pick the type with `-t` / `--type` (default `go-cli`), choose from the menu in `forge new`, or run `forge new --guide` to pick by goal.\n\n| Type | Best for |\n|---|---|\n"]
 for t,(best,_,_) in notes.items(): pt.append(f"| [`{t}`](#{t}) | {best} |\n")
 pt.append("""
 ## Files every type gets
@@ -608,7 +608,7 @@ forge new my-api -t go-service -i
 Asks only for the description, module path, author and license.
 """
 
-P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.21.0 (32 project types, 16 components).\n\n" + "".join(
+P["Command-Reference"] = "# Command Reference\n\nOutput of each command's `--help`, from forge v0.22.0 (32 project types, 16 components).\n\n" + "".join(
     f"## `forge {c}`\n\n```text\n{helptext(*([c] if c else []), '--help')}\n```\n\n" for c in ["", "new", "init", "add", "upgrade", "doctor", "check", "mcp"]
 ) + """## `forge list`
 

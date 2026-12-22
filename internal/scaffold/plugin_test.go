@@ -72,3 +72,24 @@ func TestPluginFilesAgree(t *testing.T) {
 		t.Errorf("hook = %+v, want a bash command %q", h, wantCommand)
 	}
 }
+
+// The check component's workflow pins DanielTso/forge@v<ForgeActionVersion>, so that version must be a
+// release: the newest version heading in CHANGELOG.md. Bump both together when preparing a release.
+func TestForgeActionVersionIsTheNewestRelease(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "CHANGELOG.md"))
+	if err != nil {
+		t.Fatalf("read CHANGELOG.md: %v", err)
+	}
+	for _, line := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+		rest, ok := strings.CutPrefix(line, "## [")
+		if !ok || strings.HasPrefix(rest, "Unreleased]") {
+			continue
+		}
+		newest, _, _ := strings.Cut(rest, "]")
+		if newest != ForgeActionVersion {
+			t.Errorf("CHANGELOG.md's newest release is %s, but ForgeActionVersion is %s", newest, ForgeActionVersion)
+		}
+		return
+	}
+	t.Fatal("no release heading found in CHANGELOG.md")
+}
