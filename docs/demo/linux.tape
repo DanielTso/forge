@@ -10,6 +10,9 @@ Output docs/demo/linux.txt
 
 Set Shell "bash"
 Source docs/demo/settings.tape
+# Wait for bash's own prompt only: apt's progress lines end in "%", which the shared pattern accepts,
+# so a plain Wait returned mid-install and the next commands were typed into apt.
+Set WaitPattern /\$$/
 
 Hide
 Type "PS1='$ '"
@@ -28,6 +31,7 @@ Enter
 Wait
 Type "clear"
 Enter
+Wait
 Show
 
 Type "sudo apt install -y ./forge_linux_amd64.deb"
