@@ -117,8 +117,9 @@ cobra aside) and editors validate it. Shape:
 }
 ```
 
-`forge add check` writes this file with defaults chosen from the detected project type (e.g. a Next.js
-project gets `features` only if a matching folder exists; a Go project gets `internal/*`). The presence
+`forge add check` writes this file with defaults chosen from the project type: JS/TS types get
+`features: ["src/modules/*", "src/features/*"]`, Go types `internal/*`, others none; a glob that matches no
+folder simply does nothing. *(Plan-time change: static defaults, no folder probing, so templates stay pure.)* The presence
 of `.forge/check.json` is what turns the inspector on for the project (see Hook).
 
 ### Imports: how forge reads them
@@ -202,6 +203,10 @@ the plugin's marketplace wiring, how `--hook` locates the forge binary on Window
 - Trade crews: stack-tuned guides/agents per project (architecture, database, back end, front end, UI/UX,
   DevOps), building on Daniel's my-pstack agents.
 - Environment setup (`forge new` running `make install`, `.venv`), evals, import rules for more languages.
+- **Language servers** (pyright, typescript-language-server, gopls, rust-analyzer, clangd, ...): Claude Code
+  can use them for live type errors and code navigation. forge already knows each project's language, so
+  `doctor` could report a missing server and say how to install it. Not used by `forge check` itself:
+  starting a server per edit would break the 200 ms budget, and structure rules need no type checker.
 - **Adopt an existing repo** (suggested by a friend of Daniel's): `forge new` / `forge init` run inside an
   existing project notice it (via `Detect`) instead of nesting a new project or stopping on conflicts,
   and offer to bring it up to forge standard: show the `doctor` report, add the missing components, and
