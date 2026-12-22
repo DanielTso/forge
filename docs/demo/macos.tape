@@ -10,6 +10,8 @@ Output docs/demo/macos.txt
 
 Set Shell "zsh"
 Source docs/demo/settings.tape
+# Wait for a line that is only the prompt: Homebrew's progress lines also end in "%".
+Set WaitPattern /^%$/
 
 Hide
 # %% is a literal % in a zsh prompt.
@@ -21,6 +23,7 @@ Type "export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1"
 Enter
 Type "clear"
 Enter
+Wait
 Show
 
 Type "brew tap DanielTso/forge https://github.com/DanielTso/forge"
