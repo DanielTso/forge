@@ -169,7 +169,7 @@ func scanJS(s *scan) []Import {
 		if s.masked[m[4]] == '`' && bytes.Contains(s.src[m[6]:m[7]], []byte("${")) {
 			continue // computed specifier
 		}
-		ls := s.starts[s.lineAt(m[0])-1]
+		ls := s.starts[s.lineAt(m[3])-1]
 		if jsTypePos.Match(s.masked[ls:m[3]]) {
 			continue // type-only reference
 		}

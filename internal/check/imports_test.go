@@ -50,6 +50,9 @@ func TestParseImportsJS(t *testing.T) {
 		{"type-only import()", "type A = typeof import('./ty')\ntype X = import('./x').Y\nlet v: import('./v').V\n", nil},
 		{"real calls kept", "const m = await import('./real')\nconst r = require('./real')\nconst t: T = await import('./t')\n",
 			[]Import{{Line: 1, Spec: "./real"}, {Line: 2, Spec: "./real"}, {Line: 3, Spec: "./t"}}},
+		{"call starts line after type", "type A = string\nrequire('./a')\n", []Import{{Line: 2, Spec: "./a"}}},
+		{"call starts line after colon", "case 'a':\nrequire('./b')\n", []Import{{Line: 2, Spec: "./b"}}},
+		{"call at file start", "require('dotenv').config()\n", []Import{{Line: 1, Spec: "dotenv"}}},
 		{"not an import", "const important = 1\nexport const from_x = 2\n", nil},
 	}
 	for _, c := range cases {
