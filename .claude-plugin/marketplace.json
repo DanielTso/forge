@@ -1,0 +1,11 @@
+{
+  "name": "forge",
+  "owner": { "name": "DanielTso" },
+  "plugins": [
+    {
+      "name": "forge",
+      "source": "./plugins/forge",
+      "description": "forge check after every edit: Claude hears about new structure problems while the change is small."
+    }
+  ]
+}
