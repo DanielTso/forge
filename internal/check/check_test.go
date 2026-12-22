@@ -185,7 +185,10 @@ func TestCheckProjectOnlyChangedFiles(t *testing.T) {
 	gitIn(t, dir, "commit", "-q", "-m", "init")
 	writeFiles(t, dir, map[string]string{"new.go": "package x\n" + nLines(1100)})
 
-	base := ResolveBase(dir, "")
+	base, _, err := ResolveBase(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	r, err := CheckProject(dir, Options{Base: base})
 	if err != nil {
 		t.Fatal(err)

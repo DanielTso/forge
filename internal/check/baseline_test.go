@@ -2,6 +2,7 @@ package check
 
 import (
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -16,11 +17,11 @@ func TestBaselineNoCommits(t *testing.T) {
 	if c != nil || found || err != nil {
 		t.Errorf("Baseline = %q, %v, %v", c, found, err)
 	}
-	if got := ResolveBase(dir, ""); got != "" {
-		t.Errorf("ResolveBase(\"\") without commits = %q, want empty", got)
+	if got, note, err := ResolveBase(dir, ""); got != "" || note != "" || err != nil {
+		t.Errorf("ResolveBase(\"\") without commits = %q, %q, %v, want empty", got, note, err)
 	}
-	if got := ResolveBase(dir, "0000000000000000000000000000000000000000"); got != "" {
-		t.Errorf("ResolveBase(zero) = %q, want empty", got)
+	if got, note, err := ResolveBase(dir, zeroSHA); got != "" || note != "" || err != nil {
+		t.Errorf("ResolveBase(zero) = %q, %q, %v, want empty", got, note, err)
 	}
 }
 
@@ -46,17 +47,14 @@ func TestBaselineAndResolveBase(t *testing.T) {
 	if _, found, _ := Baseline(dir, "nope", "a.go"); found {
 		t.Error("unknown ref reported as found")
 	}
-	if got := ResolveBase(dir, ""); got != "HEAD" {
-		t.Errorf("ResolveBase(\"\") = %q", got)
+	if got, note, err := ResolveBase(dir, ""); got != "HEAD" || note != "" || err != nil {
+		t.Errorf("ResolveBase(\"\") = %q, %q, %v", got, note, err)
 	}
-	if got := ResolveBase(dir, "0000000000000000000000000000000000000000"); got != "HEAD~1" {
-		t.Errorf("ResolveBase(zero) = %q, want HEAD~1", got)
+	if got, note, err := ResolveBase(dir, zeroSHA); got != "HEAD~1" || note != "" || err != nil {
+		t.Errorf("ResolveBase(zero) = %q, %q, %v, want HEAD~1", got, note, err)
 	}
-	if got := ResolveBase(dir, "HEAD~1"); got == "" || got == "HEAD~1" {
-		t.Errorf("ResolveBase(HEAD~1) = %q, want a merge-base sha", got)
-	}
-	if got := ResolveBase(dir, "nope"); got != "nope" {
-		t.Errorf("ResolveBase(nope) = %q, want fallback to ref", got)
+	if got, note, err := ResolveBase(dir, "HEAD~1"); got == "" || got == "HEAD~1" || note != "" || err != nil {
+		t.Errorf("ResolveBase(HEAD~1) = %q, %q, %v, want a merge-base sha", got, note, err)
 	}
 	writeFiles(t, dir, map[string]string{"b.go": "x\n"})
 	files, _, ok := ChangedFiles(dir, "HEAD~1")
@@ -106,5 +104,46 @@ func TestNextBlob(t *testing.T) {
 	}
 	if b, found, _ := nextBlob(nil); b != nil || found {
 		t.Errorf("empty: %q, %v", b, found)
+	}
+}
+
+// TestResolveBaseUnknownRef: a base the user names but git does not know is an
+// error, never "no baseline" (which would turn every bit of debt into new
+// violations). A missing full SHA, as after a force-push in CI, falls back to
+// HEAD~1 with a note.
+func TestResolveBaseUnknownRef(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{"a.go": "one\n"})
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-q", "-m", "1")
+
+	missing := strings.Repeat("deadbeef", 5)
+	// One commit: no HEAD~1, so a missing SHA means no baseline, with a note.
+	if got, note, err := ResolveBase(dir, missing); got != "" || err != nil || !strings.Contains(note, missing) {
+		t.Errorf("missing SHA, one commit = %q, %q, %v; want no baseline and a note", got, note, err)
+	}
+
+	writeFiles(t, dir, map[string]string{"a.go": "two\n"})
+	gitIn(t, dir, "commit", "-q", "-am", "2")
+	if got, note, err := ResolveBase(dir, missing); got != "HEAD~1" || err != nil || !strings.Contains(note, "HEAD~1") {
+		t.Errorf("missing SHA = %q, %q, %v; want HEAD~1 and a note", got, note, err)
+	}
+	for _, ref := range []string{"origin/mian", "nope", "-x", "--output=x", "deadbeef"} {
+		got, note, err := ResolveBase(dir, ref)
+		if err == nil || !strings.Contains(err.Error(), `unknown base ref "`+ref+`"`) {
+			t.Errorf("ResolveBase(%q) = %q, %q, %v; want an unknown base ref error", ref, got, note, err)
+		}
+	}
+
+	notRepo := t.TempDir()
+	if _, _, err := ResolveBase(notRepo, "origin/main"); err == nil {
+		t.Error("an explicit base outside a repo resolved without error")
+	}
+	if got, _, err := ResolveBase(notRepo, ""); got != "" || err != nil {
+		t.Errorf("no base outside a repo = %q, %v; want no baseline", got, err)
 	}
 }

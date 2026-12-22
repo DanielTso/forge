@@ -12,7 +12,7 @@ Use `forge` to scaffold projects from tested templates, audit existing repositor
 - **Create a new project**: `forge new <name> -t <type> -y` (or `forge init -t <type> -y` in the current directory).
 - **Audit an existing repo (read-only)**: `forge doctor --json` to detect project type, missing components, and outdated CI/Dockerfile pins.
 - **Add infrastructure to an existing repo**: `forge add <component...>` (auto-detects language and name; override with `-t` or `--name`).
-- **Check structure rules**: `forge check [dir] [--base <ref>] [--all] [--json]` reads `.forge/check.json` and fails (exit 1) only on violations new since the base ref (default `HEAD`). `--all` also lists existing ones, which never block. `--hook` is for the Claude Code plugin (`/plugin marketplace add DanielTso/forge`, then `/plugin install forge@forge`).
+- **Check structure rules**: `forge check [dir] [--base <ref>] [--all] [--json]` reads `.forge/check.json` and fails (exit 1) only on violations new since the base ref (default `HEAD`). An unknown `--base` is an error; a full SHA missing from the clone (a force-pushed `before`) falls back to `HEAD~1` and says so on stderr. `--all` also lists existing ones, which never block. `--hook` is for the Claude Code plugin (`/plugin marketplace add DanielTso/forge`, then `/plugin install forge@forge`).
 - **Update workflow & Dockerfile pins**: `forge upgrade --dry-run` to preview GitHub Actions and safe base-image/tool updates, then `forge upgrade` to apply.
 
 ## Non-Interactive & Safe Execution

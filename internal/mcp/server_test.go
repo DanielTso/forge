@@ -739,6 +739,7 @@ func TestMCPCheckTool(t *testing.T) {
 		mustJSON(t, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
 		callTool(t, "check", 2, map[string]any{"dir": dir}),
 		callTool(t, "check", 3, map[string]any{}),
+		callTool(t, "check", 4, map[string]any{"dir": dir, "base": "origin/mian"}),
 	)
 	if !strings.Contains(string(resp[0].Result), `"name":"check"`) {
 		t.Errorf("tools/list lacks check: %s", resp[0].Result)
@@ -760,5 +761,8 @@ func TestMCPCheckTool(t *testing.T) {
 	}
 	if !decodeToolResult(t, resp[2]).IsError {
 		t.Error("missing dir should be an error")
+	}
+	if bad := decodeToolResult(t, resp[3]); !bad.IsError || !strings.Contains(bad.Content[0].Text, `unknown base ref \"origin/mian\"`) {
+		t.Errorf("unknown base should be a tool error, got %+v", bad)
 	}
 }

@@ -62,14 +62,22 @@ exits 2 with the message on stderr when the edit introduced a violation.`,
 				typeName = det.Type
 				rules = check.DefaultRules(det.Type)
 			}
+			resolved, note, err := check.ResolveBase(dir, base)
+			if err != nil {
+				return err
+			}
+			if note != "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), note)
+			}
 			report, err := check.CheckProject(dir, check.Options{
-				Base:     check.ResolveBase(dir, base),
+				Base:     resolved,
 				All:      all,
 				Defaults: &rules,
 			})
 			if err != nil {
 				return err
 			}
+			report.Note = note
 
 			if jsonOutput {
 				enc := json.NewEncoder(out)

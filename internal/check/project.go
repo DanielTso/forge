@@ -32,9 +32,12 @@ func (p *Project) Close() error { return p.Root.Close() }
 
 // Report is the result of checking a project.
 type Report struct {
-	Root       string      `json:"root"`
-	Base       string      `json:"base"`
-	RulesFound bool        `json:"rulesFound"`
+	Root       string `json:"root"`
+	Base       string `json:"base"`
+	RulesFound bool   `json:"rulesFound"`
+	// Note explains a base that could not be used as given (a force-pushed
+	// SHA); callers set it from ResolveBase.
+	Note       string      `json:"note,omitempty"`
 	Violations []Violation `json:"violations"`
 }
 
@@ -52,9 +55,9 @@ func (r Report) New() []Violation {
 // Options tunes CheckProject.
 type Options struct {
 	// Base is the git ref to compare against, taken literally: "" means no
-	// baseline, so every file and violation is new. Callers pass
-	// ResolveBase(dir, flagValue), which returns "HEAD" for an empty flag and
-	// "" only when there is nothing to compare with.
+	// baseline, so every file and violation is new. Callers pass the base
+	// ResolveBase(dir, flagValue) returns: "HEAD" for an empty flag, "" only
+	// when there is nothing to compare with, and an error for an unknown ref.
 	Base string
 	// All checks every file instead of only the changed ones.
 	All bool

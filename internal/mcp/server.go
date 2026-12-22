@@ -576,11 +576,17 @@ func toolCheck(rawArgs json.RawMessage) (any, error) {
 	if det, err := scaffold.Detect(args.Dir); err == nil {
 		rules = check.DefaultRules(det.Type)
 	}
-	return check.CheckProject(args.Dir, check.Options{
-		Base:     check.ResolveBase(args.Dir, args.Base),
+	base, note, err := check.ResolveBase(args.Dir, args.Base)
+	if err != nil {
+		return nil, err
+	}
+	report, err := check.CheckProject(args.Dir, check.Options{
+		Base:     base,
 		All:      args.All,
 		Defaults: &rules,
 	})
+	report.Note = note
+	return report, err
 }
 
 func toolUpgrade(rawArgs json.RawMessage) (any, error) {
@@ -697,7 +703,7 @@ func toolDefinitions() []toolDefinition {
 					},
 					"base": map[string]any{
 						"type":        "string",
-						"description": "Optional git ref to compare against (default HEAD).",
+						"description": "Optional git ref to compare against (default HEAD). An unknown ref is an error.",
 					},
 					"all": map[string]any{
 						"type":        "boolean",

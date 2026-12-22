@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `forge check [dir]` inspects a project's structure against the rules in `.forge/check.json` and reports
-  only violations that are new since a git ref (`--base`, default `HEAD`). `--all` lists every file's
+  only violations that are new since a git ref (`--base`, default `HEAD`; an unknown ref is an error, and a
+  full SHA missing from the clone, as after a force-push, falls back to `HEAD~1` with a note). `--all` lists every file's
   violations, existing ones included, and they never block. `--json` prints the report as JSON. The rules:
   `maxLines` (default 1000; a file already over it may not grow), `features` (each feature folder has one front door, its `index.ts`, `__init__.py` or Go package; code outside
   the folder imports only that), `forbid` (`from`, `to`,

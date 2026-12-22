@@ -1327,3 +1327,40 @@ func TestNewIncludesCheck(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestCheckCommandUnknownBase: a misspelt --base is an error, not a check with
+// no baseline that reports every bit of existing debt as new.
+func TestCheckCommandUnknownBase(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := checkProject(t, `{"maxLines":3}`)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"add", "-A"},
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"},
+	} {
+		c := exec.Command("git", args...)
+		c.Dir = dir
+		if b, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+	}
+	out, err := run(t, "check", "--all", "--base", "origin/mian", dir)
+	if err == nil || !strings.Contains(err.Error(), `unknown base ref "origin/mian"`) {
+		t.Errorf("want an unknown base ref error, got %v\n%s", err, out)
+	}
+	if strings.Contains(out, "1 new") {
+		t.Errorf("existing debt reported as new:\n%s", out)
+	}
+
+	// A full SHA that is not in the clone (a force-pushed `before`) warns and
+	// falls back; with one commit there is no HEAD~1, so there is no baseline.
+	out, _ = run(t, "check", "--base", strings.Repeat("deadbeef", 5), dir)
+	if !strings.Contains(out, "is not in this clone") {
+		t.Errorf("missing SHA: want a note on stderr:\n%s", out)
+	}
+}

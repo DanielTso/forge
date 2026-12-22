@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -54,30 +55,63 @@ func Baseline(dir, ref, rel string) (content []byte, found bool, err error) {
 }
 
 // ResolveBase turns a user-supplied ref into the commit to compare against.
-// "" means HEAD, or "" (no baseline) when there is no git or no commit. An all-zero SHA (a branch's first push) means HEAD~1, or ""
-// (an empty baseline) when that does not exist. Anything else becomes the
-// merge-base with HEAD, falling back to the ref itself.
-func ResolveBase(dir, ref string) string {
+//
+//   - "" means HEAD, or "" (no baseline) when there is no git or no commit.
+//   - An all-zero SHA (a branch's first push) means HEAD~1, or "" (no
+//     baseline) when that does not exist.
+//   - A ref git knows becomes its merge-base with HEAD (the ref itself when
+//     there is none).
+//   - A full SHA git does not have (a push's "before" after a force-push)
+//     falls back to HEAD~1, or "", and note says so for the caller to show.
+//   - Anything else, or a ref starting with "-", is an error: comparing with
+//     nothing would report every bit of existing debt as new.
+func ResolveBase(dir, ref string) (base, note string, err error) {
 	switch {
 	case ref == "":
-		if _, err := git(dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err == nil {
-			return "HEAD"
+		if commitExists(dir, "HEAD") {
+			return "HEAD", "", nil
 		}
-		return ""
+		return "", "", nil
 	case ref == zeroSHA:
-		if _, err := git(dir, "rev-parse", "--verify", "--quiet", "HEAD~1^{commit}"); err == nil {
-			return "HEAD~1"
+		return previousCommit(dir), "", nil
+	case strings.HasPrefix(ref, "-") || !commitExists(dir, ref):
+		if !isFullSHA(ref) {
+			return "", "", fmt.Errorf("unknown base ref %q", ref)
 		}
-		return ""
-	case strings.HasPrefix(ref, "-"):
-		return ref
+		base = previousCommit(dir)
+		if base == "" {
+			return "", fmt.Sprintf("forge check: base %s is not in this clone (force-pushed?); checking without a baseline", ref), nil
+		}
+		return base, fmt.Sprintf("forge check: base %s is not in this clone (force-pushed?); comparing with HEAD~1", ref), nil
 	}
 	if out, err := git(dir, "merge-base", ref, "HEAD"); err == nil {
 		if sha := strings.TrimSpace(string(out)); sha != "" {
-			return sha
+			return sha, "", nil
 		}
 	}
-	return ref
+	return ref, "", nil
+}
+
+// commitExists reports whether ref names a commit in dir's repository.
+func commitExists(dir, ref string) bool {
+	_, err := git(dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	return err == nil
+}
+
+// previousCommit returns "HEAD~1" when HEAD has a parent, else "".
+func previousCommit(dir string) string {
+	if commitExists(dir, "HEAD~1") {
+		return "HEAD~1"
+	}
+	return ""
+}
+
+// isFullSHA reports whether ref is a full SHA-1 or SHA-256 object name.
+func isFullSHA(ref string) bool {
+	if len(ref) != 40 && len(ref) != 64 {
+		return false
+	}
+	return strings.Trim(ref, "0123456789abcdef") == ""
 }
 
 // ChangedFiles lists the files under dir that differ from base in the working
